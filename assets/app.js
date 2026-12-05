@@ -14079,7 +14079,7 @@
       if (ui.fcDong && p.dong !== ui.fcDong) return false;
       return true;
     });
-    if (!rows.length) return '<div class="empty"><div>조건에 맞는 게시대가 없습니다. 우측 카테고리에서 요일·읍면동·지역을 [전체]로 바꿔 주세요.</div></div>';
+    if (!rows.length) return '<div class="empty"><div>조건에 맞는 게시대가 없습니다. 위 필터에서 요일·읍면동·지역을 [전체]로 바꿔 주세요.</div></div>';
     /* 미배정 상시접수 — 이번 게첨 주에 같은 위치(⑮⑯⑰⑱) 반대편이 이미 확정된 광고주면 그 카드를 택1 제한으로 잠근다 */
     var siteMap = {};
     if (fcPageRemain()) {
@@ -14249,12 +14249,12 @@
     if ($('#fcStepHint')) $('#fcStepHint').textContent = FC_STEP_HINT[n - 1] || '';
   }
 
-  /* 접수 3단계에서만 — 지역·구분 카테고리를 오른쪽 떠 있는 패널로 (다음 단계 버튼·맨 위로를 가리지 않게) */
+  /* r145 — 3단계 오른쪽에 떠 있던 카테고리 패널을 없애고 3단계 안쪽 필터 바로 옮겼다(김재봉 님 지시).
+     남아 있을 수 있는 body.cat-dock 클래스도 확실히 지워 화면 밖 잘림·가로 스크롤이 생기지 않게 한다. */
   function syncCatDock(step, total) {
     if (!document.body || !document.body.classList) return false;
-    var on = step === 3;
-    document.body.classList.toggle('cat-dock', !!on);
-    return on;
+    if (document.body.classList.contains('cat-dock')) document.body.classList.remove('cat-dock');
+    return false;
   }
   function syncCatDockApply() { return syncCatDock(ui.step || 1, 4); }
   function syncCatDockFc() { return syncCatDock(ui.fcStep || 1, 4); }
@@ -22086,14 +22086,28 @@
     });
   }
 
+  /* r145 — AI가 준 광고주명 정리: 머리말("상호:"·"업체명:" 등)·따옴표·괄호를 빼고,
+     전화번호·숫자만 있는 값은 상호가 아니므로 빈 값으로 돌린다. */
+  function cleanDesignAdvertiser(v) {
+    var s = String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim();
+    s = s.replace(/^(광고주명?|상호명?|업체명?|회사명?|가게명?|기관명?|브랜드명?|advertiser|company|store|shop|name)\s*[:：=]\s*/i, '');
+    s = s.replace(/^[\s"'“”‘’\[\(]+/, '').replace(/[\s"'“”‘’\]\)]+$/, '').trim();
+    if (!s) return '';
+    if (/^[\d\-\s().+]+$/.test(s)) return '';
+    return s.slice(0, 30);
+  }
+
   function analyzeDesignWithGemini(apiKey, dataUrl) {
     return resizeBannerForVision(dataUrl).then(function (imgPart) {
       if (!imgPart || !imgPart.data) throw new Error('이미지 데이터를 읽지 못했습니다.');
       var prompt =
         '당신은 대한민국 서산시 옥외광고협회 현수막 지정게시대의 시안 검수 AI입니다.\n' +
         '첨부된 현수막 디자인 이미지를 읽고 아래 항목을 추출해 JSON 객체로만 답하세요. 글씨가 작아도 확대해 읽으세요.\n\n' +
-        '1. advertiser: 실제 광고주 상호명·업체명·기관명 (예: "황금버섯", "올댓필라테스", "골든노래클럽", "용성어린이집", "차오름학원").\n' +
-        '   상호는 보통 로고·간판 모양으로 큰 글씨 옆이나 위·아래에 따로 배치됩니다. 전화번호·문구 안의 단어를 상호로 쓰지 말고, 확신이 없으면 "".\n' +
+        '1. advertiser: 실제 광고주 상호명·업체명·기관명 (예: "황금버섯", "올댓필라테스", "골든노래클럽", "용성어린이집", "차오름학원"). 아래 우선순위대로 찾아 반드시 채우세요.\n' +
+        '   (1순위) 실명제 박스: 현수막 왼쪽 아래·오른쪽 아래에 붙은 작은 실명제 칸에 적힌 이름(상호·업체명·광고주·주최/주관 등). 아주 작은 글씨라도 확대해 읽으세요.\n' +
+        '   (2순위) 로고·별도 상호: 위쪽이나 좌우에 로고·간판 모양의 강조 글씨로 따로 적힌 상호·업체·기관명.\n' +
+        '   (3순위) 문구 안의 상호: 위 둘이 없으면 메인 문구 안에 들어 있는 가게·업체·병원·학원·단체·기관명(예: ○○식당, ○○의원, ○○학원, ○○부동산, ○○노래클럽, ○○어린이집, ○○조합)을 그대로 뽑으세요.\n' +
+        '   전화번호와 단순 할인·홍보 숫자(50%, 대박세일 등)는 상호로 쓰지 마세요. 상호 단서가 정말 하나도 없을 때만 ""로 두세요. "상호:"·"업체명:" 같은 머리말과 따옴표·괄호는 빼고 이름만 적으세요.\n' +
         '2. phone: 현수막의 대표 전화번호 (예: "041-688-8899", "010-1234-5678"). 지역번호 없이 7~8자리면 앞에 "041-"를 붙이고, 휴대폰번호는 "010-" 그대로. 여러 개면 가장 크게 보이는 대표 번호 1개. 없으면 "".\n' +
         '3. headline: 가장 큰 글씨의 메인 광고 문구 1~2줄 (24자 이내, 자연스러운 한국어 띄어쓰기). 주소·주차안내·영업시간·계좌·작은 부가설명은 제외하고 메인 홍보 문구만.\n' +
         '4. isYouthHarmful: 노래클럽·노래연습장·노래방·유흥주점·단란주점·룸살롱·성인용품·도박·불법사금융 등 청소년유해업소·유해광고면 true, 아니면 false.\n' +
@@ -22149,13 +22163,28 @@
             } catch (e) { }
             var cleaned = String(rawTxt).replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
             var mObj = cleaned.match(/\{[\s\S]*\}/);
-            var parsed = JSON.parse(mObj ? mObj[0] : cleaned);
+            var parsed = JSON.parse(mObj ? mObj[0] : cleaned) || {};
+            /* r145 — 모델이 정해진 키 대신 company·store·name 같은 비슷한 키로 답해도 광고주를 놓치지 않게 받아 준다 */
+            var pickStr = function (keys) {
+              for (var i = 0; i < keys.length; i++) {
+                var v = parsed[keys[i]];
+                if (typeof v === 'string' && v.trim()) return v;
+                if (typeof v === 'number' && isFinite(v)) return String(v);
+              }
+              return '';
+            };
+            var advKey = pickStr(['advertiser', 'advertiserName', 'company', 'companyName', 'store', 'storeName', 'shop', 'shopName', 'brand', 'brandName', 'business', 'businessName', 'name']);
+            var phoneKey = pickStr(['phone', 'phoneNumber', 'tel', 'telephone', 'contact', 'mobile', 'advertiserPhone']);
+            var headKey = pickStr(['headline', 'title', 'mainText', 'main_text', 'text', 'copy']);
+            var phoneVal = '';
+            if (phoneKey) { try { phoneVal = formatDesignPhone(phoneKey); } catch (ePh) { phoneVal = String(phoneKey).trim(); } }
+            var harmful = (parsed.isYouthHarmful === true) || /^(true|y|yes|1)$/i.test(String(parsed.isYouthHarmful || '').trim());
             return {
-              advertiser: String(parsed.advertiser || '').trim(),
-              phone: parsed.phone ? formatDesignPhone(String(parsed.phone)) : '',
-              text: String(parsed.headline || '').trim().slice(0, 30),
-              isYouthHarmful: !!parsed.isYouthHarmful,
-              youthReason: String(parsed.youthReason || '').trim()
+              advertiser: cleanDesignAdvertiser(advKey),
+              phone: phoneVal,
+              text: String(headKey || '').trim().slice(0, 30),
+              isYouthHarmful: harmful,
+              youthReason: String(parsed.youthReason || parsed.youth_reason || '').trim()
             };
           });
         }).catch(function (err) {

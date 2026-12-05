@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>미배정 상시접수 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261205r144">
+<link rel="stylesheet" href="assets/style.css?v=20261205r145">
 </head>
 <body data-page="remain">
 <header class="site-header">
@@ -218,13 +218,19 @@
         <div class="rank-status" id="fcPickStatus"></div>
         <div class="sect-label">선택한 게시대 <span id="fcPickInfo">0개소</span></div>
         <div class="pick-slots" id="fcPickSlots"></div>
-        <div class="pick-filters float-cat" id="fcCatDock">
-          <div class="cat-dock-head">📅 요일 (코스)</div>
-          <div class="chips" id="fcPickDayChips"></div>
-          <div class="cat-dock-head" style="margin-top:8px">📍 읍면동</div>
-          <select class="input cat-select" id="fcPickDong" aria-label="읍면동 선택"></select>
-          <div class="cat-dock-head" style="margin-top:8px">🗺️ 지역 · 구분</div>
-          <div class="chips" id="fcThemeChips"></div>
+        <!-- r145 — 오른쪽에 떠 있던 카테고리 패널을 없애고, 요일(코스)·읍면동·지역·구분을 3단계 안쪽 필터 바로 통합 (김재봉 님 지시) -->
+        <div class="pick-filter-bar" id="fcFilterBar">
+          <div class="pfb-row">
+            <span class="pfb-lbl">📅 요일 (코스)</span>
+            <div class="chips" id="fcPickDayChips"></div>
+            <span class="pfb-div"></span>
+            <span class="pfb-lbl">📍 읍면동</span>
+            <select class="input cat-select" id="fcPickDong" aria-label="읍면동 선택"></select>
+          </div>
+          <div class="pfb-row">
+            <span class="pfb-lbl">🗺️ 지역 · 구분</span>
+            <div class="chips" id="fcThemeChips"></div>
+          </div>
         </div>
         <div class="fc-list" id="firstList"></div>
         <div class="step-notes" id="fcNotes3">
@@ -332,7 +338,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261205r144"></script>
-  <script src="assets/app.js?v=20261205r144"></script>
+<script src="assets/data-excel-seed.js?v=20261205r145"></script>
+  <script src="assets/app.js?v=20261205r145"></script>
 </body>
 </html>

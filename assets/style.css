@@ -2658,37 +2658,24 @@ details.special-fold > .sf-body{padding:16px 20px 20px}
 #fLicense.lic-member #licMemberNote{display:block}
 #fLicense.lic-member #licName{margin-top:6px}
 
-/* ── 접수 3단계 — 지역·구분(카테고리)을 오른쪽에 떠 있는 패널로 항상 노출 (2026-12-01 김재봉 님 지시)
-   "접수화면에서 카테고리는 우측 플로팅 항시노출로 바꿔줘. 다음단계 가리지 않게."
-   · 하단 고정 바(.apply-foot, z-index 40)와 [▲ 맨 위로](bottom 16px) 위쪽에만 놓는다.
-   · 본문은 body.cat-dock 일 때 오른쪽 여백을 비워 카드·버튼을 가리지 않는다. */
-.pick-filters.float-cat{display:none}
-.pick-filters.float-cat .cat-dock-head{display:none}
-body.cat-dock .pick-filters.float-cat{
-  display:flex; flex-direction:column; align-items:stretch; gap:8px;
-  position:fixed; right:16px; top:148px; bottom:118px; width:208px;
-  margin:0; padding:12px 12px 14px; overflow:auto; box-sizing:border-box;
-  background:#fff; border:1px solid var(--line); border-radius:16px;
-  box-shadow:0 14px 34px rgba(16,32,64,.18); z-index:35;
-}
-body.cat-dock .pick-filters.float-cat .cat-dock-head{
-  display:block; font-size:12px; font-weight:800; color:var(--blue-d); letter-spacing:.2px;
-  padding:0 2px 6px; margin-bottom:2px; border-bottom:1px solid var(--line);
-}
-body.cat-dock .pick-filters.float-cat .chips{display:flex; flex-direction:column; gap:6px; align-items:stretch}
-body.cat-dock .pick-filters.float-cat .chip{
-  display:flex; align-items:center; gap:6px; justify-content:flex-start;
-  width:100%; padding:8px 10px; border-radius:10px; font-size:12.5px; text-align:left; white-space:normal; line-height:1.25;
-}
-body.cat-dock .pick-filters.float-cat .chip .tc{margin-left:auto; font-size:11px; opacity:.75}
-body.cat-dock .pick-filters.float-cat select.cat-select{width:100%; font-size:12.5px; padding:8px 10px; border-radius:10px}
-body.cat-dock .pick-filters.float-cat .hint-txt{font-size:11.5px; line-height:1.4; margin:0}
-/* 본문이 패널 뒤로 들어가지 않게 오른쪽 여백 확보 */
-body.cat-dock main.wrap.main,
-body.cat-dock main.main{padding-right:250px}
-@media (max-width:1120px){
-  body.cat-dock .pick-filters.float-cat{width:186px; right:10px; top:136px; bottom:112px}
-  body.cat-dock main.wrap.main,body.cat-dock main.main{padding-right:216px}
+/* ── 접수 3단계 — 요일(코스)·읍면동·지역·구분 필터 바 (r145 · 2026-12-05 김재봉 님 지시)
+   "오른쪽에 떠 있는 요일·읍면동·지역 패널 없애고 3단계 안쪽 검색·정렬 줄로 합쳐 줘.
+    화면 밖으로 잘리고 가로 스크롤까지 생긴다."
+   → 오른쪽 플로팅 패널(body.cat-dock)을 없애고, 카테고리를 3단계 안쪽 필터 바로 통합한다. */
+.pick-filter-bar{display:flex;flex-direction:column;gap:7px;margin:0 0 10px;padding:9px 12px 10px;
+  border:1px solid var(--line);border-radius:12px;background:#f7faff;box-sizing:border-box;max-width:100%}
+.pfb-row{display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;min-width:0}
+.pfb-lbl{font-size:11.5px;font-weight:800;color:var(--blue-d);white-space:nowrap;letter-spacing:-.01em}
+.pfb-div{width:1px;height:15px;background:#d8e3f4;flex:0 0 auto}
+.pick-filter-bar .chips{gap:6px}
+.pick-filter-bar .chip{padding:6px 11px;font-size:12px}
+.pick-filter-bar select.cat-select{width:auto;min-width:150px;max-width:100%;font-size:12.5px;padding:7px 10px;border-radius:10px}
+.pick-filter-bar .search input{width:210px}
+.pick-filter-bar .hint-txt{font-size:11.5px;line-height:1.4;margin:0}
+@media (max-width:900px){
+  .pick-filter-bar select.cat-select{min-width:0;flex:1 1 140px}
+  .pick-filter-bar .search{flex:1 1 100%}
+  .pick-filter-bar .search input{width:100%}
 }
 
 /* 마이페이지 — 자동반복접수 중 요약 (2026-12-01 김재봉 님 지시) */
@@ -3075,6 +3062,3 @@ html.big-text .tabs{flex-wrap:wrap}
 }
 /* r138 · 바로가기 타일 「게시대 현황」로 이동할 때 고정 머리말에 제목이 가리지 않게 */
 #statusAnchor{scroll-margin-top:150px}
-/* r138 · 접수 3단계는 오른쪽에 플로팅 카테고리 패널이 떠 있어 [▲ 맨 위로] 자리가 없다.
-   겹쳐서 클릭을 가로채는 것보다 그 단계에서만 감추는 편이 낫다(패널·하단 버튼은 그대로). */
-body.cat-dock .to-top{display:none !important}
