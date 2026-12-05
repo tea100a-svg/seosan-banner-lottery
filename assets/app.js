@@ -23446,8 +23446,13 @@
       var fbId = el.getAttribute('data-offfbgo');
       var fbRec = officialRec(fbId);
       if (!fbRec || !fbRec.fallbackStart || !fbRec.fallbackEnd) { toast('접수할 때 정해 둔 대체 기간이 없습니다.', true); return; }
-      var fbNote = ($('#offRejReason') || {}).value || '';
-      var fbChk = setOfficialPeriod(fbId, fbRec.fallbackStart, fbRec.fallbackEnd, fbNote || '접수할 때 미리 정한 반려 대체 기간');
+      var fbNote = String(($('#offRejReason') || {}).value || '').trim();
+      if (!fbNote) {
+        toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true);
+        var fbr = $('#offRejReason'); if (fbr) { fbr.classList.add('invalid'); try { fbr.focus(); } catch (e) { } }
+        return;
+      }
+      var fbChk = setOfficialPeriod(fbId, fbRec.fallbackStart, fbRec.fallbackEnd, fbNote);
       if (fbChk) closeModal();
       return;
     }
