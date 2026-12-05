@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 시청 공문 우선접수 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261205r139">
+<link rel="stylesheet" href="assets/style.css?v=20261205r140">
 </head>
 <body data-page="admin-official">
 <header class="site-header">
@@ -111,6 +111,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
         <div><b>공문 우선배정 접근 권한이 없습니다.</b><br>공문 접수는 <b>협회직원</b>, 승인(결재)은 <b>2주공문승인팀</b>(부재 시 협회직원 대리 결재)만 할 수 있습니다. 위 <b>시연용 직책 전환</b>에서 해당 직책을 선택해 확인해 주세요.</div>
       </div>
+      <div id="officialTeamWarn"></div>
       <div id="offIntake">
       <ol class="stepper" id="offStepper">
         <li class="step active" data-offstep="1"><span class="num">1</span><span>공문·문구<small>파일·기관·문구</small></span></li>
@@ -121,8 +122,9 @@
 
       <div class="step-body active" id="offStep1">
       <div class="off-file-box" id="offFileBox">
-        <div class="off-file-head"><b>📎 공문 파일 첨부 (자동 인식·채우기)</b><span id="offFileInfo">PDF · 이미지 · 텍스트</span></div>
-        <div class="hint-txt" style="margin:0 0 8px">공문 파일을 올리면 <b>기관명 · 공문번호 · 현수막 문구 · 매수 · 게시 기간</b>을 읽어 아래 칸을 자동으로 채웁니다. 무엇을 어떻게 인식했는지 배지로 보여 주고, 언제든 직접 고칠 수 있습니다. (시연 환경에서는 PDF 본문 인식이 제한되어 <b>파일명 키워드</b>도 함께 사용합니다.)</div>
+        <div class="off-file-head"><b>📎 공문 파일 첨부 (필수 · 자동 인식·채우기)</b><span id="offFileInfo">PDF · 이미지 · 텍스트</span></div>
+        <div class="hint-txt" style="margin:0 0 8px">공문 파일을 올리면 <b>기관명 · 공문번호 · 현수막 문구 · 매수 · 게시 기간</b>을 읽어 아래 칸을 자동으로 채웁니다. 무엇을 어떻게 인식했는지 배지로 보여 주고, 언제든 직접 고칠 수 있습니다. <b>공문 파일은 필수</b>입니다 — 파일 없이는 등록되지 않습니다(사전 배정의 서면 근거). (시연 환경에서는 PDF 본문 인식이 제한되어 <b>파일명 키워드</b>도 함께 사용합니다.)</div>
+        <div class="err-txt" id="offFileErr">공문서 파일을 첨부해 주세요. (파일 없이는 등록할 수 없습니다)</div>
         <div class="off-file-tools">
           <input type="file" id="offFile" accept=".pdf,image/*,.txt,.md,.csv" style="display:none">
           <button class="btn sm primary" id="btnOffFilePick" type="button">📁 공문 파일 선택</button>
@@ -140,8 +142,9 @@
         <div class="field" id="fOffOrg"><label for="offOrg">기관·부서<span class="req">*</span></label>
           <input class="input ko-ime" id="offOrg" lang="ko" placeholder="예) 서산시청 복지과" maxlength="40">
           <div class="err-txt">기관·부서를 입력해 주세요.</div></div>
-        <div class="field"><label for="offDoc">공문번호</label>
-          <input class="input ko-ime" id="offDoc" lang="ko" placeholder="예) 서산시청 복지과 · 공문" maxlength="40"></div>
+        <div class="field" id="fOffDoc"><label for="offDoc">공문번호 <span class="sm">(중복 등록 차단)</span></label>
+          <input class="input ko-ime" id="offDoc" lang="ko" placeholder="예) 서산시청 문화관광과-0963" maxlength="40">
+          <div class="err-txt">이미 등록·확정된 공문번호입니다. 같은 공문은 한 번만 등록할 수 있습니다.</div></div>
       </div>
       <div class="field-row">
         <div class="field"><label for="offMaker">제작업체</label>
@@ -181,7 +184,7 @@
       </div>
       <div class="field" id="fOffFallback" style="display:none">
         <label>반려 대비 — 미리 정해 두는 대체 게시 기간 (1주·7일 이하)</label>
-        <div class="hint-txt" style="margin:0 0 6px">8일 이상 공문은 <b>2주공문심사</b>(2주공문승인팀 승인)를 거칩니다. 심사에서 반려되면 <b>언제로 할지</b>를 접수할 때 미리 정해 둡니다 — 나중에 반려되고 나서 정하면 늦습니다.</div>
+        <div class="hint-txt" style="margin:0 0 6px">8일 이상 공문은 <b>장기공문 심사</b>(2주공문승인팀 승인)를 거칩니다. 심사에서 반려되면 <b>언제로 할지</b>를 접수할 때 미리 정해 둡니다 — 나중에 반려되고 나서 정하면 늦습니다.</div>
         <div class="field-row" style="margin:0 0 6px">
           <div class="field" style="margin:0">
             <label for="offFbStart" class="sm">반려 시 대체 시작일</label>
@@ -230,7 +233,7 @@
       <div class="off-actions">
         <button class="btn primary" id="btnOffAdd" type="button">공문 우선배정 등록</button>
         <button class="btn ghost" id="btnOffClear" type="button">선택 해제</button>
-        <span class="hint-txt" style="margin:0">등록 즉시 확정(7일 이하) 또는 2주공문심사 결재 · 공문 수수료 <b>1매 7,700원(시청 인지대 0원 면제)</b> · 단계 이동은 화면 아래 고정 바에서</span>
+        <span class="hint-txt" style="margin:0">등록 즉시 확정(7일 이하) 또는 장기공문 심사 결재 · 공문 수수료 <b>1매 7,700원(시청 인지대 0원 면제)</b> · 단계 이동은 화면 아래 고정 바에서</span>
       </div>
       </div>
       <div class="apply-foot" id="offFoot" role="group" aria-label="공문 접수 단계 이동">
@@ -310,7 +313,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261205r139"></script>
-  <script src="assets/app.js?v=20261205r139"></script>
+<script src="assets/data-excel-seed.js?v=20261205r140"></script>
+  <script src="assets/app.js?v=20261205r140"></script>
 </body>
 </html>

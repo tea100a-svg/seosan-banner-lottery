@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>행사 우선접수 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261205r139">
+<link rel="stylesheet" href="assets/style.css?v=20261205r140">
 </head>
 <body data-page="apply-event">
 <header class="site-header">
@@ -345,6 +345,19 @@
             <div class="hint-txt">하루면 <b>2026-12-05</b>, 여러 날이면 <b>2026-12-05 ~ 2026-12-07</b>처럼 적어 주세요. (<b>12월 5일</b> 같은 표기도 됩니다)</div>
           </div>
         </div>
+        <div class="field-row">
+          <div class="field" id="fEventHost">
+            <label for="applyEventHost">주최 / 주관<span class="req">*</span></label>
+            <input class="input ko-ime" id="applyEventHost" lang="ko" maxlength="40" placeholder="예) 서산시청 문화관광과 주최 · 서산문화재단 주관" autocomplete="off">
+            <div class="err-txt">주최·주관 단체를 적어 주세요.</div>
+            <div class="hint-txt">예: <b>서산시청 주최</b>, <b>서산문화재단 주관</b> — 심사에서 공공성·행사 성격을 확인합니다.</div>
+          </div>
+          <div class="field" id="fEventPlace">
+            <label for="applyEventPlace">행사 장소<span class="req">*</span></label>
+            <input class="input ko-ime" id="applyEventPlace" lang="ko" maxlength="40" placeholder="예) 서산시민공원 야외무대" autocomplete="off">
+            <div class="err-txt">행사 장소를 적어 주세요.</div>
+          </div>
+        </div>
         <div class="callout warn hidden dup-hint" id="dedupHint"></div>
         <div class="callout danger hidden" id="abuseNote" role="alert"></div>
         <div class="callout warn hidden" id="youthNote" role="status"></div>
@@ -429,10 +442,22 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
               <div><b>배정 순서</b>는 ① 시청 공문 우선접수 → ② 행사 우선접수(승인 완료) → ③ 일반 추첨입니다. 승인되면 이번 주 일반 접수보다 먼저 자리를 잡습니다. <b>미승인되면 일반 추첨으로 자동 전환</b>되므로, 3단계에서 <b>1·2·3지망을 미리 함께 입력</b>해 주세요(그 지망이 그대로 쓰입니다). 수수료는 일반과 같습니다 — 1매 <b>10,700원</b>(탈부착·관리 7,000 + 부가세 700 + 시청 인지대 3,000 · 1주 7일).</div>
             </div>
+            <div class="field" id="fEventArgsDoc">
+              <label for="applyEventDoc">공문 · 행사계획서 · 포스터 등 증빙 파일<span class="req">*</span></label>
+              <div class="drop" id="eventDocDrop">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4.5M8 8l4-4 4 4"/><path d="M4.5 15v3A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>
+                <b>증빙 파일을 끌어놓거나 눌러서 선택</b>
+                <span>PDF · 이미지 / 5MB 이하 · 1개 이상 필수</span>
+                <input type="file" id="applyEventDoc" accept="image/*,application/pdf">
+              </div>
+              <div class="hint-txt" id="eventDocName">첨부된 파일이 없습니다.</div>
+              <div class="err-txt">공문·행사계획서·포스터 등 증빙 파일을 1개 이상 첨부해 주세요.</div>
+            </div>
             <div class="field" id="fEventReason">
-              <label for="applyEventReason">신청 사유·증빙 <span class="opt">(권장)</span></label>
-              <textarea class="input ko-ime" id="applyEventReason" lang="ko" maxlength="120" placeholder="예) 서산시 주관 시민 걷기축제 홍보 — 시청 협조 공문 사본 첨부"></textarea>
+              <label for="applyEventReason">신청 사유<span class="req">*</span></label>
+              <textarea class="input ko-ime" id="applyEventReason" lang="ko" maxlength="120" placeholder="예) 시청 주관 시민 걷기축제 홍보 — 협조 공문 사본 첨부"></textarea>
               <div class="hint-txt">협회에서 사유·증빙을 확인해 승인합니다. 허위 행사는 승인되지 않습니다.</div>
+              <div class="err-txt">행사 우선접수 사유를 적어 주세요.</div>
             </div>
             <div class="callout warn" id="eventPolNote">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
@@ -551,7 +576,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261205r139"></script>
-  <script src="assets/app.js?v=20261205r139"></script>
+<script src="assets/data-excel-seed.js?v=20261205r140"></script>
+  <script src="assets/app.js?v=20261205r140"></script>
 </body>
 </html>

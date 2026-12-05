@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 행사 심사 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261205r139">
+<link rel="stylesheet" href="assets/style.css?v=20261205r140">
 </head>
 <body data-page="admin-event">
 <header class="site-header">
@@ -97,7 +97,7 @@
 <div class="view-head">
       <div>
         <h2>🎪 행사 심사 · 행사승인권한자 투표</h2>
-        <p><b>회원이 주간 추첨 접수 페이지(<a href="apply.html">apply.html</a>) 1단계에서 직접 신청</b>한 행사 우선접수 건을 불러와, 시안 심사를 승인한 뒤 행사승인권한자 <b>5명 중 3명 이상 찬성</b>으로 확정합니다. 미승인 건은 일반 추첨으로 자동 전환됩니다.</p>
+        <p><b>회원이 <a href="apply-event.html">행사 우선접수 페이지(apply-event.html)</a>에서 직접 신청</b>한 행사 우선접수 건을 불러와, 시안 심사를 승인한 뒤 행사승인팀 <b>5명 중 3명 이상 찬성</b>으로 확정합니다. 미승인 건은 일반 추첨으로 자동 전환됩니다.</p>
       </div>
     </div>
 <div class="panel" id="eventPanel">
@@ -110,8 +110,9 @@
       </div>
       <div class="callout info" style="margin-bottom:10px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-        <div><b>접수는 회원이 직접</b> 합니다 — 회원이 <b>주간 추첨 접수(apply.html)</b> 1단계에서 <b>🎪 행사 심사 신청</b>을 고르고 행사명·행사일·사유(증빙)를 적어 접수하면, 이 화면에 그 건이 올라와 <b>관리자(행사승인권한자 5명)가 심사</b>합니다. 관리자가 대신 접수하지 않습니다(시연용 보조 등록도 회원 접수와 같은 절차를 따릅니다). 배정 순서는 <b>① 시청 공문 우선접수 → ② 행사 우선접수(승인 완료) → ③ 일반 추첨</b>입니다. 시안 심사를 <b>승인</b>하면 이 패널로 넘어와 행사승인권한자 <b>5명 중 3명 이상 찬성</b>이면 <b>행사 우선 승인</b>으로 확정되고, <b>반대·기권 3명 이상</b> 또는 5명 투표에서 찬성이 3명에 못 미치면 <b>미승인 → 일반 추첨 자동 전환</b>(신청한 1·2·3지망 그대로 적용)됩니다. 수수료는 일반 접수와 같습니다.</div>
+        <div><b>접수는 회원이 직접</b> 합니다 — 회원이 <b><a href="apply-event.html">행사 우선접수(apply-event.html)</a></b>에서 <b>주최/주관·장소·행사 기간·사유·증빙 파일</b>을 적어 접수하면, 이 화면에 그 건이 올라와 <b>행사승인팀(5명)이 심사</b>합니다. 관리자가 대신 접수하지 않습니다(시연용 보조 등록도 회원 접수와 같은 절차를 따릅니다). 배정 순서는 <b>① 시청 공문 우선접수 → ② 행사 우선접수(승인 완료) → ③ 일반 추첨</b>입니다. 시안 심사를 <b>승인</b>하면 이 패널로 넘어와 행사승인권한자 <b>5명 중 3명 이상 찬성</b>이면 <b>행사 우선 승인</b>으로 확정되고, <b>반대·기권 3명 이상</b> 또는 5명 투표에서 찬성이 3명에 못 미치면 <b>미승인 → 일반 추첨 자동 전환</b>(신청한 1·2·3지망 그대로 적용)됩니다. 수수료는 일반 접수와 같습니다.</div>
       </div>
+      <div id="eventTeamWarn"></div>
       <div id="eventList"></div>
       <div class="callout info" style="margin-top:12px"><div>💡 <b>진행 상태</b> 배지에 마우스를 올리거나(휴대폰은 배지를 탭) 하면 <b>5인 투표 내역</b>(누가 찬성·반려·기권 또는 미투표인지)이 팝업으로 뜝니다. 5인 중 한 사람을 골라 <b>✅ 승인(찬성) · ❌ 반려 · ⚪ 기권</b>을 누르면 그 자리에서 집계되고, <b>찬성 3명</b>이 되면 확정됩니다.</div></div>
       <div class="callout info" style="margin-top:12px"><div>🏛️ 정치행정 현수막 심사는 <a href="admin-political.html"><b>⚖️ 정치행정 심사</b></a> 페이지에서 합니다.</div></div>
@@ -178,7 +179,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261205r139"></script>
-  <script src="assets/app.js?v=20261205r139"></script>
+<script src="assets/data-excel-seed.js?v=20261205r140"></script>
+  <script src="assets/app.js?v=20261205r140"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 정치행정 심사 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261205r139">
+<link rel="stylesheet" href="assets/style.css?v=20261205r140">
 </head>
 <body data-page="admin-political">
 <header class="site-header">
@@ -101,6 +101,16 @@
     </div>
     <span class="badge b-purple" id="polHeadBadge"><i></i>정치행정 심사</span>
   </div>
+  <div class="panel" id="polRegPanel">
+    <div class="admin-head">
+      <h3>⚖️ 정치행정 현수막 등록 · 심사 올리기</h3>
+      <span class="sub" id="polRegInfo">정당·정치인·공공기관 현수막 — 3단(3열) 전용</span>
+    </div>
+    <div class="callout info" style="margin-bottom:10px">
+      <div>정치행정 현수막은 <b>3단(3열) 정치행정 게시대 2개소</b>에만 배정됩니다. 신청이 따로 없어 심사를 시작할 수 없던 문제를 풀기 위해, 접수 창구(전화·방문·공문)로 받은 정치행정 요청을 여기에 <b>직접 등록</b>해 <b>정치심사중</b>으로 올립니다. <b>증빙(공문서·신고서·추천서) 첨부는 필수</b>이고, 반려 사유도 필수로 적어 접수자에게 안내합니다.</div>
+    </div>
+    <div id="polRegForm"></div>
+  </div>
   <div class="panel" id="polPanel">
       <div class="admin-head">
         <h3>🏛️ 정치행정 현수막 승인 (정치행정승인팀)</h3>
@@ -109,6 +119,7 @@
       <div class="callout info" style="margin-bottom:10px">
         <div>정치행정 현수막은 <b>3단(3열)</b>에 배정되고, <b>정치행정승인팀</b>이 결재합니다. 결재권자 부재 시 <b>협회직원이 대리 결재(승인·반려 포함)</b>할 수 있습니다.</div>
       </div>
+      <div id="polTeamWarn"></div>
       <div id="polList"></div>
     </div>
 </section>
@@ -173,7 +184,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261205r139"></script>
-  <script src="assets/app.js?v=20261205r139"></script>
+<script src="assets/data-excel-seed.js?v=20261205r140"></script>
+  <script src="assets/app.js?v=20261205r140"></script>
 </body>
 </html>

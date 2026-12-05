@@ -1634,6 +1634,29 @@
     { id: 'M-2012', loginId: 'emp5', pw: '1234', type: 'staff', isStaff: true, admin: false, company: '서산시지부 현장팀(직원)', owner: '최팔봉', phone: '010-3100-0005', biz: '', email: 'emp5@seosan.kr', oade: '' },
     { id: 'M-2013', loginId: 'emp6', pw: '1234', type: 'staff', isStaff: true, admin: false, company: '서산시지부 감사팀(직원)', owner: '강부춘', phone: '010-3100-0006', biz: '', email: 'emp6@seosan.kr', oade: '' }
   ];
+  /* ── 승인팀 심사위원 5명 (2026-12-05 r140 · 협회 점검보고서 C1·C2) ────────────
+     · 행사승인팀 정원 5명 · 2주공문승인팀 정원 3명 · 정치행정승인팀 정원 3명인데
+       실제 임명된 팀원이 1명뿐이라 투표가 영구 '심사중'에서 멈추던 문제.
+     · 협회직원(한은지·최수석 2명)은 그대로 두고, 팀 결재만 맡는 **심사위원** 계정 5명을 둔다.
+       (중복 임명 허용 — event 5명 · official 3명 · political 3명 = 정원 충족)
+     · 마스터가 🛡️ 관리자 권한에서 언제든 임명·해제·정원 변경할 수 있다. */
+  var COMMITTEE_MEMBERS = [
+    { id: 'M-2020', loginId: 'review1', pw: '1234', type: 'committee', company: '서산시지부 심사위원단', owner: '김도담', phone: '010-3200-0020', biz: '', email: 'review1@seosan.kr', oade: '', roleKey: '', roleLabel: '심사위원' },
+    { id: 'M-2021', loginId: 'review2', pw: '1234', type: 'committee', company: '서산시지부 심사위원단', owner: '이서윤', phone: '010-3200-0021', biz: '', email: 'review2@seosan.kr', oade: '', roleKey: '', roleLabel: '심사위원' },
+    { id: 'M-2022', loginId: 'review3', pw: '1234', type: 'committee', company: '서산시지부 심사위원단', owner: '박준영', phone: '010-3200-0022', biz: '', email: 'review3@seosan.kr', oade: '', roleKey: '', roleLabel: '심사위원' },
+    { id: 'M-2023', loginId: 'review4', pw: '1234', type: 'committee', company: '서산시지부 심사위원단', owner: '최가온', phone: '010-3200-0023', biz: '', email: 'review4@seosan.kr', oade: '', roleKey: '', roleLabel: '심사위원' },
+    { id: 'M-2024', loginId: 'review5', pw: '1234', type: 'committee', company: '서산시지부 심사위원단', owner: '정하람', phone: '010-3200-0024', biz: '', email: 'review5@seosan.kr', oade: '', roleKey: '', roleLabel: '심사위원' }
+  ];
+  /* r140 — 승인팀 시드 배치 (정원과 임명 인원이 같게) */
+  var TEAM_SEED_OF = {
+    'M-2004': ['official'],
+    'M-2005': ['political'],
+    'M-2020': ['event', 'official'],
+    'M-2021': ['event', 'official'],
+    'M-2022': ['event', 'political'],
+    'M-2023': ['event', 'political'],
+    'M-2024': ['event']
+  };
   /* 시연용 광고대행사 10곳 — 로그인 화면 안내용 (3곳은 대형: 5건 이상 다건 대리접수) */
   var AGENCY_IDS = ['M-1002', 'M-1004', 'M-1005', 'M-1006', 'M-1007', 'M-1008', 'M-1009', 'M-1010', 'M-1011', 'M-1012'];
   var LARGE_AGENCY_IDS = ['M-1002', 'M-1004', 'M-1005'];
@@ -2376,6 +2399,59 @@
       return memberTeamsOf(m).indexOf(teamKey) >= 0;
     });
   }
+  /* ── r140 · 승인팀 정원 ≠ 임명 인원 경고 (협회 점검보고서 C1·C2) ────────────
+     · 정원 5명인데 팀원이 1명뿐이면 찬성 3명을 영원히 못 채워 심사가 '심사중'에서
+       멈춘다. 화면이 그것을 알려 주지 않던 것이 문제였다.
+     · 정원보다 임명 인원이 적으면 경고 + 🛡️ 관리자 권한 바로가기,
+       승인 필요 인원보다 적으면 '투표 자체가 불가능'을 함께 알린다. */
+  function teamShortfallOf(k) {
+    var m = teamMeta(k);
+    if (!m) return null;
+    var quota = teamQuotaOf(k), need = teamNeedOf(k), members = teamMembersOf(k).length;
+    return { k: k, label: m.label, icon: m.icon, quota: quota, need: need, members: members,
+      short: Math.max(0, quota - members), canVote: members >= need, ok: members >= quota };
+  }
+  function teamShortfallHTML(keys) {
+    var rows = (keys || []).map(teamShortfallOf).filter(function (r) { return r && !r.ok; });
+    if (!rows.length) return '';
+    return '<div class="callout danger team-short-banner" id="teamShortBanner" role="status">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>' +
+      '<div><b>승인팀 정원보다 임명된 팀원이 적습니다</b> — 이대로면 투표가 끝나지 않아 심사가 멈춥니다.<br>' +
+      rows.map(function (r) {
+        return '<span class="ts-line"><b>' + r.icon + ' ' + esc(r.label) + '</b> 정원 ' + r.quota + '명 · 임명 ' + r.members + '명 · 승인 필요 ' + r.need +
+          '명' + (r.canVote ? ' <span class="badge b-amber"><i></i>정원 ' + r.short + '명 부족</span>'
+            : ' <span class="badge b-red"><i></i>승인 필요 인원보다 팀원이 적어 투표 불가</span>') + '</span>';
+      }).join('') +
+      '<div style="margin-top:8px"><a class="btn sm primary" href="admin-roles.html">🛡️ 관리자 권한에서 팀원 임명</a> ' +
+      '<span class="sm">— 정원을 줄이거나 팀원을 더 임명하면 바로 해결됩니다. (마스터만 변경 가능)</span></div></div></div>';
+  }
+  function teamRosterStatusHTML() {
+    return '<div class="table-wrap team-roster-status"><table><thead><tr><th>승인팀</th><th>정원</th><th>임명 인원</th><th>승인 필요</th><th>상태</th></tr></thead><tbody>' +
+      ['event', 'official', 'political'].map(function (k) {
+        var r = teamShortfallOf(k);
+        if (!r) return '';
+        return '<tr data-teamrow="' + k + '"><td>' + r.icon + ' ' + esc(r.label) + '</td><td class="mono">' + r.quota + '명</td>' +
+          '<td class="mono"><b' + (r.ok ? '' : ' style="color:#b23b3b"') + '>' + r.members + '명</b></td><td class="mono">' + r.need + '명</td>' +
+          '<td>' + (r.ok ? '<span class="badge b-green"><i></i>정원 충족</span>'
+            : (r.canVote ? '<span class="badge b-amber"><i></i>정원 ' + r.short + '명 부족</span>'
+              : '<span class="badge b-red"><i></i>투표 불가 — 팀원 부족</span>')) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  /* 경고 상자를 가진 페이지들 — 관리자 렌더 때마다 갱신 */
+  function renderTeamWarnBoxes() {
+    var map = {
+      eventTeamWarn: ['event'], officialTeamWarn: ['official'], polTeamWarn: ['political'],
+      offReviewTeamWarn: ['official', 'political'], rolesTeamWarn: ['event', 'official', 'political']
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = $('#' + id);
+      if (!el) return;
+      el.innerHTML = teamShortfallHTML(map[id]);
+      el.style.display = el.innerHTML ? '' : 'none';
+    });
+    var rs = $('#rolesRosterStatus');
+    if (rs) rs.innerHTML = teamRosterStatusHTML();
+  }
 
   var EVENT_VOTERS = 5, EVENT_QUORUM = 3;
   function eventVotersCount() { return teamQuotaOf('event'); }
@@ -2535,10 +2611,11 @@
     return e;
   }
   /* 행사승인권한자 1명의 투표 또는 협회직원 대리 결재 */
-  function eventVote(id, approverId, vote, phoneNote) {
+  function eventVote(id, approverId, vote, phoneNote, reason) {
+    var voteReason = String(reason || '').trim();
     var a = findApp(id);
     if (!a || !a.eventApp) { toast('행사 심사 신청 건이 아닙니다.', true); return null; }
-    if (currentAccessRole() === 'super') { toast('마스터는 행사 심사 투표 권한이 없습니다(열람만 가능). 행사승인팀 팀원 또는 실무원으로 전환해 주세요.', true); return null; }
+    if (currentAccessRole() === 'super') { toast('마스터는 행사 심사 투표 권한이 없습니다(열람만 가능). 행사승인팀 팀원 또는 협회직원(대리결재)으로 전환해 주세요.', true); return null; }
     if (a.status !== '행사심사중') {
       toast('행사 심사 단계(시안 승인 후)의 접수만 투표할 수 있습니다. 먼저 시안을 승인해 주세요.', true);
       return null;
@@ -2569,19 +2646,20 @@
         toast((who.onBehalfName || who.name) + ' 님 몫은 이미 결재되었습니다.', true);
         return null;
       }
-      a.eventVotes.push({ id: who.id, name: who.name, role: who.role, vote: v, at: nowStamp(), phoneProxy: true, phoneNote: String(phoneNote || '') });
+      a.eventVotes.push({ id: who.id, name: who.name, role: who.role, vote: v, at: nowStamp(), phoneProxy: true, phoneNote: String(phoneNote || ''), reason: voteReason });
     } else {
       var hit = null;
       a.eventVotes.forEach(function (x) { if (x.id === who.id) hit = x; });
-      if (hit) { hit.vote = v; hit.at = nowStamp(); }
-      else a.eventVotes.push({ id: who.id, name: who.name, role: who.role, vote: v, at: nowStamp() });
+      if (hit) { hit.vote = v; hit.at = nowStamp(); hit.reason = voteReason; }
+      else a.eventVotes.push({ id: who.id, name: who.name, role: who.role, vote: v, at: nowStamp(), reason: voteReason });
     }
+    if (v === '반려' && voteReason) a.eventRejectReason = voteReason;
     var e = eventStateOf(a), decided = '', votersN = Math.max(eventVotersCount(), eventApprovers().length), quorumN = eventQuorumCount();
     var failLimit = Math.max(1, votersN - quorumN + 1);
     if (e.yes >= quorumN) decided = '승인';
     else if (e.no + e.abs >= failLimit) decided = '미승인';
     else if (e.cast >= votersN) decided = '미승인';
-    var viaTxt = isProxy && phoneNote ? ' [대리결재: ' + phoneNote + ']' : '';
+    var viaTxt = (isProxy && phoneNote ? ' [대리결재: ' + phoneNote + ']' : '') + (voteReason ? ' [사유: ' + voteReason + ']' : '');
     if (decided) {
       decideEvent(a, decided);
       if (viaTxt) audit('행사심사', a.id + ' ' + who.name + ' 대리 ' + v + viaTxt);
@@ -2599,6 +2677,22 @@
        5인 투표 내역은 진행 상태 배지의 팝업(툴팁)으로 옮겼다.
      · 심사중 건은 이 작업 칸에서 **5인 권한자 선택 + ✅ 승인(찬성) · ❌ 반려 · ⚪ 기권**
        큰 버튼을 눌러 바로 투표한다 (PC·모바일 모두 가로 스크롤 없이 한눈에). */
+  /* r140 — 행사 심사 반려는 사유 필수 (협회 점검보고서 H6·H7) */
+  function openEventReject(id) {
+    var a = findApp(id);
+    if (!a) return;
+    openModal({
+      title: '❌ 행사 심사 반려',
+      sub: a.company + ' · ' + (a.eventName || '행사 우선접수') + ' · ' + a.id,
+      body: '<div class="callout info" style="margin-bottom:10px"><div><b>' + esc(a.eventPeriod || '') + '</b>' + (a.eventHost ? ' · ' + esc(a.eventHost) : '') +
+        (a.eventPlace ? ' · ' + esc(a.eventPlace) : '') + '<br>' + esc(a.eventReason || '') + (a.eventDoc ? ' · 📎 ' + esc(a.eventDoc) : '') + '</div></div>' +
+        '<div class="field"><label for="evRejReason">반려 사유 <span class="req">*</span> (필수)</label>' +
+        '<textarea class="input ko-ime" id="evRejReason" lang="ko" maxlength="120" placeholder="예) 공공성이 확인되지 않음 · 행사 기간과 게첨 주 불일치 · 증빙 미비"></textarea>' +
+        '<div class="hint-txt">사유는 접수자 마이페이지·접수증의 행사 심사 안내에 그대로 표시됩니다.</div></div>',
+      foot: '<button class="btn ghost" data-close type="button">취소</button>' +
+        '<button class="btn danger" type="button" data-evrejdo="' + esc(a.id) + '">❌ 반려 투표</button>'
+    });
+  }
   function eventVoteCellHTML(a) {
     var e = eventStateOf(a);
     var tally = '<div class="ev-tally"><b>찬성 ' + e.yes + '</b> <span class="sep">·</span> 반려 ' + e.no +
@@ -2634,7 +2728,7 @@
       return '<div class="ev-act">' + tally +
         '<div class="ev-note"><b>행사승인팀</b> 또는 <b>협회직원(대리결재)</b>만 결재할 수 있습니다.<br><span class="sm">현재: ' +
         esc((ar && ar.name) ? (ar.name + ' · ' + (ar.label || '')) : '권한 없음') +
-        ' — 하단 <b>🛠️ 시연·테스트 도구</b>의 <b>시연용 직책 전환</b>에서 행사승인팀 또는 실무원으로 바꿔 주세요.</span></div></div>';
+        ' — 하단 <b>🛠️ 시연·테스트 도구</b>의 <b>시연용 직책 전환</b>에서 행사승인팀 또는 협회직원으로 바꿔 주세요.</span></div></div>';
     }
     var mine = eventApproverById(myEvId);
     var myVote = votedIds[myEvId] || '';
@@ -2642,6 +2736,10 @@
       (myVote ? ' <span class="badge b-blue"><i></i>' + esc(myVote) + ' 완료</span>' : ' <span class="sm">· 미투표</span>') + '</div>';
     var btns = [['찬성', '✅ 승인(찬성)', 'ok'], ['반려', '❌ 반려', 'no'], ['기권', '⚪ 기권', 'ghost']].map(function (b) {
       var active = (myVote === b[0]) ? ' is-picked' : '';
+      if (b[0] === '반려') {
+        return '<button class="btn ' + b[2] + ' evbtn ev-big' + active + '" type="button" data-evraj="' + esc(a.id) + '"' +
+          ' title="' + esc(mine ? mine.name : '본인') + ' 이름으로 반려 (사유 필수)">' + b[1] + '</button>';
+      }
       return '<button class="btn ' + b[2] + ' evbtn ev-big' + active + '" type="button" data-evvote="' + esc(a.id) +
         '" data-evwho="' + esc(myEvId) + '" data-evval="' + b[0] +
         '" title="' + esc(mine ? mine.name : '본인') + ' 이름으로 ' + b[0] + ' 투표">' + b[1] + '</button>';
@@ -2666,17 +2764,21 @@
       $('#eventList').innerHTML = '<div class="empty">' + IC.empty + '<div>행사 심사 신청이 아직 없습니다.</div></div>';
       return;
     }
+    /* r140 — 업체·실제 광고주 열에 게시대명이 붙어 보이던 문제를 분리 (H7) · 증빙·주최·장소·반려 사유 표시 */
     $('#eventList').innerHTML = '<div class="table-wrap ev-table"><table><thead><tr>' +
-      '<th>접수번호</th><th>업체 · 실제 광고주</th><th>행사명 · 기간 · 사유</th><th style="text-align:right">수량</th>' +
+      '<th>접수번호</th><th>업체 · 실제 광고주</th><th>1지망 게시대</th><th>행사 정보 (주최·장소·기간·사유·증빙)</th><th style="text-align:right">수량</th>' +
       '<th>진행 상태 <span class="ev-th-note">배지를 누르면 5인 투표 내역</span></th><th>투표 · 작업</th></tr></thead><tbody>' +
       list.map(function (a) {
         return '<tr' + ((a.status === '행사심사중' && eventStateOf(a).status === '심사중') ? ' class="ev-todo"' : '') +
           '><td class="mono">' + appNoHTML(a) + '</td>' +
           '<td><span class="co">' + esc(a.company || '—') + '</span><span class="sm">' + esc(advOfApp(a).name || '') +
-            (a.appType === 'agency' ? ' · 대행' : '') + '</span><span class="sm">' + esc(placeNamesTxt(prioOf(a, 1), 1) || '—') + '</span></td>' +
-          '<td style="max-width:250px"><b style="font-size:12.5px">' + esc(a.eventName || '행사명 미입력') + '</b>' +
-            '<div class="sm">' + esc(a.eventPeriod || '기간 미입력') + '</div>' +
-            (a.eventReason ? '<div class="sm">' + esc(a.eventReason) + '</div>' : '') + '</td>' +
+            (a.appType === 'agency' ? ' · 대행' : '') + '</span></td>' +
+          '<td class="sm">' + esc(placeNamesTxt(prioOf(a, 1), 2) || '—') + '</td>' +
+          '<td style="max-width:280px"><b style="font-size:12.5px">' + esc(a.eventName || '행사명 미입력') + '</b>' +
+            '<div class="sm">' + esc(a.eventPeriod || '기간 미입력') + (a.eventHost ? ' · ' + esc(a.eventHost) : '') + (a.eventPlace ? ' · ' + esc(a.eventPlace) : '') + '</div>' +
+            (a.eventReason ? '<div class="sm">' + esc(a.eventReason) + '</div>' : '') +
+            (a.eventDoc ? '<div class="sm">📎 증빙 ' + esc(a.eventDoc) + '</div>' : '<div class="sm" style="color:#b23b3b">증빙 미첨부</div>') +
+            (a.eventRejectReason ? '<div class="sm">반려 사유: ' + esc(a.eventRejectReason) + '</div>' : '') + '</td>' +
           '<td class="mono" style="text-align:right"><b>' + qtyOf(a) + '매</b></td>' +
           '<td>' + statusBadge(a.status) + '<div class="ev-badge-row">' + eventBadgeHTML(a) + '</div>' +
             (a.eventDecidedAt ? '<div class="sm">확정 ' + esc(a.eventDecidedAt) + '</div>' : '') + '</td>' +
@@ -2709,7 +2811,7 @@
     var a = findApp(id);
     if (!a || !a.polApp) return null;
     var roleNow = currentAccessRole();
-    if (roleNow === 'super') { toast('마스터는 결재·심사 권한이 없습니다(열람만 가능). 정치행정승인팀 또는 실무원으로 전환해 주세요.', true); return null; }
+    if (roleNow === 'super') { toast('마스터는 결재·심사 권한이 없습니다(열람만 가능). 정치행정승인팀 또는 협회직원(대리결재)으로 전환해 주세요.', true); return null; }
     var isProxyRole = isProxyStaffNow();
     if (roleNow !== 'political' && !isProxyRole) { toast('정치행정승인팀 또는 협회직원만 승인할 수 있습니다.', true); return null; }
     if (a.status !== '정치심사중') { toast('시안 승인 후 정치행정 심사 단계에서만 승인할 수 있습니다.', true); return null; }
@@ -2743,9 +2845,42 @@
     save(); renderAdmin(); renderMypage();
     return a;
   }
+  /* r140 — 정치행정 반려 사유 필수 (심사팀 직접 반려) */
+  function polRejectSelf(id, reason) {
+    var a = findApp(id);
+    if (!a || !a.polApp || a.status !== '정치심사중') { toast('정치행정 심사 대기 중인 건이 아닙니다.', true); return null; }
+    var rsn = String(reason || '').trim();
+    if (!rsn) { toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true); return null; }
+    var who = accessDisplay();
+    a.polApprovals = a.polApprovals || [];
+    a.polApprovals.push({ k: 'political_reject', memberId: (accessOfficer() || {}).memberId || '', label: '반려', by: who.name, byName: who.name, at: nowStamp(), phoneProxy: false, phoneNote: rsn });
+    a.polStatus = '반려';
+    a.status = '반려';
+    a.rejectReason = rsn;
+    audit('정치행정', a.id + ' ' + a.company + ' — ' + who.name + ' 반려 [' + rsn + ']');
+    save(); renderAdmin(); renderMypage();
+    toast(a.company + ' 정치행정 심사를 반려했습니다 — 사유: ' + rsn);
+    return a;
+  }
+  function openPolReject(id) {
+    var a = findApp(id);
+    if (!a) return;
+    openModal({
+      title: '❌ 정치행정 심사 반려',
+      sub: a.company + ' · ' + (a.advertiser || '') + ' · ' + a.id,
+      body: '<div class="callout info" style="margin-bottom:10px"><div><b>' + esc(a.text || '') + '</b><br>' +
+        esc(placeNamesTxt(prioOf(a, 1), 2) || '') + ' · ' + (a.polDocs ? '증빙 ' + esc(a.polDocs) : '증빙 미첨부') + '</div></div>' +
+        '<div class="field"><label for="polRejReason">반려 사유 <span class="req">*</span> (필수)</label>' +
+        '<textarea class="input ko-ime" id="polRejReason" lang="ko" maxlength="120" placeholder="예) 선거법상 표현 문제 · 정당 명칭 노출 · 증빙(공문서) 미비"></textarea>' +
+        '<div class="hint-txt">사유는 접수자 마이페이지·접수증의 반려 안내에 그대로 표시됩니다.</div></div>',
+      foot: '<button class="btn ghost" data-close type="button">취소</button>' +
+        '<button class="btn danger" type="button" data-polrejdo="' + esc(a.id) + '">❌ 반려 확정</button>'
+    });
+  }
   function polReject(id, who, phoneNote) {
     var a = findApp(id);
     if (!a || !a.polApp || a.status !== '정치심사중') { toast('정치행정 심사 대기 중인 건이 아닙니다.', true); return null; }
+    if (!String(phoneNote || '').trim()) { toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true); return null; }
     var isProxy = isProxyStaffNow() || !!phoneNote;
     var targetMem = (isProxy && who) ? (officersOfRole('political').filter(function (m) { return m.memberId === who; })[0] || memberById(who)) : null;
     var targetName = targetMem ? (targetMem.name || targetMem.rep || targetMem.company || '') : '';
@@ -2761,7 +2896,7 @@
     return a;
   }
   /* ── 반려 · 게시기간 다시 선택 (2026-11-30 김재봉 님 지시)
-     · 2주공문심사에서 반려할 때 사유와 함께 시작일·종료일을 다시 골라
+     · 장기공문 심사에서 반려할 때 사유와 함께 시작일·종료일을 다시 골라
        7일 이하로 줄이면 그 자리에서 1주 즉시 확정, 8~28일이면 새 기간으로 재심사 대기로 올린다.
      · 이미 반려된 건도 [📅 기간 다시 선택]으로 언제든 다시 올릴 수 있다. */
   function officialRec(id) {
@@ -2773,7 +2908,8 @@
     var o = officialRec(id);
     if (!o) { toast('공문 건을 찾지 못했습니다.', true); return null; }
     if (o.status !== 'pending' && o.status !== 'active') { toast('결재 대기 중인 공문이 아닙니다.', true); return null; }
-    var rsn = String(reason || '').trim() || '2주공문심사 반려';
+    var rsn = String(reason || '').trim();
+    if (!rsn) { toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true); return null; }
     o.status = 'rejected';
     o.rejectedAt = nowStamp();
     o.rejectReason = rsn;
@@ -2806,12 +2942,12 @@
     } else if (n <= 7) {
       o.status = 'pending';   /* 40% 초과 예외 건은 기간을 줄여도 5단계 예외 결재는 그대로 */
     }
-    var msg = (before === 'rejected' ? '반려 → ' : '') + (n > 7 ? '재심사 대기(2주공문심사)' : '즉시 확정');
+    var msg = (before === 'rejected' ? '반려 → ' : '') + (n > 7 ? '재심사 대기(장기공문 심사)' : '즉시 확정');
     audit('공문 결재', o.id + ' ' + o.org + ' — 게시기간 다시 선택 ' + bStart + ' ~ ' + bEnd + ' (' + bDays + '일) → ' +
       st + ' ~ ' + en + ' (' + n + '일) · ' + msg + (note ? ' · 사유: ' + String(note).trim() : ''));
     save(); renderOfficialAll(); renderAdmin();
     toast(o.org + ' 공문 게시기간을 ' + st + ' ~ ' + en + ' (' + n + '일)로 바꿨습니다 — ' +
-      (n > 7 ? '2주공문심사 결재 대기로 다시 올렸습니다.' : '1주 이하라 즉시 확정했습니다.'));
+      (n > 7 ? '장기공문 심사 결재 대기로 다시 올렸습니다.' : '1주 이하라 즉시 확정했습니다.'));
     return o;
   }
   /* 게첨 주 선택지 — 지금 접수 주차부터 8주 (월~일 자동 세팅용 · 2026-11-30 김재봉 님 지시) */
@@ -2869,10 +3005,10 @@
         '<div class="callout ok" style="margin-bottom:12px"><div><b>📌 접수할 때 정해 둔 반려 대체 기간</b> — ' +
           '<b>' + esc(fb.start) + ' ~ ' + esc(fb.end) + ' (' + fb.days + '일)</b>' +
           '<br>기간을 다시 고르지 않고 이 기간으로 바로 확정됩니다. ' +
-          (fb.days > 7 ? '8일 이상이라 <b>2주공문심사 결재 대기</b>로 다시 올라갑니다.' : '<b>1주 즉시 확정</b>입니다.') +
+          (fb.days > 7 ? '8일 이상이라 <b>장기공문 심사 결재 대기</b>로 다시 올라갑니다.' : '<b>1주 즉시 확정</b>입니다.') +
         '</div></div>' +
-        '<div class="field"><label for="offRejReason">반려 사유 (선택)</label>' +
-          '<input class="input ko-ime" id="offRejReason" lang="ko" maxlength="80" placeholder="예) 문구 수정 필요 · 게시기간 조정 (비워 두어도 됩니다)" value="' +
+        '<div class="field"><label for="offRejReason">반려 사유 <span class="req">*</span> (필수)</label>' +
+          '<input class="input ko-ime" id="offRejReason" lang="ko" maxlength="80" placeholder="예) 문구 수정 필요 · 게시기간 조정" value="' +
           esc(proxy && proxy.note ? proxy.note : '') + '"></div>' +
         '<div class="hint-txt">확인을 누르면 <b>반려와 동시에 위 대체 기간으로 확정</b>되고 결재는 종료됩니다. ' +
           '<a href="#" data-offperiod="' + esc(o.id) + '" style="color:var(--blue,#22407a);font-weight:700">다른 기간으로 반려하려면 기간 선택</a></div>',
@@ -2891,7 +3027,8 @@
     var fb = offFallbackOf(o);
     if (!fb) return null;
     var prov = officialStartISOOf(o), prevEnd = officialEndISOOf(o), prevDays = officialDaysOf(o);
-    var rsn = String(reason || '').trim() || '2주공문심사 반려 — 접수 때 정한 대체 기간으로 확정';
+    var rsn = String(reason || '').trim();
+    if (!rsn) { toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true); return null; }
     var who = offRejectActorName(null);
     o.rejections = o.rejections || [];
     o.rejections.push({ at: nowStamp(), by: who, reason: rsn, from: prov, to: prevEnd, fallback: fb.start + ' ~ ' + fb.end });
@@ -2908,10 +3045,10 @@
       rec.rejectedBy = who;
       var nowOn = rec.status === 'active';
       audit('공문 결재', rec.id + ' ' + rec.org + ' — 반려 처리 결과 ' + fb.start + ' ~ ' + fb.end + ' (' + fb.days + '일) · ' +
-        (nowOn ? '1주 이하라 즉시 확정 (결재 종료)' : '8일 이상이라 2주공문심사 결재 대기로 다시 올림'));
+        (nowOn ? '1주 이하라 즉시 확정 (결재 종료)' : '8일 이상이라 장기공문 심사 결재 대기로 다시 올림'));
       save(); renderOfficialAll(); renderAdmin();
       toast(o.org + ' 공문을 반려하고 ' + fb.start + ' ~ ' + fb.end + ' (' + fb.days + '일)로 ' +
-        (nowOn ? '바로 확정했습니다.' : '2주공문심사 결재 대기로 다시 올렸습니다.'), !nowOn);
+        (nowOn ? '바로 확정했습니다.' : '장기공문 심사 결재 대기로 다시 올렸습니다.'), !nowOn);
     }
     return rec;
   }
@@ -2944,7 +3081,7 @@
           : '') +
         '<div class="callout info" style="margin-bottom:12px"><div>' +
           '<b>' + esc(o.text || '') + '</b><br>배정 게시대 ' + pids.length + '면 — ' + esc(pids.join(', ')) +
-          '<br>기간을 <b>7일 이하</b>로 줄이면 <b>1주 즉시 확정</b>, <b>8~28일</b>이면 <b>2주공문심사 결재 대기</b>로 다시 올라갑니다. (최대 4주)' +
+          '<br>기간을 <b>7일 이하</b>로 줄이면 <b>1주 즉시 확정</b>, <b>8~28일</b>이면 <b>장기공문 심사 결재 대기</b>로 다시 올라갑니다. (최대 4주)' +
         '</div></div>' +
         (hasFb && mode === 'reject'
           ? '<div class="callout ok" style="margin-bottom:12px"><div><b>📌 접수할 때 미리 정해 둔 대체 기간</b> — ' +
@@ -2953,7 +3090,7 @@
           : (mode === 'reject'
             ? '<div class="callout warn" style="margin-bottom:12px"><div>접수할 때 <b>반려 대체 기간</b>을 정해 두지 않은 건입니다 — 반려되면 여기서 기간을 골라 주세요.</div></div>'
             : '')) +
-        '<div class="field"><label for="offRejReason">' + (mode === 'reject' ? '반려 사유' : '변경 사유 (선택)') + '</label>' +
+        '<div class="field"><label for="offRejReason">' + (mode === 'reject' ? '반려 사유 <span class="req">*</span> (필수)' : '변경 사유 (선택)') + '</label>' +
           '<input class="input ko-ime" id="offRejReason" lang="ko" maxlength="80" placeholder="예) 문구 수정 필요 · 게시기간 조정" value="' + esc(proxy && proxy.note ? proxy.note : '') + '"></div>' +
         '<div class="field"><label for="offRejWeek">📅 언제 설치할까요 — 게첨 주 선택 (월~일 자동)</label>' +
           '<select class="input" id="offRejWeek"><option value=""' + (weekStartOf(defSt) === defSt ? '' : ' selected') + '>직접 선택 (아래 날짜)</option>' +
@@ -2995,7 +3132,7 @@
       if (n < 1) { iEl.innerHTML = '<b style="color:#c0392b">종료일이 시작일보다 빠릅니다 — 다시 골라 주세요.</b>'; return; }
       if (n > OFFICIAL_MAX_DAYS) { iEl.innerHTML = '<b style="color:#c0392b">최대 4주(28일)까지입니다 — ' + isoAddDays(a, OFFICIAL_MAX_DAYS - 1) + ' 이전으로 골라 주세요.</b>'; return; }
       iEl.innerHTML = '<b>' + a + ' ~ ' + b + ' · ' + n + '일</b> (' + wd(a) + '~' + wd(b) + ') — ' +
-        (n > 7 ? '<b style="color:var(--purple)">2주공문심사 결재 대기</b>로 다시 올립니다' : '<b>1주 이하 · 즉시 확정</b>으로 돌립니다');
+        (n > 7 ? '<b style="color:var(--purple)">장기공문 심사 결재 대기</b>로 다시 올립니다' : '<b>1주 이하 · 즉시 확정</b>으로 돌립니다');
     }
     if (sEl) sEl.addEventListener('change', upd);
     if (eEl) eEl.addEventListener('change', upd);
@@ -3143,6 +3280,46 @@
     }
     return out;
   }
+  /* r140 — 내 표는 넣었지만 팀 결재가 아직 안 끝난 건 (C2 '대기 없음' 오표시)
+     · 2명 중 1명만 승인했는데 결재권자 본인 기준으로는 '대기 0'이라
+       '✅ 대기 없음'으로 바뀌어 결재가 끝난 것처럼 보였다. */
+  function teamPendingApprovalsFor() {
+    var role = currentAccessRole();
+    var out = [];
+    if (isProxyStaffNow()) {
+      var po = 0, pp = 0, pe = 0;
+      (db.official || []).forEach(function (o) { if (o.status === 'pending') po += 1; });
+      (db.apps || []).forEach(function (a) {
+        if (a.polApp && a.status === '정치심사중') pp += 1;
+        if (a.eventApp && a.status === '행사심사중' && a.eventStatus === '심사중') pe += 1;
+      });
+      if (po) out.push({ key: 'officialreview', label: '장기공문 심사', n: po, need: teamNeedOf('official') });
+      if (pp) out.push({ key: 'political', label: '정치행정 심사', n: pp, need: teamNeedOf('political') });
+      if (pe) out.push({ key: 'event', label: '행사 심사', n: pe, need: teamNeedOf('event') });
+      return out;
+    }
+    function needOf(arr, got, need) { return Math.max(0, Number(need || 1) - got); }
+    if (role === 'official') {
+      var n = 0;
+      (db.official || []).forEach(function (o) { if (o.status === 'pending') n += 1; });
+      if (n) out.push({ key: 'officialreview', label: '장기공문 심사', n: n, need: teamNeedOf('official') });
+    }
+    if (role === 'political') {
+      var p = 0;
+      (db.apps || []).forEach(function (a) { if (a.polApp && a.status === '정치심사중') p += 1; });
+      if (p) out.push({ key: 'political', label: '정치행정 심사', n: p, need: teamNeedOf('political') });
+    }
+    if (role === 'event') {
+      var e = 0;
+      (db.apps || []).forEach(function (a) {
+        if (!a.eventApp || a.status !== '행사심사중' || a.eventStatus !== '심사중') return;
+        var st = eventStateOf(a);
+        if (st.yes < st.need) e += 1;
+      });
+      if (e) out.push({ key: 'event', label: '행사 심사', n: e, need: teamNeedOf('event') });
+    }
+    return out;
+  }
   function maybeShowApprovalPopup(force) {
     try {
       var role = currentAccessRole();
@@ -3236,7 +3413,7 @@
           btns = '<button class="btn sm danger" data-offreject="' + o.id + '" type="button">반려 · 기간 선택</button> ' +
                  '<button class="btn sm ghost" data-offperiod="' + o.id + '" type="button">📅 기간 다시 선택</button>';
         } else {
-          btns = '<span class="sm">2주공문승인팀 · 실무원 대리결재 전용</span> ' +
+          btns = '<span class="sm">2주공문승인팀 · 협회직원 대리결재 전용</span> ' +
                  '<button class="btn sm ghost" data-offperiod="' + o.id + '" type="button">📅 기간 다시 선택</button>';
         }
         return '<tr data-reviewrow="' + esc(o.id) + '"><td><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span></td>' +
@@ -3250,6 +3427,7 @@
 
   function renderPolPanel() {
     if (!has('polList')) return;
+    renderPolRegForm();
     var list = db.apps.filter(function (a) { return a.polApp; });
     var need = polNeedCount();
     if ($('#polInfo')) $('#polInfo').textContent = list.length
@@ -3260,7 +3438,7 @@
     var ar = currentAccessRole();
     var acc = accessOfficer();
     var myMid = (acc && acc.memberId) ? acc.memberId : '';
-    $('#polList').innerHTML = '<div class="table-wrap"><table><thead><tr><th>접수번호</th><th>업체 · 광고주</th><th>상태</th><th>정치행정승인팀 (' + need + '명 필요)</th></tr></thead><tbody>' +
+    $('#polList').innerHTML = '<div class="table-wrap"><table><thead><tr><th>접수번호</th><th>업체 · 광고주</th><th>문구 · 증빙</th><th>상태</th><th>정치행정승인팀 (' + need + '명 필요)</th></tr></thead><tbody>' +
       list.map(function (a) {
         var locked = a.status !== '정치심사중';
         var alreadyMe = (ar === 'political' && myMid) ? (a.polApprovals || []).some(function (x) { return x.memberId === myMid; }) : false;
@@ -3268,21 +3446,163 @@
         if (!locked) {
           if (ar === 'political') {
             btns = '<button class="btn sm ' + (alreadyMe ? 'ghost' : 'ok') + ' polbtn" type="button" data-polapprove="' + esc(a.id) + '"' + (alreadyMe ? ' disabled' : '') + '>' + (alreadyMe ? '승인 완료 ✓' : '✅ 팀원 승인') + '</button> ' +
+              '<button class="btn sm danger polbtn" type="button" data-polreject="' + esc(a.id) + '">❌ 반려</button> ' +
               '<button class="btn sm ok polbtn" type="button" data-polphone="' + esc(a.id) + '">📞 대리 결재</button>';
           } else if (isProxyStaffNow()) {
             btns = '<button class="btn sm ok polbtn" type="button" data-polphone="' + esc(a.id) + '" data-pxdec="approve">📞 대리 승인</button> ' +
               '<button class="btn sm danger polbtn" type="button" data-polphone="' + esc(a.id) + '" data-pxdec="reject">📞 대리 반려</button>';
           } else {
-            btns = '<span class="sm">정치행정승인팀 · 실무원 대리결재 전용</span>';
+            btns = '<span class="sm">정치행정승인팀 · 협회직원 대리결재 전용</span>';
           }
         }
-        return '<tr><td class="mono">' + appNoHTML(a) + '</td>' +
-          '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + '</span></td>' +
+        return '<tr data-polrow="' + esc(a.id) + '"><td class="mono">' + appNoHTML(a) + '</td>' +
+          '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + '</span>' +
+            '<span class="sm">' + esc(placeNamesTxt(prioOf(a, 1), 2) || '—') + '</span></td>' +
+          '<td class="sm"><b>' + esc(a.text || '—') + '</b>' +
+            '<div class="sm">' + (a.polDocs ? '📎 증빙 ' + esc(a.polDocs) : '<span style="color:#b23b3b">증빙 미첨부</span>') + '</div>' +
+            (a.rejectReason ? '<div class="sm">반려 사유: ' + esc(a.rejectReason) + '</div>' : '') + '</td>' +
           '<td>' + statusBadge(a.status) + '<div class="sm">' + esc(polChainTxt(a)) + '</div></td>' +
           '<td>' + (btns || '<span class="sm">' + esc(polChainTxt(a)) + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
 
+  /* ── r140 · 정치행정 현수막 직접 등록 (협회 점검보고서 C4) ─────────────────
+     · 정당·정치인·공공기관 현수막은 일반 접수(apply.html)에도 신청 항목이 없고
+       이 화면에도 등록 폼이 없어 심사할 신청 자체를 만들 수 없었다.
+     · 정치행정 게시대(3단 2개소)만 골라 등록하고, 공문서·신고서·추천서 증빙을
+       필수로 받아 바로 '정치심사중'으로 올린다. */
+  function polBoardList() {
+    return LOW_BOARDS.filter(function (p) { return boardKindOf(p) === 'political'; });
+  }
+  function polWeekBusy(week) {
+    var busy = {};
+    db.apps.forEach(function (a) {
+      if (!a.polApp || a.status === '반려' || a.status === '낙첨' || a.status === '취소') return;
+      if (weekStartOf(a.start || a.week || '') !== week) return;
+      (prioOf(a, 1) || []).forEach(function (pid) { busy[pid] = a.id; });
+    });
+    return busy;
+  }
+  function polWeekChoices() {
+    var base = currentPostingWeek(), out = [];
+    for (var i = 0; i < 4; i++) { var w = addDays(base, i * 7); out.push({ v: w, label: weekRangeTxt(w) + (i === 0 ? ' (이번 접수)' : '') }); }
+    return out;
+  }
+  function renderPolRegForm() {
+    var box = $('#polRegForm');
+    if (!box || box._polFormBound) return;
+    var cur = currentPostingWeek();
+    var busy = polWeekBusy(cur);
+    box.innerHTML =
+      '<div class="field-row">' +
+      '<div class="field"><label for="polOrg">단체·기관 <span class="req">*</span></label>' +
+        '<input class="input ko-ime" id="polOrg" lang="ko" maxlength="40" placeholder="예) 더불어시민연대 서산지회"></div>' +
+      '<div class="field"><label for="polAdvertiser">실제 광고주 <span class="req">*</span></label>' +
+        '<input class="input ko-ime" id="polAdvertiser" lang="ko" maxlength="40" placeholder="예) 더불어시민연대 서산지회"></div></div>' +
+      '<div class="field-row">' +
+      '<div class="field"><label for="polCompany">신청 업체·대행사</label>' +
+        '<input class="input ko-ime" id="polCompany" lang="ko" maxlength="40" placeholder="예) 서산애드컴 (비우면단체명)"></div>' +
+      '<div class="field"><label for="polPhone">연락처 <span class="req">*</span></label>' +
+        '<input class="input" id="polPhone" inputmode="tel" maxlength="13" placeholder="010-0000-0000"></div></div>' +
+      '<div class="field"><label for="polText">현수막 문구 <span class="req">*</span></label>' +
+        '<input class="input ko-ime" id="polText" lang="ko" maxlength="40" placeholder="예) 서산시민과 함께하는 2026 겨울 민생 간담회"></div>' +
+      '<div class="field-row">' +
+      '<div class="field"><label for="polQty">매수 (1개소 1매)</label><select class="input" id="polQty"><option value="1">1매</option><option value="2">2매</option></select></div>' +
+      '<div class="field"><label for="polWeek">게첨 주</label><select class="input" id="polWeek">' +
+        polWeekChoices().map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.label) + '</option>'; }).join('') +
+      '</select></div></div>' +
+      '<div class="field"><label>정치행정 게시대 (3단 전용) <span class="req">*</span></label>' +
+        '<div class="chips" id="polBoardPick">' + polBoardList().map(function (p) {
+          var used = busy[p.id];
+          return '<button class="btn sm ' + (used ? 'ghost' : 'ghost') + ' pol-board-chip" type="button" data-polpick="' + esc(p.id) + '"' + (used ? ' disabled title="이번 주 이미 정치행정 건이 배정된 게시대입니다"' : '') + '>' +
+            (used ? '🚫 ' : '⚖️ ') + esc(p.name.replace(/^정치행정\)/, '')) + (used ? ' · 사용중' : ' · 3단') + '</button>';
+        }).join('') + '</div>' +
+        '<div class="hint-txt" id="polPickInfo">게시대를 골라 주세요 — 매수와 같은 수만큼 선택합니다.</div></div>' +
+      '<div class="field"><label for="polFile">증빙 서류 (공문서·신고서·추천서) <span class="req">*</span></label>' +
+        '<input type="file" id="polFile" accept=".pdf,image/*,.txt">' +
+        '<div class="hint-txt" id="polFileInfo">증빙 파일을 첨부해야 심사에 올릴 수 있습니다. (PDF·이미지)</div></div>' +
+      '<div class="field"><label for="polNote">사유·비고</label>' +
+        '<textarea class="input ko-ime" id="polNote" lang="ko" maxlength="120" placeholder="예) 시민 간담회 홍보 — 단체 추천서 첨부"></textarea></div>' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">' +
+        '<button class="btn primary" type="button" data-polreg="1">⚖️ 정치행정 심사에 올리기</button>' +
+        '<span class="hint-txt" style="margin:0">등록하면 바로 <b>정치심사중</b>이 되고, 정치행정승인팀 ' + polNeedCount() + '명이 승인하면 3단 배정이 확정됩니다.</span></div>';
+    box._polFormBound = true;
+    var fileIn = $('#polFile');
+    if (fileIn) fileIn.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      ui.polDocFile = f ? { name: f.name, at: nowStamp() } : null;
+      if ($('#polFileInfo')) $('#polFileInfo').innerHTML = f
+        ? '📎 <b>' + esc(f.name) + '</b> 첨부됨 — 증빙으로 함께 심사합니다.'
+        : '증빙 파일을 첨부해야 심사에 올릴 수 있습니다. (PDF·이미지)';
+    });
+    renderPolRegPicks();
+  }
+  function renderPolRegPicks() {
+    var box = $('#polBoardPick');
+    if (!box) return;
+    var sel = ui.polSel || {};
+    $$('#polBoardPick [data-polpick]').forEach(function (b) {
+      var pid = b.getAttribute('data-polpick');
+      b.classList.toggle('primary', !!sel[pid]);
+      b.classList.toggle('ghost', !sel[pid]);
+    });
+  }
+  function registerPolitical() {
+    var org = String(($('#polOrg') || {}).value || '').trim();
+    var adv = String(($('#polAdvertiser') || {}).value || '').trim();
+    var company = String(($('#polCompany') || {}).value || '').trim();
+    var phone = String(($('#polPhone') || {}).value || '').trim();
+    var text = String(($('#polText') || {}).value || '').trim();
+    var note = String(($('#polNote') || {}).value || '').trim();
+    var qty = Math.max(1, Math.min(2, Number(($('#polQty') || {}).value) || 1));
+    var week = weekStartOf(($('#polWeek') || {}).value || currentPostingWeek());
+    var pids = Object.keys(ui.polSel || {}).filter(function (pid) { return !!ui.polSel[pid]; });
+    function bad(sel, msg) {
+      toast(msg, true);
+      var el = $(sel); if (el) { el.classList.add('invalid'); try { el.focus(); } catch (e) { } }
+      return null;
+    }
+    if (!org) return bad('#polOrg', '단체·기관명을 입력해 주세요.');
+    if (!adv) return bad('#polAdvertiser', '실제 광고주(정당·정치인·단체)를 입력해 주세요.');
+    if (!/^0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}$/.test(phone.replace(/\s/g, ''))) return bad('#polPhone', '연락처를 정확히 입력해 주세요. (예: 010-1234-5678)');
+    if (text.length < 4) return bad('#polText', '현수막 문구를 4자 이상 적어 주세요.');
+    if (!ui.polDocFile) { toast('증빙 서류(공문서·신고서·추천서)를 첨부해야 심사에 올릴 수 있습니다.', true); return null; }
+    if (pids.length !== qty) { toast('매수(' + qty + '매)만큼 정치행정 게시대를 골라 주세요 — 지금 ' + pids.length + '개소를 골랐습니다.', true); return null; }
+    if (week < currentPostingWeek()) { toast('지난 주에는 등록할 수 없습니다 — 이번 주 이후를 골라 주세요.', true); return null; }
+    var busy = polWeekBusy(week);
+    var clash = pids.filter(function (pid) { return busy[pid]; });
+    if (clash.length) { toast('이번 주 이미 정치행정 건이 배정된 게시대입니다 — 다른 게시대를 고르거나 다음 주로 옮겨 주세요. (' + clash.map(function (pid) { var p = boardById(pid); return p ? p.name : pid; }).join(', ') + ')', true); return null; }
+    var id = nextWaitNo(weekRoundId(week));
+    db.seq = (Number(db.seq) || 0) + 1;
+    var rec = {
+      id: id, waitId: id, round: weekRoundId(week), week: week, at: nowStamp(),
+      company: company || org, owner: org, phone: phone, memberId: null, memberType: 'agency',
+      advertiser: adv, advertiserName: adv, advertiserBiz: '',
+      text: text, maker: company || org, qty: qty, days: 7,
+      start: week, p1: pids.slice(), p2: [], p3: [], placements: pids.slice(), priority1: pids.slice(), priority2: [], priority3: [],
+      status: '정치심사중', polApp: true, polStatus: '심사중', polApprovals: [], polDocs: ui.polDocFile.name, polNote: note,
+      polRegisteredBy: accessDisplay().name, eventApp: false, eventStatus: 'none', eventVotes: [], eventDecidedAt: '',
+      review: { status: '승인', by: '정치행정 등록(' + accessDisplay().label + ')', at: nowStamp() },
+      awardedQty: null, awards: [], paid: false, delivered: false, mine: false, directInstall: false,
+      fee: '정치행정(3단)', feeTotal: FEE.total * qty, cityFee: FEE.city,
+      file: null, preview: null
+    };
+    db.apps.push(rec);
+    audit('정치행정', id + ' ' + org + ' — 정치행정 현수막 등록 (' + adv + ' · ' + qty + '매 · ' + weekRangeTxt(week) + ') · 증빙 ' + ui.polDocFile.name + ' · 정치행정승인팀 ' + polNeedCount() + '명 승인 대기');
+    ui.polSel = {};
+    ui.polDocFile = null;
+    save();
+    if ($('#polRegForm')) $('#polRegForm')._polFormBound = false;
+    ['#polOrg', '#polAdvertiser', '#polCompany', '#polPhone', '#polText', '#polNote'].forEach(function (s) { if ($(s)) { $(s).value = ''; $(s).classList.remove('invalid'); } });
+    if ($('#polFile')) $('#polFile').value = '';
+    if ($('#polFileInfo')) $('#polFileInfo').textContent = '증빙 파일을 첨부해야 심사에 올릴 수 있습니다. (PDF·이미지)';
+    renderPolRegForm();
+    renderPolPanel();
+    renderAdmin();
+    renderMypage();
+    toast('정치행정 심사에 올렸습니다 — ' + id + ' · ' + polNeedCount() + '명 승인 시 3단 배정이 확정됩니다.');
+    return rec;
+  }
   function renderEventApprovers() { return; }
   function saveEventApprover() { return null; }
 
@@ -3583,11 +3903,15 @@
         chip.style.cssText = 'margin-left:4px;white-space:nowrap;height:27px;padding:2px 8px;font-size:11.5px';
         inner.insertBefore(chip, inner.querySelector('.spacer') || null);
       }
+      var teamPend = [];
+      try { teamPend = teamPendingApprovalsFor(); } catch (e2) { teamPend = []; }
+      var tn = teamPend.reduce(function (s3, x) { return s3 + x.n; }, 0);
       chip.innerHTML = pn ? ('🔔 대기 <b>' + pn + '건</b>')
-        : (currentAccessRole() === 'super' ? '👁️ 마스터 열람' : (currentAccessRole() === 'member' ? '👤 일반회원' : '✅ 대기 없음'));
-      chip.disabled = !pn;
+        : (tn ? ('⏳ 팀 결재 진행 <b>' + tn + '건</b>') : (currentAccessRole() === 'super' ? '👁️ 마스터 열람' : (currentAccessRole() === 'member' ? '👤 일반회원' : '✅ 대기 없음')));
+      chip.disabled = !pn && !tn;
       chip.setAttribute('data-openapproval', '1');
-      chip.setAttribute('title', pend.map(function (x) { return x.label + ' ' + x.n + '건'; }).join(' · ') || '대기 없음');
+      chip.setAttribute('title', (pend.length ? pend.map(function (x) { return x.label + ' ' + x.n + '건'; }).join(' · ') : '')
+        + (tn ? (pend.length ? ' / ' : '') + '팀 결재 진행 — ' + teamPend.map(function (x) { return x.label + ' ' + x.n + '건(' + x.need + '명 필요)'; }).join(' · ') : '') || '대기 없음');
     }
   }
   function officerStatusBadge(st) {
@@ -4028,8 +4352,19 @@
       off += (o.pids || []).length;
     });
     var left = weekFreeOnPlaces(s);
-    return { start: s, n: list.length, qty: qty, awarded: awarded, mine: mine, official: off,
-      event: eventDayStats(list),
+    /* 정치행정 건수 — 주간 요약에 반영 (r140 · H5) */
+    var pol = { n: 0, pending: 0, approved: 0, rejected: 0 };
+    list.forEach(function (a) {
+      if (!a.polApp) return;
+      pol.n += 1;
+      if (a.status === '정치심사중') pol.pending += 1;
+      else if (a.status === '반려' || a.polStatus === '반려') pol.rejected += 1;
+      else pol.approved += 1;
+    });
+    var offN = 0;
+    (db.official || []).forEach(function (o) { if (o.week === s && o.status !== 'canceled') offN += 1; });
+    return { start: s, n: list.length, qty: qty, awarded: awarded, mine: mine, official: off, officialN: offN,
+      event: eventDayStats(list), political: pol,
       cap: seats, left: left, apps: list };
   }
   function monthAdd(ym, d) {
@@ -4629,7 +4964,7 @@
     renderOffDaysInfo();
     return { start: st, end: en, days: officialFormDays() };
   }
-  /* 기간 안내 — 총 일수와 결재 분기(즉시 확정 / 2주공문심사)를 바로 보여 준다 */
+  /* 기간 안내 — 총 일수와 결재 분기(즉시 확정 / 장기공문 심사)를 바로 보여 준다 */
   function renderOffDaysInfo() {
     if (!$('#offDaysInfo')) return;
     var chk = offDateCheck();
@@ -4645,7 +4980,7 @@
     var weeks = Math.max(1, Math.min(4, Math.ceil(d / 7)));
     box.innerHTML = '<b>' + esc(chk.start) + ' ~ ' + esc(chk.end) + '</b> · <b>' + d + '일</b>' +
       (d > 7
-        ? ' — 1주 초과라 <b style="color:var(--purple)">2주공문심사 결재 대상</b>입니다(' + officialNeedTxt() + ' · 게시 ' + weeks + '주)'
+        ? ' — 1주 초과라 <b style="color:var(--purple)">장기공문 심사 결재 대상</b>입니다(' + officialNeedTxt() + ' · 게시 ' + weeks + '주)'
         : ' — 1주 이하라 <b>등록 즉시 확정</b>됩니다') +
       ' · 최대 4주(28일)';
     if ($('#offDays')) $('#offDays').value = String(d);
@@ -4655,7 +4990,7 @@
   /* ── 공문 8일 이상 — 반려에 대비해 접수 때 미리 정해 두는 대체 기간 (2026-12-01 김재봉 님 지시)
      "공문 접수 단계에서 반려될꺼 미리 예상하고 접수중에 반려시 어떤 날로 할껀지 정해놔야지.
       나중에 반려되고 나서 결정 하면 늦잖아."
-     · 2주공문심사(8~28일)에서 반려되면 바로 쓸 수 있는 1주(7일 이하) 대체 기간을 접수 건에 저장한다.
+     · 장기공문 심사(8~28일)에서 반려되면 바로 쓸 수 있는 1주(7일 이하) 대체 기간을 접수 건에 저장한다.
      · 기본값 = 희망 기간의 첫 주(시작일 ~ 시작일+6). 사용자가 날짜·버튼으로 고치면 그 값을 쓴다. */
   function offFbVal() {
     var s = isoDayOf(($('#offFbStart') || {}).value), e = isoDayOf(($('#offFbEnd') || {}).value);
@@ -4702,7 +5037,7 @@
       return;
     }
     info.innerHTML = '<b>' + esc(fb.start) + ' ~ ' + esc(fb.end) + ' · ' + fb.days + '일</b> (' + wd(fb.start) + '~' + wd(fb.end) + ')' +
-      ' — 2주공문심사에서 반려되면 <b>이 기간으로 바로 확정</b>할 수 있습니다 (1주 이하라 결재 없이 즉시 확정).';
+      ' — 장기공문 심사에서 반려되면 <b>이 기간으로 바로 확정</b>할 수 있습니다 (1주 이하라 결재 없이 즉시 확정).';
   }
 
   function shortRound(l) { return String(l || '').replace(/^\d{4}년\s*/, ''); }
@@ -6157,7 +6492,14 @@
       if (EXCEL_STAFF_IDS.indexOf(m.id) < 0) return;
       var o = {}; for (var k in m) o[k] = m[k];
       o.isStaff = true;                  /* 협회직원 계정 — 회원 등급관리에서 '협회직원'으로 잡히게 */
-      o.teams = (m.id === 'M-2004') ? ['event', 'official'] : ['political'];
+      o.teams = (TEAM_SEED_OF[m.id] || []).slice();
+      o.approvalStatus = 'approved';
+      out.push(o);
+    });
+    /* r140 — 승인팀 심사위원 5명 (정원 충족) — 협회직원 숫자는 늘리지 않는다 */
+    COMMITTEE_MEMBERS.forEach(function (m) {
+      var o = {}; for (var kk in m) o[kk] = m[kk];
+      o.teams = (TEAM_SEED_OF[m.id] || []).slice();
       o.approvalStatus = 'approved';
       out.push(o);
     });
@@ -7007,7 +7349,7 @@
       db.seedVersion = 7;
       save();
     }
-    /* 시연 데이터 v8 (2026-11-24) — 행사심사 · 2주공문심사 · 정치행정심사 모두 대기열 2건 이상 보장 */
+    /* 시연 데이터 v8 (2026-11-24) — 행사심사 · 장기공문 심사 · 정치행정심사 모두 대기열 2건 이상 보장 */
     if (Number(db.seedVersion || 7) < 8) {
       db.official = db.official || [];
       var extraOff = [
@@ -7251,6 +7593,35 @@
       if (Number(db.teamNeeds.political || 0) < 2) db.teamNeeds.political = 2;
       if (!Number(db.teamNeeds.event)) db.teamNeeds.event = 3;
       db.seedVersion = 16;
+      save();
+    }
+    /* 시연 데이터 v17 (2026-12-05 r140) — 승인팀 정원만큼 심사위원을 임명해 둔다 (C1·C2)
+       · 행사승인팀 5 · 2주공문승인팀 3 · 정치행정승인팀 3 — 임명 인원과 정원을 같게 맞춘다.
+       · 협회직원은 한은지·최수석 2명 그대로이고, 결재만 맡는 '심사위원' 5명을 더한다. */
+    if (Number(db.seedVersion || 16) < 17) {
+      if (!Array.isArray(db.members)) db.members = [];
+      var goneIds = Array.isArray(db.deletedMemberIds) ? db.deletedMemberIds : [];
+      COMMITTEE_MEMBERS.forEach(function (m) {
+        if (goneIds.indexOf(m.id) >= 0) return;
+        if (memberList().some(function (x) { return x.id === m.id; })) return;
+        var o = {}; for (var kk in m) o[kk] = m[kk];
+        o.teams = (TEAM_SEED_OF[m.id] || []).slice();
+        o.approvalStatus = 'approved';
+        db.members.push(o);
+      });
+      Object.keys(TEAM_SEED_OF).forEach(function (mid) {
+        var mm = memberById(mid);
+        if (mm) mm.teams = TEAM_SEED_OF[mid].slice();
+      });
+      db.teamQuotas = db.teamQuotas || {};
+      db.teamNeeds = db.teamNeeds || {};
+      if (Number(db.teamQuotas.event || 0) < 5) db.teamQuotas.event = 5;
+      if (Number(db.teamQuotas.official || 0) < 3) db.teamQuotas.official = 3;
+      if (Number(db.teamQuotas.political || 0) < 3) db.teamQuotas.political = 3;
+      if (!Number(db.teamNeeds.event)) db.teamNeeds.event = 3;
+      if (Number(db.teamNeeds.official || 0) < 2) db.teamNeeds.official = 2;
+      if (Number(db.teamNeeds.political || 0) < 2) db.teamNeeds.political = 2;
+      db.seedVersion = 17;
       save();
     }
     /* 시연 데이터 rev 7 (2026-11-30 김재봉 님 지시 "그동안 자료바탕으로 현재까지 임의 추첨")
@@ -10856,6 +11227,9 @@
       eventName: $('#applyEventName') ? $('#applyEventName').value.trim() : '',
       eventPeriod: $('#applyEventPeriod') ? $('#applyEventPeriod').value.trim() : '',
       eventReason: $('#applyEventReason') ? $('#applyEventReason').value.trim() : '',
+      eventHost: $('#applyEventHost') ? $('#applyEventHost').value.trim() : '',
+      eventPlace: $('#applyEventPlace') ? $('#applyEventPlace').value.trim() : '',
+      eventDoc: ui.eventDocFile ? ui.eventDocFile.name : '',
       priority1: rankList(1).slice(),
       priority2: ui.designatedOnly ? [] : rankList(2).slice(),
       priority3: ui.designatedOnly ? [] : rankList(3).slice(),
@@ -11103,6 +11477,25 @@
             ? '행사 기간에 달력에 없는 날짜가 있습니다 — ' + badDate + ' 대신 실제 날짜로 적어 주세요. (예: 2026-02-28)'
             : '행사 기간을 날짜로 적어 주세요. (예: 2026-12-05 또는 12월 5일)');
           ok = false; errs.push({ sel: '#fEventPeriod', label: '행사 기간(실제 날짜)' });
+        }
+        /* r140 — 주최/주관·장소·사유·증빙 파일 필수 · 게첨 주 ↔ 행사 기간 정합성 */
+        if (String(v.eventHost || '').length < 2) addErr('#fEventHost', '주최 · 주관');
+        if (String(v.eventPlace || '').length < 2) addErr('#fEventPlace', '행사 장소');
+        if (String(v.eventReason || '').trim().length < 4) {
+          fieldErr('#fEventReason', '행사 우선접수 사유를 4자 이상 적어 주세요 — 심사에서 공공성·행사 성격을 확인합니다.');
+          ok = false; errs.push({ sel: '#fEventReason', label: '행사 우선접수 사유' });
+        }
+        if (!ui.eventDocFile) {
+          fieldErr('#fEventArgsDoc', '공문·행사계획서·포스터 등 증빙 파일을 1개 이상 첨부해 주세요.');
+          ok = false; errs.push({ sel: '#fEventArgsDoc', label: '행사 증빙 파일(공문·계획서·포스터)' });
+        }
+        var evRange = eventPeriodISORange(v.eventPeriod, v.start);
+        if (evRange) {
+          var wkS = weekStartOf(v.start), wkE = addDays(wkS, 6);
+          if (isoDiffDays(evRange.end, wkS) < -7 || isoDiffDays(evRange.start, wkE) > 21) {
+            fieldErr('#fEventPeriod', '행사 기간(' + evRange.start + ' ~ ' + evRange.end + ')이 게첨 주(' + weekRangeTxt(wkS) + ')와 너무 멀리 떨어져 있습니다 — 행사 홍보에 맞는 게첨 주를 골라 주세요.');
+            ok = false; errs.push({ sel: '#fEventPeriod', label: '행사 기간 ↔ 게첨 주(행사 전후 3주 이내)' });
+          }
         }
         /* 행사 우선접수는 공문 전용 저단게시대를 사용할 수 없습니다 (김재봉 님 지시 2026-11-22) */
         var evLow = [];
@@ -11368,6 +11761,29 @@
     for (var i = 0; i < cs.length; i++) if (!eventDateReal(cs[i])) return cs[i].text;
     return '';
   }
+  /* 행사 기간 문자열 → 시작·종료 ISO (게첨 주와 떨어짐 검사용 · r140) */
+  function eventPeriodISORange(s, weekStart) {
+    var cs = eventDateCands(String(s || ''));
+    if (!cs.length) return null;
+    var wk = isoDayOf(weekStart) || ROUND.postStart;
+    var baseY = Number(String(wk).slice(0, 4)) || 2026;
+    var baseM = Number(String(wk).slice(5, 7)) || 1;
+    function isoOf(c) {
+      var y = c.y || baseY;
+      if (!c.y && c.mo < baseM - 6) y += 1;      /* 12월 게첨 · 1월 행사 -> 다음 해 */
+      return y + '-' + pad2(c.mo) + '-' + pad2(c.d);
+    }
+    var a = isoOf(cs[0]), b = isoOf(cs[cs.length - 1]);
+    if (isoDiffDays(a, b) < 0) { var tmp = a; a = b; b = tmp; }
+    return { start: a, end: b };
+  }
+  function handleEventDocFile(f) {
+    if (!f) return;
+    if (Number(f.size || 0) > 5 * 1024 * 1024) { toast('증빙 파일은 5MB 이하만 첨부할 수 있습니다.', true); return; }
+    ui.eventDocFile = { name: f.name, size: Number(f.size || 0), mime: f.type || '', at: nowStamp() };
+    if ($('#eventDocName')) $('#eventDocName').innerHTML = '📎 <b>' + esc(f.name) + '</b> 첨부됨 — 심사 화면에서 함께 확인합니다.';
+    if ($('#fEventArgsDoc')) $('#fEventArgsDoc').classList.remove('invalid');
+  }
   function buildSummary() {
     var v = readApply();
     var start = v.start, days = v.days;
@@ -11395,6 +11811,8 @@
     ];
     if (v.eventApp) {
       rows.splice(rows.length - 2, 0, ['행사 우선접수', '<b style="color:var(--purple)">신청</b> — ' + esc(v.eventName || '행사명 미입력') + ' · ' + esc(v.eventPeriod || '기간 미입력') +
+        '<br><span class="sm">주최·주관 ' + esc(v.eventHost || '—') + ' · 장소 ' + esc(v.eventPlace || '—') + '</span>' +
+        '<br><span class="sm">증빙 ' + esc(v.eventDoc || '미첨부') + '</span>' +
         (v.eventReason ? '<br><span class="sm">' + esc(v.eventReason) + '</span>' : '') +
         /* 대시를 줄머리에 두지 않고 바로 문장으로 잇는다 (r133) */
         '<br><span class="sm">협회 행사 심사에서 승인되면 우선 배정되고, 승인되지 않으면 일반 추첨으로 자동 전환됩니다 (1·2·3지망 그대로 적용)</span>']);
@@ -11470,7 +11888,10 @@
     $('#chkRule').checked = false;
     $('#chkDup').checked = false;
     if ($('#chkEventApp')) $('#chkEventApp').checked = false;
-    ['#applyEventName', '#applyEventPeriod', '#applyEventReason'].forEach(function (sel2) { if ($(sel2)) $(sel2).value = ''; });
+    ['#applyEventName', '#applyEventPeriod', '#applyEventReason', '#applyEventHost', '#applyEventPlace'].forEach(function (sel2) { if ($(sel2)) $(sel2).value = ''; });
+    ui.eventDocFile = null;
+    if ($('#applyEventDoc')) { try { $('#applyEventDoc').value = ''; } catch (e) { } }
+    if ($('#eventDocName')) $('#eventDocName').textContent = '첨부된 파일이 없습니다.';
     syncEventBox();
     if ($('#chkDesignated')) $('#chkDesignated').checked = false;
     $('#filePreview').innerHTML = '';
@@ -11531,6 +11952,8 @@
       directInstallMsg: holidayDirectInstallOn(apWeek) ? holidayInstallMsg(v.appType === 'agency' ? 'agency' : 'general') : '',
       eventApp: !!v.eventApp, eventName: v.eventApp ? v.eventName : '', polApp: !!v.polApp,
       eventPeriod: v.eventApp ? v.eventPeriod : '', eventReason: v.eventApp ? v.eventReason : '',
+      eventHost: v.eventApp ? (v.eventHost || '') : '', eventPlace: v.eventApp ? (v.eventPlace || '') : '',
+      eventDoc: v.eventApp ? (v.eventDoc || '') : '',
       eventStatus: v.eventApp ? '심사중' : 'none', eventVotes: [], eventDecidedAt: '',
       autoRepeat: !!v.autoRepeat, repeatEnd: v.repeatEnd || '', paymentMode: v.paymentMode || '',
       repeatFreq: v.repeatFreq || 'weekly', repeatMonthlyCount: v.repeatMonthlyCount || 0,
@@ -11662,6 +12085,15 @@
     return ['시안심사중', '행사심사중', '정치심사중', '추첨대기'].indexOf(a.status) >= 0;
   }
 
+  /* 접수증·완료 안내문에 적는 행사심사 단계 (r140 · H3) */
+  function eventStepTxt(a) {
+    if (!a || !a.eventApp) return '';
+    var e = eventStateOf(a);
+    if (a.status === '시안심사중') return '시안 심사 대기 — 시안 승인 후 행사승인팀 투표가 시작됩니다.';
+    if (e.status === '승인') return '행사 우선 승인 확정 — 일반 추첨보다 먼저 배정됩니다.';
+    if (e.status === '미승인') return '미승인 — 신청한 1·2·3지망으로 일반 추첨 전환되었습니다.';
+    return '행사승인팀 ' + e.voters + '명 중 ' + e.need + '명 승인 시 확정 — 현재 ' + e.cast + '/' + e.voters + ' 투표 · 찬성 ' + e.yes + (e.no ? ' · 반려 ' + e.no : '');
+  }
   function receiptHTML(a) {
     var req = requestedPlacesOf(a);
     var aw = awardedPlacesOf(a);
@@ -11731,6 +12163,9 @@
           '<span class="fee-sub">후결제 — 추첨 전에는 총액을 청구하지 않습니다. 낙첨·미배정 매수는 납부 대상이 아닙니다.</span>'
         : won(f.total) + ' (' + esc(feeText(f)) + ')' + (a.assignedTo && awQty !== qty ? ' · 납부는 배정 ' + awQty + '매 기준' : ''))) +
         '<span class="fee-sub">1매 단가 구성 — ' + esc(feeUnitText()) + '</span></dd>' +
+      (a.eventApp ? '<dt>행사 우선접수</dt><dd><b>' + esc(a.eventName || '행사명 미입력') + '</b> · ' + esc(a.eventPeriod || '기간 미입력') +
+        '<span class="fee-sub">주최·주관 ' + esc(a.eventHost || '—') + ' · 장소 ' + esc(a.eventPlace || '—') + (a.eventDoc ? ' · 증빙 ' + esc(a.eventDoc) : '') + '</span>' +
+        '<span class="fee-sub"><b>심사 단계</b> — ' + esc(eventStepTxt(a)) + '</span></dd>' : '') +
       '<dt>현재 상태</dt><dd>' + esc(statusTxt) + '</dd>' +
       '</dl>' +
       '<div class="stamp">위와 같이 접수되었음을 확인합니다.<br>' + nowStamp() + ' · (사)충청남도옥외광고협회 서산시지부</div>' +
@@ -11742,7 +12177,10 @@
     var wNew = weekInfoOf(weekStartOf(a.start || a.week || ROUND.postStart));
     if (isNew) {
       body = '<div class="callout ok" style="margin-bottom:14px">' + IC.check +
-        '<div>접수가 완료되었습니다. 사무국 시안 심사 후 <b>' + dfmt(wNew.drawDate) + ' ' + wNew.drawTime + ' 전산 추첨</b> 대상이 됩니다. 당첨 시 현수막은 <b>' + dfmt(wNew.deliverBy) + ' ' + wNew.deliverTime + '까지 본인 또는 대리인이 직접 입고</b>해 주세요. (택배·광고도매상 입고 금지)</div></div>' + body +
+        '<div>접수가 완료되었습니다. ' + (a.eventApp
+          ? '사무국 <b>시안 심사</b> → <b>행사승인팀 ' + eventVotersCount() + '명 중 ' + eventQuorumCount() + '명 승인</b> → <b>' + dfmt(wNew.drawDate) + ' ' + wNew.drawTime + ' 전산 추첨</b> 순서로 진행됩니다. (미승인 시 입력한 1·2·3지망으로 일반 추첨 전환)'
+          : '사무국 시안 심사 후 <b>' + dfmt(wNew.drawDate) + ' ' + wNew.drawTime + ' 전산 추첨</b> 대상이 됩니다.') +
+        ' 당첨 시 현수막은 <b>' + dfmt(wNew.deliverBy) + ' ' + wNew.deliverTime + '까지 본인 또는 대리인이 직접 입고</b>해 주세요. (택배·광고도매상 입고 금지)</div></div>' + body +
         '<div class="callout info" style="margin-top:14px">' + IC.money +
         '<div>입금은 <b>당첨 후</b>에 진행되며, 추첨(월 ' + ROUND.drawTime + ')과 동시에 당첨자별 가상계좌(농협 301-0123-4567-89 · 예금주 (사)충청남도옥외광고협회 서산시지부)가 발급됩니다.</div></div>';
     }
@@ -15344,9 +15782,10 @@
      · 시연용 간편 로그인 프리셋 3개 (원클릭) + 아이디·비밀번호 로그인 + 간편 회원가입
      · 로그인하면 1단계 입력칸(구분·업체명·대표자·연락처·사업자번호·이메일·옥외광고업 등록번호)이 자동 작성됩니다.
      · 로그아웃하면 자동 작성한 값이 지워지고, 일반사업자 직접 입력도 그대로 쓸 수 있습니다. */
-  var TYPE_LABEL = { direct: '일반광고주', agency: '광고대행사', assoc: '광고대행사', staff: '협회직원' };
+  var TYPE_LABEL = { direct: '일반광고주', agency: '광고대행사', assoc: '광고대행사', staff: '협회직원', committee: '심사위원' };
   function memberTypeOf(m) {
     if (!m) return 'direct';
+    if (m.type === 'committee') return 'committee';
     if (m.type === 'staff' || m.isStaff) return 'staff';
     if (m.type === 'assoc' || m.assocMember) return 'assoc';
     if (m.type === 'agency') return 'agency';
@@ -16686,7 +17125,7 @@
   var OFFICIAL_ACTOR = { write: '협회직원', office: '사무국장', senior: '수석부지부장', chief: '지부장', audit: '감사1' };
   /* ── 공문 게시 기간 — 시작일·종료일 직접 선택 (2026-11-30 김재봉 님 지시)
      · 게시 일수 = 시작일~종료일(포함), 1일 이상 ~ 최대 4주(28일)
-     · 7일 이하 → 1주 공문처럼 등록 즉시 확정 / 8~28일 → 2주공문심사 결재(지부장 + 감사 2인 중 1인) 후 확정 */
+     · 7일 이하 → 1주 공문처럼 등록 즉시 확정 / 8~28일 → 장기공문 심사 결재(지부장 + 감사 2인 중 1인) 후 확정 */
   var OFFICIAL_MAX_DAYS = 28;
   function isoDayOf(s) {
     var m = String(s == null ? '' : s).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -16717,7 +17156,7 @@
     if (!isFinite(n) || n <= 0) n = (o && o.start && o.end) ? (isoDiffDays(o.start, o.end) + 1) : 7;
     return Math.max(1, Math.min(OFFICIAL_MAX_DAYS, Math.round(n)));
   }
-  /* 1주(7일) 초과 = 2주공문심사 결재 대상 (40% 초과 예외는 따로 5단계 결재) */
+  /* 1주(7일) 초과 = 장기공문 심사 결재 대상 (40% 초과 예외는 따로 5단계 결재) */
   function officialNeedsReview(o) { return officialDaysOf(o) > 7 && !(o && o.exception); }
   function officialChainFor(o) {
     return officialNeedsReview(o) ? OFFICIAL_CHAIN_2W : OFFICIAL_CHAIN;
@@ -16780,7 +17219,7 @@
     if (!o || o.status !== 'pending') { toast('이미 확정되었거나 결재 중인 공문이 아닙니다.', true); return null; }
     var roleNow = currentAccessRole();
     if (roleNow === 'super') {
-      toast('마스터는 결재·심사 권한이 없습니다(열람만 가능). 2주공문승인팀 또는 실무원으로 전환해 주세요.', true);
+      toast('마스터는 결재·심사 권한이 없습니다(열람만 가능). 2주공문승인팀 또는 협회직원(대리결재)으로 전환해 주세요.', true);
       return null;
     }
     var isProxyRole = isProxyStaffNow();
@@ -16819,7 +17258,7 @@
       o.start = o.start || officialStartISOOf(o);
       o.end = o.end || officialEndISOOf(o);
       o.approvedAt = nowStamp();
-      var daysTxt = o.exception ? '40% 상한 초과 예외' : (o.days + '일 · 2주공문심사');
+      var daysTxt = o.exception ? '40% 상한 초과 예외' : (o.days + '일 · 장기공문 심사');
       audit('공문 결재', o.id + ' ' + o.org + ' — ' + officialChainTxt(o) + ' · ' + daysTxt + ' 승인 완료 (' + byName + ')' + viaTxt);
       toast(o.org + ' 공문 — ' + officialChainTxt(o) + ' · ' + daysTxt + (isPhoneProxy ? ' 유선 대리' : '') + ' 승인 완료. 이제 면이 확정됩니다.');
     } else {
@@ -17383,11 +17822,11 @@
       out.days = Math.max(1, Math.min(OFFICIAL_MAX_DAYS, rng.days || 7));
       out.start = rng.start; out.end = rng.end;
       out.week = monR;
-      out.hits.push('게첨 기간 · ' + rng.text + ' (' + out.days + '일' + (out.days > 7 ? ' · 2주공문심사 대상' : '') + ')');
+      out.hits.push('게첨 기간 · ' + rng.text + ' (' + out.days + '일' + (out.days > 7 ? ' · 장기공문 심사 대상' : '') + ')');
       out.hits.push('게첨 주 · ' + weekRangeTxt(monR));
       out.found += 1;
     } else {
-      if (/2\s*주|14\s*일|이주/.test(all)) { out.days = 14; out.hits.push('게첨 기간 · 14일(2주공문심사 결재 대상)'); out.found += 1; }
+      if (/2\s*주|14\s*일|이주/.test(all)) { out.days = 14; out.hits.push('게첨 기간 · 14일(장기공문 심사 결재 대상)'); out.found += 1; }
       else if (/1\s*주|7\s*일|일주/.test(all)) { out.days = 7; out.hits.push('게첨 기간 · 1주(7일)'); out.found += 1; }
     }
     /* 게첨 위치 — 게시대 이름(없으면 읍면동)을 그대로 찾아 자동 배정 후보로 남긴다 */
@@ -17486,8 +17925,43 @@
     }
     done({ name: name, text: '' });      /* 이미지 — 파일명 키워드로만 인식 */
   }
+  /* ── r140 · 공문서 증빙 첨부 상태 + 공문번호 중복 검사 (협회 점검보고서 C3) ─────
+     · 공문은 시청 공문서(파일)가 근거다 — 파일 없이 기관·문구만으로 등록되면
+       추첨 전 사전 배정의 서면 근거가 남지 않는다. 파일 첨부를 필수로 만든다.
+     · 같은 공문번호(예: 서산시청 문화관광과-0963)로 두 번 등록되면 같은 공문이
+       두 번 사전 배정된다 — 등록·확정된 번호는 재등록을 막는다. */
+  function officialFileAttached() {
+    if (ui.offDocFile && (ui.offDocFile.name || ui.offDocFile.sample)) return true;
+    var box = $('#offFilePreview');
+    return !!(box && !box.classList.contains('hidden') && box.getAttribute('data-offsrc'));
+  }
+  function docNoKey(s) {
+    var t = String(s || '').toLowerCase().replace(/\s+/g, '').replace(/^서산시청/, '').replace(/[·ㆍ]/g, '-');
+    if (!t) return '';
+    if (t === '공문' || /-?공문$/.test(t)) return '';      /* '… · 공문' 같은 자리표시자는 중복 검사 제외 */
+    return t;
+  }
+  function findOfficialDocNoDup(docNo) {
+    var key = docNoKey(docNo);
+    if (!key) return null;
+    var hit = null;
+    (db.official || []).forEach(function (o) {
+      /* 반려·해제된 건은 면을 잡고 있지 않아 재등록을 막지 않는다 */
+      if (hit || o.status === 'canceled' || o.status === 'rejected') return;
+      if (docNoKey(o.docNo) === key) hit = o;
+    });
+    return hit;
+  }
+  function officialDocStatusTxt(o) {
+    if (!o) return '';
+    if (o.status === 'pending') return '결재 중';
+    if (o.status === 'active') return '확정';
+    if (o.status === 'rejected') return '반려';
+    return String(o.status || '');
+  }
   function handleOfficialFile(file) {
     if (!file) return;
+    ui.offDocFile = { name: String(file.name || '공문서'), at: nowStamp() };
     readOfficialFile(file, function (doc) {
       var p = parseOfficialDoc(doc);
       if (!p.found) {
@@ -17501,6 +17975,7 @@
   function loadOfficialSample(k) {
     var s = officialSampleOf(k);
     if (!s) return;
+    ui.offDocFile = { name: (s.org || '시연용 공문') + ' · ' + (s.docNo || '공문') + ' (샘플)', sample: true, at: nowStamp() };
     var url = officialDocDataUrl(s);
     officialFilePreview(url, s.org + ' · ' + s.docNo);
     var week = s.week ? weekStartOf(s.week) : currentPostingWeek();
@@ -17509,7 +17984,7 @@
     var placeIds = s.placeIds || officialPlaceHits(txt);
     var demo = s.fullDemo ? officialDemoFull() : null;
     var hits = ['기관명 · ' + s.org, '공문번호 · ' + s.docNo, '문구 · ' + s.title, '매수 · ' + s.qty + '매',
-      '게첨 기간 · ' + (s.days > 7 ? (s.days + '일, 2주공문심사 결재 대상') : (s.days + '일 · 즉시 확정')), '게첨 주 · ' + weekRangeTxt(week)];
+      '게첨 기간 · ' + (s.days > 7 ? (s.days + '일, 장기공문 심사 결재 대상') : (s.days + '일 · 즉시 확정')), '게첨 주 · ' + weekRangeTxt(week)];
     if (placeIds.length) {
       var nm = officialPlaceNames(placeIds);
       hits.push('게첨 위치 · ' + nm.slice(0, 3).join(', ') + (nm.length > 3 ? ' 외 ' + (nm.length - 3) + '곳' : ''));
@@ -17543,7 +18018,7 @@
     var hint = s === 1 ? '공문 파일·기관·문구를 입력해 주세요.'
       : s === 2 ? '게첨 주·기간·수량을 정해 주세요. (공문 ' + goal + '매)'
         : s === 3 ? '게시대 ' + picked + ' / 목표 ' + goal + '매 선택'
-          : '배정 ' + picked + '개소 · ' + officialFormDays() + '일 · ' + (officialFormDays() > 7 ? '2주공문심사 결재 후 확정' : '등록 즉시 확정');
+          : '배정 ' + picked + '개소 · ' + officialFormDays() + '일 · ' + (officialFormDays() > 7 ? '장기공문 심사 결재 후 확정' : '등록 즉시 확정');
     if ($('#offFootHint')) $('#offFootHint').textContent = s + '단계 · ' + hint;
     if ($('#offFootPrev')) $('#offFootPrev').style.visibility = s === 1 ? 'hidden' : 'visible';
     if ($('#offFootNext')) {
@@ -17562,6 +18037,15 @@
       if ($('#fOffText')) $('#fOffText').classList.toggle('invalid', !txt);
       if (!org || !txt) {
         toast('기관·부서와 현수막 문구를 먼저 입력해 주세요.', true);
+        s = 1;
+      }
+      /* r140 — 공문서 파일(증빙) 필수 */
+      var fileOK = officialFileAttached();
+      if ($('#offFileBox')) $('#offFileBox').classList.toggle('invalid', !fileOK);
+      if (!fileOK) {
+        toast('공문서 파일을 먼저 첨부해 주세요 — 공문 파일 없이는 등록할 수 없습니다. (자동 인식은 파일을 올리면 함께 채워집니다)', true);
+        var fb = $('#offFileBox');
+        if (fb && fb.scrollIntoView) fb.scrollIntoView({ behavior: 'smooth', block: 'center' });
         s = 1;
       }
     }
@@ -17615,12 +18099,12 @@
       '<dt>제작업체</dt><dd>' + esc(maker) + '</dd>' +
       '<dt>현수막 문구</dt><dd><b>' + esc(txt) + '</b></dd>' +
       '<dt>게시 기간</dt><dd><b>' + esc(startISO) + ' ~ ' + esc(endISO) + '</b> (' + days + '일)' +
-        (days > 7 ? ' · <b>2주공문심사</b> 결재 후 확정 (' + officialNeedTxt() + ')' : ' · <b>1주 이하</b> 등록 즉시 확정') + '</dd>' +
+        (days > 7 ? ' · <b>장기공문 심사</b> 결재 후 확정 (' + officialNeedTxt() + ')' : ' · <b>1주 이하</b> 등록 즉시 확정') + '</dd>' +
       (days > 7
         ? (function () {
           var fb = offFbVal();
           return '<dt>반려 시 대체 기간</dt><dd>' + (fb
-            ? '<b>' + esc(fb.start) + ' ~ ' + esc(fb.end) + '</b> (' + fb.days + '일) · 2주공문심사에서 반려되면 이 기간으로 바로 확정'
+            ? '<b>' + esc(fb.start) + ' ~ ' + esc(fb.end) + '</b> (' + fb.days + '일) · 장기공문 심사에서 반려되면 이 기간으로 바로 확정'
             : '<span class="sm">미지정 — 반려되면 기간을 다시 골라야 합니다</span>') + '</dd>';
         })()
         : '') +
@@ -17638,7 +18122,7 @@
     var list = officialRoundList(owk);
     var pend = list.filter(function (o) { return o.status === 'pending'; }).length;
     if ($('#offInfo')) $('#offInfo').textContent = '게첨 주 ' + weekRangeTxt(owk) + ' · 공문 ' + list.length + '건 (확정 ' + (list.length - pend) + ' · 결재 중 ' + pend + ') · 사전 배정 ' +
-      officialSeatsTotal(owk) + '면 (일반 추첨 제외) · 게시대별 상한 40% 이하 · 1주(7일) 이하는 즉시 확정 · 8~28일은 2주공문심사(' + officialNeedTxt() + ') 결재 후 확정';
+      officialSeatsTotal(owk) + '면 (일반 추첨 제외) · 게시대별 상한 40% 이하 · 1주(7일) 이하는 즉시 확정 · 8~28일은 장기공문 심사(' + officialNeedTxt() + ') 결재 후 확정';
     $('#offDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
       var on = (ui.offDay || '') === x[0];
       return '<button class="chip' + (on ? ' active' : '') + '" data-offday="' + x[0] + '" type="button">' + x[1] + '</button>';
@@ -17776,7 +18260,7 @@
           var period = o.exception
             ? '<b>⚠️ 40% 상한 초과 예외</b>' + (pend ? ' <span class="badge b-amber"><i></i>결재 ' + officialDoneCount(o) + '/' + clen + '</span>' : ' <span class="badge b-green"><i></i>예외 승인 완료</span>')
             : (dd > 7
-              ? '<b>' + dd + '일</b> <span class="off-dates">' + esc(pst) + ' ~ ' + esc(pen) + '</span>' + (pend ? ' <span class="badge b-amber"><i></i>결재 ' + officialDoneCount(o) + '/' + clen + '</span>' : ' <span class="badge b-green"><i></i>2주공문심사 승인 완료</span>')
+              ? '<b>' + dd + '일</b> <span class="off-dates">' + esc(pst) + ' ~ ' + esc(pen) + '</span>' + (pend ? ' <span class="badge b-amber"><i></i>결재 ' + officialDoneCount(o) + '/' + clen + '</span>' : ' <span class="badge b-green"><i></i>장기공문 심사 승인 완료</span>')
               : '<b>' + dd + '일</b> <span class="off-dates">' + esc(pst) + ' ~ ' + esc(pen) + '</span> <span class="badge b-gray"><i></i>즉시 확정</span>');
           var chain = (dd > 7 || o.exception) ? '<div class="sm" style="margin-top:4px;line-height:1.5">' + esc(officialChainTxt(o)) +
             (dd > 7 && o.fallbackStart && o.fallbackEnd
@@ -17799,7 +18283,8 @@
           } else if (pend) {
             act = '<span class="sm">2주공문승인팀 결재 대기</span> ';
           }
-          return '<tr><td><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span></td>' +
+          return '<tr><td><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span>' +
+            (o.docFile ? '<span class="sm">📎 증빙 ' + esc(o.docFile) + '</span>' : '<span class="sm" style="color:#b06a3b">📎 증빙 미첨부(이전 등록)</span>') + '</td>' +
             '<td class="sm">' + esc(o.receivedBy || o.draftedBy || '—') + '</td>' +
             '<td class="sm">' + esc(o.text) + '</td>' +
             '<td class="sm">' + esc(o.maker || '—') + '</td>' +
@@ -17833,7 +18318,7 @@
     var endReq = (o && isoDayOf(o.end)) ? isoDayOf(o.end) : isoAddDays(startReq, daysReq - 1);
     if (isoDiffDays(startReq, endReq) + 1 > OFFICIAL_MAX_DAYS) endReq = isoAddDays(startReq, OFFICIAL_MAX_DAYS - 1);
     daysReq = Math.max(1, isoDiffDays(startReq, endReq) + 1);
-    /* 반려 대비 대체 기간 — 8일 이상(2주공문심사 대상)만 접수 기록에 남긴다 (2026-12-01 김재봉 님 지시)
+    /* 반려 대비 대체 기간 — 8일 이상(장기공문 심사 대상)만 접수 기록에 남긴다 (2026-12-01 김재봉 님 지시)
        · 화면에서 등록하면 2단계에서 정한 값, 프로그램 호출이면 넘긴 값이 있으면 그대로 쓴다. */
     var fbReq = null;
     if (daysReq > 7) {
@@ -17853,6 +18338,18 @@
     var pids = (o.pids || offSelList()).filter(function (pid) { var p = boardById(pid); return p && !p.broken; });
     if (!org) { toast('기관·부서를 입력해 주세요.', true); return null; }
     if (!text) { toast('현수막 문구를 입력해 주세요.', true); return null; }
+    /* r140 — 공문서 파일(증빙) 필수 · 같은 공문번호 중복 등록 차단 (C3) */
+    if (o.org === undefined && has('offPanel') && !officialFileAttached()) {
+      toast('공문서 파일을 첨부해야 등록할 수 있습니다 — 공문 파일 없이는 사전 배정의 서면 근거가 남지 않습니다.', true);
+      if ($('#offFileBox')) { $('#offFileBox').classList.add('invalid'); if ($('#offFileBox').scrollIntoView) $('#offFileBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return null;
+    }
+    var dupDoc = findOfficialDocNoDup(docNo);
+    if (dupDoc) {
+      toast('이미 ' + officialDocStatusTxt(dupDoc) + '된 공문번호입니다 — ' + (dupDoc.docNo || '') + ' (' + dupDoc.id + ' · ' + dupDoc.org + '). 같은 공문은 한 번만 등록할 수 있습니다.', true);
+      if ($('#offDoc')) { $('#offDoc').classList.add('invalid'); try { $('#offDoc').focus(); } catch (e) { } }
+      return null;
+    }
     if (!pids.length) { toast('배정할 게시대를 한 곳 이상 선택해 주세요.', true); return null; }
     /* 입력한 공문 수량과 선택 매수가 같아야 등록된다 (실무자 실수 방지)
        · 화면에서 등록하면 입력칸(#offQty)의 수량과 대조하고, 프로그램 호출(pids 지정)은 그 수량을 목표로 본다 */
@@ -17935,13 +18432,14 @@
         qty: assignPids.length, at: nowStamp(),
         status: daysReq > 7 ? 'pending' : 'active', days: daysReq, start: startReq, end: endReq,
         fallbackStart: fbReq ? fbReq.start : '', fallbackEnd: fbReq ? fbReq.end : '', fallbackDays: fbReq ? fbReq.days : 0,
+        docFile: officialFileAttached() ? ((ui.offDocFile && ui.offDocFile.name) || '공문서') : '', docFileAt: nowStamp(),
         approvals: [], draftedBy: recvName + ' (' + recvRole + ')',
         receivedBy: receivedByTxt(), receivedByName: recvName, receivedByRole: recvRole, receivedAt: nowStamp(),
         fee: '공문(인지대 면제)', feeTotal: FEE.official * assignPids.length, cityFee: FEE.officialCity, official: true };
       db.official.push(rec);
       audit('공문 우선접수', id + ' ' + org + ' · ' + text + ' — ' +
         assignPids.map(function (pid) { var p = boardById(pid); return p ? p.name : pid; }).join(', ') +
-        ' (' + assignPids.length + '면 · ' + (startReq + ' ~ ' + endReq + ' ' + daysReq + '일 · ' + (daysReq > 7 ? '2주공문심사 결재 신청 — ' + officialNeedTxt() + (fbReq ? ' · 반려 시 대체 기간 ' + fbReq.start + ' ~ ' + fbReq.end : '') : '1주 이하 즉시 확정')) +
+        ' (' + assignPids.length + '면 · ' + (startReq + ' ~ ' + endReq + ' ' + daysReq + '일 · ' + (daysReq > 7 ? '장기공문 심사 결재 신청 — ' + officialNeedTxt() + (fbReq ? ' · 반려 시 대체 기간 ' + fbReq.start + ' ~ ' + fbReq.end : '') : '1주 이하 즉시 확정')) +
         ' · 1매 ' + won(FEE.official) + ' × ' + assignPids.length + '면 = ' + won(FEE.official * assignPids.length) + ' / 시청 인지대 0원 공문 면제)');
     }
     /* 40% 상한 초과분 — 같은 5단계 전자결재로 예외 승인 (미결재 상태에서는 초과 면을 배정하지 않음) */
@@ -17964,8 +18462,12 @@
         exPids.length + '면 (' + over.map(capName).join(', ') + ') · 40% 상한 초과 예외 결재 기안 — ' + officialNeedTxt());
     }
     if (rec && exRec) rec.exceptionId = exRec.id;
+    if (exRec) exRec.docFile = officialFileAttached() ? ((ui.offDocFile && ui.offDocFile.name) || '공문서') : '';
     ui.offSel = {};
     ui.offFbTouched = false;
+    ui.offDocFile = null;
+    if ($('#offFilePreview')) officialFilePreview('');
+    if ($('#offFileBox')) $('#offFileBox').classList.remove('invalid');
     save();
     renderOfficialAll();
     if ($('#offStepper')) goOffStep(1);
@@ -17976,7 +18478,7 @@
       toast('공문 우선배정 — 정상 ' + rec.pids.length + '면 ' + (daysReq > 7 ? '결재' : '확정') + ' + 상한 초과 ' + exRec.pids.length + '면은 예외 결재(1/5)로 기안했습니다.');
     } else {
       toast(daysReq > 7
-        ? ('공문 2주공문심사 승인 신청 — ' + org + ' · ' + rec.pids.length + '면 · ' + startReq + ' ~ ' + endReq + ' (' + daysReq + '일). ' + officialNeedTxt() + ' 확정됩니다.' +
+        ? ('공문 장기공문 심사 승인 신청 — ' + org + ' · ' + rec.pids.length + '면 · ' + startReq + ' ~ ' + endReq + ' (' + daysReq + '일). ' + officialNeedTxt() + ' 확정됩니다.' +
           (fbReq ? ' 반려되면 미리 정한 ' + fbReq.start + ' ~ ' + fbReq.end + ' (' + fbReq.days + '일)로 바로 확정할 수 있습니다.' : ' (반려 대체 기간 미지정 — 반려되면 기간을 다시 골라야 합니다.)'))
         : ('공문 우선배정 등록 — ' + org + ' · ' + rec.pids.length + '면 · ' + startReq + ' ~ ' + endReq + ' (' + daysReq + '일) 즉시 확정 (1매 ' + won(FEE.official) + ' × ' + rec.pids.length + '면 = ' + won(FEE.official * rec.pids.length) + ' · 시청 인지대 0원 공문 면제)'));
     }
@@ -18191,6 +18693,7 @@
     if ($('#drawRuleStrip')) $('#drawRuleStrip').innerHTML = ruleStripHTML(s, { thisRound: s === currentPostingWeek() });
     if ($('#drawWeekInfo')) $('#drawWeekInfo').innerHTML = '<b>' + esc(shortRound(label)) + '</b> · 게첨 <b>' + weekRangeTxt(s) + '</b> — 접수 <b>' + st.n + '건</b> · 신청 <b>' + st.qty + '매</b> · 배정 <b>' + st.awarded + '매</b> · 공문 <b>' + st.official + '면</b>' +
       (st.event && st.event.n ? ' · 행사 우선접수 <b>' + st.event.pending + '건 심사중 · ' + st.event.approved + '건 승인 · ' + st.event.converted + '건 일반 전환</b>' : '') +
+      (st.political && st.political.n ? ' · 정치행정 <b>' + st.political.n + '건 (' + st.political.pending + '건 심사중 · ' + st.political.approved + '건 승인)</b>' : '') +
       ' · 잔여 <b>' + st.left + '면</b> · 추첨 <b>' + dfmt(w.drawDate) + ' ' + w.drawTime + '</b>' +
       (s === currentPostingWeek() ? '' : (s < currentPostingWeek() ? ' · <b>추첨 완료 주차</b> (추첨 ' + dfmt(w.drawDate) + ')' : ' · 이 주차는 <b>사전 접수</b>분입니다 (추첨은 ' + dfmt(w.drawDate) + ' 월요일)')) ;
     if ($('#drawWeekResult')) $('#drawWeekResult').innerHTML = weekResultHTML(s);
@@ -18200,7 +18703,14 @@
        · 처음에는 60건을 보여 주고 [남은 N건 더 보기] 로 나머지를 펼친다. */
     var qD = String(ui.drawQ || '').trim().toLowerCase();
     var statD = String(ui.drawStatus || '');
+    /* r140 — 구분(일반·행사·공문·정치) 열·필터 + 공문 포함 통합 대장 (협회 점검보고서 H5)
+       · 공문은 별도 표에만 있어 “이번 주 전체를 한 장으로” 볼 수 없었다.
+       · 접수대장에 공문 행을 함께 넣고, 구분 칩으로 유형별로 걸러 본다. */
+    var kindD = String(ui.drawKind || '');
+    function drawKindOf(a) { return a.polApp ? 'political' : (a.eventApp ? 'event' : 'normal'); }
+    var DRAW_KIND_META = { normal: { l: '일반', c: 'b-blue' }, event: { l: '행사', c: 'b-amber' }, official: { l: '공문', c: 'b-green' }, political: { l: '정치', c: 'b-purple' } };
     function drawMatch(a) {
+      if (kindD && kindD !== 'official' && drawKindOf(a) !== kindD) return false;
       if (statD && String(a.status || '') !== statD) return false;
       if (!qD) return true;
       var t = [a.id, a.waitId, a.company, a.owner, a.text, (advOfApp(a) || {}).name,
@@ -18208,6 +18718,24 @@
       return t.indexOf(qD) >= 0;
     }
     var rows = allRows.filter(drawMatch);
+    /* 공문 행 — 같은 주차 공문 접수(결재 중·확정·반려)를 대장에 합친다 */
+    var offRows = (kindD === '' || kindD === 'official') ? (db.official || []).filter(function (o) {
+      if (o.status === 'canceled') return false;
+      if (weekStartOf(o.week || officialStartISOOf(o) || '') !== s) return false;
+      if (!qD) return true;
+      var t = [o.id, o.org, o.docNo, o.text, o.maker, (o.pids || []).map(function (pid) { var p = boardById(pid); return p ? p.name : pid; }).join(' ')].join(' ').toLowerCase();
+      return t.indexOf(qD) >= 0;
+    }) : [];
+    offRows.sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+    var kindCnt = { normal: 0, event: 0, official: (db.official || []).filter(function (o) { return o.status !== 'canceled' && weekStartOf(o.week || officialStartISOOf(o) || '') === s; }).length, political: 0 };
+    allRows.forEach(function (a) { kindCnt[drawKindOf(a)] = (kindCnt[drawKindOf(a)] || 0) + 1; });
+    if ($('#drawKindChips')) {
+      $('#drawKindChips').innerHTML = '<span class="chip-lbl">구분</span>' +
+        '<button class="chip' + (kindD ? '' : ' active') + '" type="button" data-drawkind="">전체 <b>' + (allRows.length + kindCnt.official) + '</b></button>' +
+        ['normal', 'event', 'official', 'political'].map(function (k) {
+          return '<button class="chip' + (kindD === k ? ' active' : '') + '" type="button" data-drawkind="' + k + '">' + DRAW_KIND_META[k].l + ' <b>' + (kindCnt[k] || 0) + '</b></button>';
+        }).join('');
+    }
     if ($('#drawSearchIn') && $('#drawSearchIn').value !== String(ui.drawQ || '')) $('#drawSearchIn').value = String(ui.drawQ || '');
     if ($('#drawFilterChips')) {
       var cnt = {};
@@ -18225,8 +18753,10 @@
         }).join('');
     }
     if ($('#drawListInfo')) {
-      var filt = (qD || statD);
-      $('#drawListInfo').innerHTML = '접수 <b>' + rows.length + '건</b>' + (filt ? ' <span class="sm">(전체 ' + allRows.length + '건 중 검색·필터)</span>' : '') +
+      var filt = (qD || statD || kindD);
+      $('#drawListInfo').innerHTML = '접수 <b>' + (rows.length + offRows.length) + '건</b>' +
+        (kindD === 'official' ? ' <span class="sm">(공문 접수만)</span>' : (offRows.length ? ' <span class="sm">(일반·행사·정치 ' + rows.length + ' + 공문 ' + offRows.length + ')</span>' : '')) +
+        (filt ? ' <span class="sm">(전체 ' + (allRows.length + kindCnt.official) + '건 중 검색·필터)</span>' : '') +
         (rows.length > 60 && !ui.drawAll ? ' · <b class="sm">60건씩 보기</b>' : '') +
         (filt ? ' <span class="sm">· A4 출력은 필터와 관계없이 이 주차 전체 ' + allRows.length + '건</span>' : '');
     }
@@ -18238,14 +18768,26 @@
         '<span class="hint-txt" style="margin:0 0 0 6px">' + (drawSortMode() === 'company' ? '업체 가나다순으로 보고 있습니다' : '접수번호 순서로 보고 있습니다') + ' · A4 출력도 같은 순서</span>';
     }
     var drawShown = ui.drawAll ? rows : rows.slice(0, 60);
-    $('#drawWeekTable').innerHTML = rows.length
-      ? '<table><thead><tr><th>접수번호</th><th>대행사·업체</th><th>실제 광고주</th><th style="text-align:right">수량</th><th>1지망 게시대</th><th>상태</th><th style="text-align:center">배정</th></tr></thead><tbody>' +
+    function kindBadge(k) { var m = DRAW_KIND_META[k] || DRAW_KIND_META.normal; return '<span class="badge ' + m.c + '" data-kindtag="' + k + '"><i></i>' + m.l + '</span>'; }
+    var polSteps = { 'pending': '2주 결재 중', 'active': '공문 우선배정', 'rejected': '반려' };
+    var offTrs = offRows.map(function (o) {
+      var names = (o.pids || []).map(function (pid) { var p = boardById(pid); return p ? p.name : pid; });
+      return '<tr data-offledger="' + esc(o.id) + '"><td class="mono">' + esc(o.id) + '</td><td>' + kindBadge('official') + '</td>' +
+        '<td><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + (o.docFile ? ' · 📎 ' + esc(o.docFile) : '') + '</span></td>' +
+        '<td class="sm">' + esc(o.text) + '</td><td class="mono" style="text-align:right">' + (o.pids || []).length + '면</td>' +
+        '<td class="sm">' + esc(names.join(', ') || '—') + '</td><td>' + '<span class="badge ' + (o.status === 'pending' ? 'b-amber' : (o.status === 'rejected' ? 'b-gray' : 'b-navy')) + '"><i></i>' + (polSteps[o.status] || o.status) + '</span>' + '</td>' +
+        '<td class="mono" style="text-align:center">' + (o.status === 'active' ? (o.pids || []).length : 0) + '</td></tr>';
+    }).join('');
+    var totalShown = rows.length + offRows.length;
+    $('#drawWeekTable').innerHTML = totalShown
+      ? '<table><thead><tr><th>접수번호</th><th>구분</th><th>대행사·업체</th><th>실제 광고주</th><th style="text-align:right">수량</th><th>1지망 게시대</th><th>상태</th><th style="text-align:center">배정</th></tr></thead><tbody>' +
         drawShown.map(function (a) {
-          return '<tr><td class="mono">' + appNoHTML(a) + '</td><td><span class="co">' + esc(a.company) + '</span>' + (a.appType === 'agency' ? '<span class="sm">대행</span>' : '') + '</td>' +
+          return '<tr data-ledger="' + esc(a.id) + '"><td class="mono">' + appNoHTML(a) + '</td><td>' + kindBadge(drawKindOf(a)) + '</td>' +
+            '<td><span class="co">' + esc(a.company) + '</span>' + (a.appType === 'agency' ? '<span class="sm">대행</span>' : '') + '</td>' +
             '<td class="sm">' + esc(advOfApp(a).name) + '</td><td class="mono" style="text-align:right">' + qtyOf(a) + '매</td>' +
             '<td class="sm">' + esc(placeNamesTxt(prioOf(a, 1), 2) || '—') + '</td><td>' + statusBadge(a.status) + eventBadgeHTML(a) + '</td>' +
             '<td class="mono" style="text-align:center">' + awardedOf(a) + '</td></tr>';
-        }).join('') + '</tbody></table>' +
+        }).join('') + offTrs + '</tbody></table>' +
         (rows.length > drawShown.length || ui.drawAll
           ? '<div class="draw-more">' +
             (rows.length > drawShown.length
@@ -18254,8 +18796,8 @@
             '</div>'
           : '')
       : '<div class="empty">' + IC.empty + '<div>' +
-        ((qD || statD)
-          ? '검색·필터에 해당하는 접수 건이 없습니다. (이 주차 전체 ' + allRows.length + '건)'
+        ((qD || statD || kindD)
+          ? '검색·필터에 해당하는 접수 건이 없습니다. (이 주차 전체 ' + (allRows.length + kindCnt.official) + '건)'
           : weekRangeTxt(s) + ' 게첨 주에 접수된 건이 없습니다.') + '</div></div>';
     /* 검색어 입력이 멈추면 다시 그린다 — 한 번만 연결 */
     var dqIn = $('#drawSearchIn');
@@ -18328,12 +18870,15 @@
 
     var btn = $('#btnDraw');
     if (btn) {
-      if (holidayNoDrawOn(ui.drawWeek || ROUND.postStart)) { btn.disabled = true; btn.textContent = '🎊 명절·연휴·휴가 — 이번 주 추첨 없음'; }
+      if (!canRunDraw()) { btn.disabled = true; btn.textContent = '🔒 추첨 권한 없음 (마스터·협회직원 전용)'; }
+      else if (holidayNoDrawOn(ui.drawWeek || ROUND.postStart)) { btn.disabled = true; btn.textContent = '🎊 명절·연휴·휴가 — 이번 주 추첨 없음'; }
       else if (draw) { btn.disabled = true; btn.textContent = '추첨 완료 (재실행 불가)'; }
       else if (!pool.length) { btn.disabled = true; btn.textContent = '추첨 대상 접수 없음'; }
       else { btn.disabled = false; btn.textContent = '전산 추첨 시작'; }
     }
-    if ($('#drawPoolInfo') && holidayNoDrawOn(ui.drawWeek || ROUND.postStart)) {
+    if ($('#drawPoolInfo') && !canRunDraw() && !holidayNoDrawOn(ui.drawWeek || ROUND.postStart)) {
+      $('#drawPoolInfo').innerHTML = drawPermNoteTxt() + (draw ? ' · ' + esc(draw.at) + ' 추첨 완료' : '');
+    } else if ($('#drawPoolInfo') && holidayNoDrawOn(ui.drawWeek || ROUND.postStart)) {
       $('#drawPoolInfo').innerHTML = '🎊 <b>명절·연휴·휴가 주간 — 이번 주는 전산 추첨을 하지 않습니다.</b> 접수·시안 심사만 진행하고, 배정·입금·입고 일정은 사무국 안내를 따릅니다. (관리자 > 공지·로그 > 운영 정책에서 해제)';
     }
 
@@ -18341,6 +18886,7 @@
     renderDrawWeek();
     renderEventPanel();
     renderPolPanel();
+    renderTeamWarnBoxes();
     renderOfficialReview();
     renderEventApprovers();
     renderMemberPendingPanel();
@@ -18468,8 +19014,24 @@
     el.innerHTML = (same ? IC.check : IC.x) + '<span>' + (same ? '검증 일치 — 같은 시드로 동일한 결과가 재현되었습니다. (결과 ' + Object.keys(r.out).length + '건)' : '불일치 — 결과를 재현할 수 없습니다.') + '</span>';
   }
 
+  /* ── r140 · 전산 추첨 권한 (협회 점검보고서 5-1) ─────────────────
+     · 결재(승인팀)와 추첨을 한 사람이 같이 하면 견제가 사라진다.
+     · 추첨은 마스터·협회직원(대리)만, 승인팀·일반회원은 실행할 수 없다. */
+  function canRunDraw() {
+    var role = currentAccessRole();
+    if (role === 'super') return true;
+    if (isProxyStaffNow()) return true;
+    return false;
+  }
+  function drawPermNoteTxt() {
+    return '🔒 전산 추첨은 <b>마스터·협회직원</b>만 실행할 수 있습니다. 현재: <b>' + esc(accessRoleLabel()) + '</b> — 승인팀은 결재·심사만 담당합니다.';
+  }
   function startDraw() {
     if (ui.drawing) return;
+    if (!canRunDraw()) {
+      toast('전산 추첨은 마스터 또는 협회직원만 실행할 수 있습니다 — 현재: ' + accessRoleLabel() + '. 승인팀은 결재·심사만 담당합니다.', true);
+      return;
+    }
     /* 전산 추첨은 **이번 회차(ROUND) 게첨 주**에서만 — 다른 주차를 보다가 눌러 엉뚱한 회차를 추첨하지 않게 */
     if (weekStartOf(ui.drawWeek || ROUND.postStart) !== currentPostingWeek()) {
       toast('전산 추첨은 이번 회차 ' + shortRound(ROUND.label) + '(' + weekRangeTxt(ROUND.postStart) + ') 게첨 주에서만 실행됩니다. 달력에서 이번 회차를 선택해 주세요.', true);
@@ -18510,6 +19072,10 @@
   }
 
   function executeDraw(pool) {
+    if (!canRunDraw()) {
+      toast('전산 추첨 실행 권한이 없습니다 — 마스터 또는 협회직원으로 전환해 주세요. 현재: ' + accessRoleLabel(), true);
+      return null;
+    }
     ui.drawing = true;
     $('#btnDraw').disabled = true;
     var t = new Date();
@@ -19138,7 +19704,7 @@
       a.polStatus = '심사중';
       audit('심사', a.id + ' ' + a.company + ' 시안 승인 → 정치행정 심사(' + politicalNeedTxt() + ')로 이관');
       save(); renderAdmin(); renderMypage();
-      toast(a.company + ' 시안을 승인했습니다. 정치행정은 지부장과 감사 중 1인의 승인이 필요합니다(순서 무관).');
+      toast(a.company + ' 시안을 승인했습니다. 정치행정은 정치행정승인팀 ' + polNeedCount() + '명 승인 시 확정됩니다(순서 무관).');
       return;
     }
     /* 행사 심사 신청 건 — 시안 승인 후 바로 추첨대기가 아니라 '행사 심사'로 넘긴다 */
@@ -21850,7 +22416,7 @@
   var PERM_PAGES = [
     { k: 'review', page: 'admin-review', label: '시안심사' },
     { k: 'official', page: 'admin-official', label: '공문접수' },
-    { k: 'officialreview', page: 'admin-official-review', label: '2주공문심사' },
+    { k: 'officialreview', page: 'admin-official-review', label: '장기공문 심사' },
     { k: 'political', page: 'admin-political', label: '정치행정심사' },
     { k: 'event', page: 'admin-event', label: '행사심사' },
     { k: 'draw', page: 'admin-draw', label: '전산추첨' },
@@ -22131,7 +22697,7 @@
     var rows = filtered.map(function (m) {
       var tms = memberTeamsOf(m);
       var mt = memberTypeOf(m);
-      var badgeCls = mt === 'staff' ? 'b-blue' : (mt === 'assoc' ? 'b-green' : (mt === 'agency' ? 'b-purple' : 'b-gray'));
+      var badgeCls = mt === 'staff' ? 'b-blue' : (mt === 'committee' ? 'b-navy' : (mt === 'assoc' ? 'b-green' : (mt === 'agency' ? 'b-purple' : 'b-gray')));
       var typeBadge = '<span class="badge ' + badgeCls + '"><i></i>' + esc(TYPE_LABEL[mt] || '일반광고주') + '</span>';
       var teamBtns = APPROVAL_TEAMS.map(function (t) {
         var on = tms.indexOf(t.k) >= 0;
@@ -22614,7 +23180,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-fclive],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-offnearok]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-fclive],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -22674,6 +23240,24 @@
     if (el.hasAttribute('data-fccover')) { askFcCover(el.getAttribute('data-fccover')); return; }
     if (el.hasAttribute('data-polapprove')) { polApprove(el.getAttribute('data-polapprove'), el.getAttribute('data-polwho')); return; }
     if (el.hasAttribute('data-polphone')) { openPhoneProxyModal('pol', el.getAttribute('data-polphone'), el.getAttribute('data-polwho'), el.getAttribute('data-pxdec')); return; }
+    if (el.hasAttribute('data-polreject')) { openPolReject(el.getAttribute('data-polreject')); return; }
+    if (el.hasAttribute('data-polrejdo')) {
+      var prId = el.getAttribute('data-polrejdo');
+      var prRs = String(($('#polRejReason') || {}).value || '').trim();
+      if (!prRs) { toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true); var prEl = $('#polRejReason'); if (prEl) { prEl.classList.add('invalid'); try { prEl.focus(); } catch (e) { } } return; }
+      closeModal(); polRejectSelf(prId, prRs); return;
+    }
+    if (el.hasAttribute('data-polpick')) {
+      var ppId = el.getAttribute('data-polpick');
+      if (el.disabled) return;
+      ui.polSel = ui.polSel || {};
+      ui.polSel[ppId] = !ui.polSel[ppId];
+      renderPolRegPicks();
+      var ppN = Object.keys(ui.polSel).filter(function (k) { return !!ui.polSel[k]; }).length;
+      if ($('#polPickInfo')) $('#polPickInfo').innerHTML = '선택 ' + ppN + ' / 매수 ' + ((($('#polQty') || {}).value) || 1) + '개소 — 매수와 같은 수만큼 골라 주세요.';
+      return;
+    }
+    if (el.hasAttribute('data-polreg')) { registerPolitical(); return; }
     if (el.hasAttribute('data-offphone')) { openPhoneProxyModal('off', el.getAttribute('data-offphone'), el.getAttribute('data-offwho'), el.getAttribute('data-pxdec')); return; }
     if (el.hasAttribute('data-evproxy')) { openPhoneProxyModal('event', el.getAttribute('data-evproxy'), '', el.getAttribute('data-pxdec')); return; }
     if (el.hasAttribute('data-revproxy')) { openPhoneProxyModal('review', el.getAttribute('data-revproxy'), '', el.getAttribute('data-pxdec')); return; }
@@ -22712,6 +23296,15 @@
     if (el.classList && el.classList.contains('grant-chip')) {
       $$('.grant-chip.open').forEach(function (x) { if (x !== el) x.classList.remove('open'); });
       el.classList.toggle('open');
+      return;
+    }
+    if (el.hasAttribute('data-evraj')) { openEventReject(el.getAttribute('data-evraj')); return; }
+    if (el.hasAttribute('data-evrejdo')) {
+      var evRejId = el.getAttribute('data-evrejdo');
+      var evRejRsn = String(($('#evRejReason') || {}).value || '').trim();
+      if (!evRejRsn) { toast('반려 사유를 적어 주세요 — 접수자에게 그대로 안내됩니다.', true); var evEl = $('#evRejReason'); if (evEl) { evEl.classList.add('invalid'); try { evEl.focus(); } catch (e) { } } return; }
+      closeModal();
+      eventVote(evRejId, isEventApproverNow() || '', '반려', '', evRejRsn);
       return;
     }
     if (el.hasAttribute('data-evvote')) {
@@ -22824,7 +23417,13 @@
     if (el.hasAttribute('data-offperiod')) { openOffPeriodModal(el.getAttribute('data-offperiod'), 'period'); return; }
     if (el.hasAttribute('data-offrejdo')) {
       var rejId = el.getAttribute('data-offrejdo');
-      var rejRsn = ($('#offRejReason') || {}).value || '';
+      var rejRsn = String(($('#offRejReason') || {}).value || '').trim();
+      /* r140 — 공문 반려 사유는 필수 (협회 점검보고서 H6) */
+      if (!rejRsn && !(el.getAttribute('data-offnote') || '').trim()) {
+        toast('반려 사유를 적어 주세요 — 접수자에게 왜 반려됐는지 그대로 안내됩니다.', true);
+        var rr = $('#offRejReason'); if (rr) { rr.classList.add('invalid'); try { rr.focus(); } catch (e) { } }
+        return;
+      }
       closeModal();
       if (el.getAttribute('data-offproxy') === '1') {
         /* 협회직원 대리 반려 — 누가 누구 몫을 대신 반려했는지 그대로 기록 */
@@ -22857,6 +23456,7 @@
     if (el.hasAttribute('data-woday')) { ui.woDay = el.getAttribute('data-woday') || ''; renderWorkOrder(); return; }
     if (el.hasAttribute('data-drawmore')) { ui.drawAll = el.getAttribute('data-drawmore') === '1'; renderDrawWeek(); return; }
     if (el.hasAttribute('data-drawstat')) { ui.drawStatus = el.getAttribute('data-drawstat') || ''; ui.drawAll = false; renderDrawWeek(); return; }
+    if (el.hasAttribute('data-drawkind')) { ui.drawKind = el.getAttribute('data-drawkind') || ''; ui.drawAll = false; renderDrawWeek(); return; }
     if (el.hasAttribute('data-drawsort')) {
       ui.drawSort = el.getAttribute('data-drawsort') === 'company' ? 'company' : 'id';
       renderDrawWeek();
@@ -23640,6 +24240,8 @@
     });
     onEl('#applyFile', 'change', function (e) { handleFile(e.target.files && e.target.files[0]); });
     if ($('#applyLic')) onEl('#applyLic', 'change', function (e) { handleLicFile(e.target.files && e.target.files[0]); });
+    if ($('#applyEventDoc')) onEl('#applyEventDoc', 'change', function (e) { handleEventDocFile(e.target.files && e.target.files[0]); });
+    if ($('#eventDocDrop')) onEl('#eventDocDrop', 'click', function (e) { if (e.target && e.target.id === 'applyEventDoc') return; if ($('#applyEventDoc')) $('#applyEventDoc').click(); });
     /* 회원가입 — 광고대행사 등록증 사본(가입 1회) */
     if ($('#suLic')) onEl('#suLic', 'change', function (e) { handleSuLic(e.target.files && e.target.files[0]); });
     /* 회원가입 모달은 열 때마다 새로 그려지므로 샘플 버튼은 document 위임으로 처리한다 */
@@ -24362,6 +24964,9 @@
     photoWeekSet: function (w) { ui.photoWeek = w; ui.photoPid = ''; ui.photoDong = ''; renderPhotoPanel(); return photoWeekOf(); },
     /* 공문 파일 자동 인식 검증용 (2026-11-23) */
     offSample: function (k) { loadOfficialSample(k); return officialFormState(); },
+    offRegister: function (o) { var r = registerOfficial(o || {}); return r ? { id: r.id, status: r.status, docFile: r.docFile } : null; },
+    offStep: function (n) { goOffStep(n); return Number(ui.offStep); },
+    offApprove: function (id, who, note) { var r = approveOfficial(id, who, note); return r ? { id: r.id, status: r.status, done: officialDoneCount(r) } : null; },
     offParse: function (doc) { return parseOfficialDoc(doc || {}); },
     offForm: function () { return officialFormState(); },
     offHits: function () { return String(($('#offFileHits') || {}).textContent || ''); },
@@ -24545,9 +25150,52 @@
       var e = eventStateOf(a);
       return { on: e.on, status: e.status, yes: e.yes, no: e.no, abs: e.abs, cast: e.cast, approved: isEventApproved(a), appStatus: a.status };
     },
-    eventVote: function (id, who, vote) {
-      var e = eventVote(id, who, vote);
+    eventVote: function (id, who, vote, reason) {
+      var e = eventVote(id, who, vote, '', reason);
       return e ? { status: e.status, yes: e.yes, no: e.no, abs: e.abs, cast: e.cast } : null;
+    },
+    /* r140 검증 훅 */
+    teamShort: function (k) { return teamShortfallOf(k); },
+    setTeams: function (id, teams) { var m = memberById(id); if (!m) return null; m.teams = (teams || []).slice(); save(); try { renderAdmin(); } catch (e) { } return m.teams; },
+    teamMembersOf: function (k) { return teamMembersOf(k).map(function (m) { return { id: m.id, name: m.owner || m.company }; }); },
+    teamShortHTML: function (k) { return teamShortfallHTML([k]); },
+    officialDocDup: function (no) { var d = findOfficialDocNoDup(no); return d ? { id: d.id, status: d.status, docNo: d.docNo } : null; },
+    officialFileAttached: function () { return officialFileAttached(); },
+    canRunDraw: function () { return canRunDraw(); },
+    receiptOf: function (id) { var a = findApp(id); return a ? receiptHTML(a) : ''; },
+    eventStep: function (id) { var a = findApp(id); return a ? eventStepTxt(a) : ''; },
+    validate: function (n) { return validateStep(n); },
+    ledgerRows: function () { return { kindChips: !!document.querySelector('#drawKindChips'), offRows: document.querySelectorAll('#drawWeekTable tr[data-offledger]').length, rows: document.querySelectorAll('#drawWeekTable tr[data-ledger]').length }; },
+    pendingChip: function () { var c = document.querySelector('#btnAdminPending'); return c ? { text: String(c.textContent || '').replace(/\s+/g, ' ').trim(), html: c.innerHTML, title: c.getAttribute('title'), disabled: c.disabled } : null; },
+    docNoKey: docNoKey,
+    polRegister: function (v) {
+      v = v || {};
+      if ($('#polOrg')) $('#polOrg').value = v.org || '';
+      if ($('#polAdvertiser')) $('#polAdvertiser').value = v.advertiser || '';
+      if ($('#polCompany')) $('#polCompany').value = v.company || '';
+      if ($('#polPhone')) $('#polPhone').value = v.phone || '';
+      if ($('#polText')) $('#polText').value = v.text || '';
+      if ($('#polNote')) $('#polNote').value = v.note || '';
+      if ($('#polQty')) $('#polQty').value = String(v.qty || 1);
+      if ($('#polWeek')) $('#polWeek').value = v.week || currentPostingWeek();
+      ui.polSel = {};
+      (v.pids || []).forEach(function (pid) { ui.polSel[pid] = 1; });
+      ui.polDocFile = v.doc ? { name: v.doc, at: nowStamp() } : null;
+      renderPolRegPicks();
+      var r = registerPolitical();
+      return r ? { id: r.id, status: r.status, docs: r.polDocs } : null;
+    },
+    polRegisterNoDoc: function (v) {
+      v = v || {};
+      if ($('#polOrg')) $('#polOrg').value = v.org || '';
+      if ($('#polAdvertiser')) $('#polAdvertiser').value = v.advertiser || '';
+      if ($('#polPhone')) $('#polPhone').value = v.phone || '';
+      if ($('#polText')) $('#polText').value = v.text || '';
+      if ($('#polQty')) $('#polQty').value = String(v.qty || 1);
+      ui.polSel = {}; (v.pids || []).forEach(function (pid) { ui.polSel[pid] = 1; });
+      ui.polDocFile = null;
+      renderPolRegPicks();
+      return registerPolitical();
     },
     eventPanel: function () {
       renderEventPanel();
@@ -25481,6 +26129,10 @@
           if ($('#applyEventName')) $('#applyEventName').value = o.event.name || '';
           if ($('#applyEventPeriod')) $('#applyEventPeriod').value = o.event.period || '';
           if ($('#applyEventReason')) $('#applyEventReason').value = o.event.reason || '';
+          if ($('#applyEventHost')) $('#applyEventHost').value = o.event.host || '';
+          if ($('#applyEventPlace')) $('#applyEventPlace').value = o.event.place || '';
+          ui.eventDocFile = o.event.doc ? { name: o.event.doc, at: nowStamp() } : null;
+          if ($('#eventDocName')) $('#eventDocName').innerHTML = o.event.doc ? '📎 <b>' + esc(o.event.doc) + '</b> 첨부됨' : '첨부된 파일이 없습니다.';
         }
         syncEventBox();
       }
