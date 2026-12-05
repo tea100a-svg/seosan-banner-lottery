@@ -3004,6 +3004,32 @@ html.big-text .tabs{flex-wrap:wrap}
 .hx-tag.notice{background:#fff3de;color:#8d4f00}
 .hx-notice-row .tt{flex:1;font-size:17px;color:#243a54;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hx-notice-row .arw{flex:none;color:#9aabc2;font-size:20px;font-weight:800}
+/* r141 — 첫 화면 공지사항 카드: 전체 보기 · 상단 고정 표시 · 긴급 태그 */
+.hx-head-right{display:flex;align-items:center;gap:12px}
+.hx-more{border:1.2px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;font-size:14px;font-weight:800;color:#1749a8;cursor:pointer;font-family:inherit;white-space:nowrap}
+.hx-more:hover{background:#f4f8ff;border-color:#b9cdf0}
+.hx-more.hidden{display:none}
+.hx-notice-row .tt .pin{font-size:15px}
+.hx-tag.urgent{background:#fdeaea;color:#b3261e}
+.hx-notice-empty{padding:26px 14px;color:#5b6a82;font-size:15.5px;text-align:center}
+/* r141 — 전체 공지 보기 모달 */
+.nl-list{display:flex;flex-direction:column}
+.nl-row{display:flex;align-items:center;gap:14px;width:100%;padding:13px 8px;border:0;border-top:1px solid #eef2f8;background:none;cursor:pointer;text-align:left;font-family:inherit;border-radius:8px;color:inherit}
+.nl-row:first-child{border-top:0}
+.nl-row:hover{background:#f7faff}
+.nl-tt{flex:1;font-size:16px;font-weight:700;color:#243a54;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl-dt{flex:none;font-size:13.5px;color:#5b6a82;font-variant-numeric:tabular-nums}
+/* r141 — 공지사항 관리(admin-notice.html) */
+#noticeAdminTable td.nt-title b{font-size:14.5px;color:var(--ink)}
+#noticeAdminTable td.nt-title .sm{margin-top:3px;color:#5b6a82;line-height:1.45}
+#noticeAdminTable td.nt-act{white-space:nowrap}
+#noticeAdminTable td.nt-date{font-variant-numeric:tabular-nums;color:#42566f}
+#noticeAdminTable tr.nt-off td:not(.nt-act){opacity:.62}
+#noticeAdminTable tr.nt-flash td{background:#fff8e6}
+#noticeForm.nt-editing{border-color:#2a6ee4;box-shadow:0 0 0 2px rgba(42,110,228,.13),0 10px 28px -20px rgba(15,36,64,.35)}
+#noticeForm.nt-locked{opacity:.62}
+.nt-switches{display:flex;align-items:center;gap:26px;flex-wrap:wrap;margin:8px 0 4px}
+.nt-switches .notice-switch{margin:0}
 .hx-first{padding:20px 24px 22px;flex:1;display:flex;flex-direction:column}
 .hx-first .lead{font-size:16px;color:#3a4f6a;margin-bottom:14px}
 .hx-first ol{display:flex;flex-direction:column;gap:0;list-style:none;padding:0;margin:0}

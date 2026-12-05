@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>서산시 현수막 지정게시대 · 접수·게시대 현황</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261205r140">
+<link rel="stylesheet" href="assets/style.css?v=20261205r141">
 </head>
 <body data-page="status">
 <header class="site-header">
@@ -317,30 +317,12 @@
     <section class="hx-card" aria-labelledby="hxNoticeTitle2">
       <div class="hx-card-head">
         <h3 id="hxNoticeTitle2">📢 공지사항</h3>
-        <span class="cnt">협회 공지 · 운영 안내</span>
+        <div class="hx-head-right">
+          <span class="cnt" id="hxNoticeCnt">협회 공지 · 운영 안내</span>
+          <button class="hx-more hidden" id="btnAllNotices" type="button">전체 공지 보기 ›</button>
+        </div>
       </div>
-      <div class="hx-notices">
-        <button class="hx-notice-row hidden" id="hxNoticeRow" type="button">
-          <span class="hx-tag notice">공지</span>
-          <span class="tt" id="hxNoticeTitle">등록된 공지</span>
-          <span class="arw" aria-hidden="true">›</span>
-        </button>
-        <a class="hx-notice-row" href="guide-rules.html">
-          <span class="hx-tag op">운영</span>
-          <span class="tt">주간 운영 일정 — 월 10:00 추첨 · 수 18:00 입고 마감 · 목 선착순</span>
-          <span class="arw" aria-hidden="true">›</span>
-        </a>
-        <a class="hx-notice-row" href="guide-rules.html">
-          <span class="hx-tag info">안내</span>
-          <span class="tt">현수막은 본인·대리인이 직접 입고해야 합니다 (택배·광고도매상 입고 금지)</span>
-          <span class="arw" aria-hidden="true">›</span>
-        </a>
-        <a class="hx-notice-row" href="guide-faq.html">
-          <span class="hx-tag info">안내</span>
-          <span class="tt">게첨 완료 사진은 3개월(90일) 뒤 자동 삭제됩니다</span>
-          <span class="arw" aria-hidden="true">›</span>
-        </a>
-      </div>
+      <div class="hx-notices" id="hxNoticeList"></div>
     </section>
 
     <section class="hx-card" aria-labelledby="hxFirstTitle">
@@ -471,7 +453,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261205r140"></script>
-  <script src="assets/app.js?v=20261205r140"></script>
+<script src="assets/data-excel-seed.js?v=20261205r141"></script>
+  <script src="assets/app.js?v=20261205r141"></script>
 </body>
 </html>

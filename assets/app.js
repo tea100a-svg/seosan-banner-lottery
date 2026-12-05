@@ -14,7 +14,8 @@
   var ADMIN_PAGES = ['admin-draw', 'admin-review', 'admin-event', 'admin-official', 'admin-official-review',
     'admin-political', 'admin-loc',
     'admin-pay', 'admin-deliver', 'admin-report', 'admin-desig', 'admin-photos', 'admin-docs',
-    'admin-board', 'admin-course', 'admin-roles', 'admin-members', 'admin-grades', 'admin-system'];
+    'admin-board', 'admin-course', 'admin-roles', 'admin-members', 'admin-grades', 'admin-system',
+    'admin-notice'];      /* r141 — 📢 공지사항 관리 */
   function isAdminPage() { return ADMIN_PAGES.indexOf(PAGE) >= 0; }
   function has(id) { return !!document.getElementById(id); }
   function onEl(sel, ev, fn, opt) { var el = $(sel); if (el && el.addEventListener) el.addEventListener(ev, fn, opt); return el; }
@@ -4050,7 +4051,7 @@
     theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
-    submitting: false, modalNoBackdrop: false, noticeForced: false,
+    submitting: false, modalNoBackdrop: false, noticeForced: false, noticeEditId: '',
     suLicName: '', suLicData: '', suLicMime: '', licFromMember: false,
     adminSub: 'draw', guideSub: 'file', sort: 'default', pSort: 'default', calOpen: false, statusPage: 0, pickPage: 0, statusAll: true, pickAll: false,
     boardKind: 'normal', kindOpen: {}, bsKind: '',
@@ -7624,6 +7625,15 @@
       db.seedVersion = 17;
       save();
     }
+    /* 시연 데이터 v18 (2026-12-05 r141) — 공지사항 여러 건(db.notices) 신설
+       · 지금 첫 화면 카드에 있던 운영·안내 문구와 팝업 공지를 그대로 옮겨 심는다.
+       · 이후에는 admin-notice.html 에서 등록·수정·삭제하고, 팝업으로 지정한 1건이 db.notice 가 된다. */
+    if (Number(db.seedVersion || 17) < 18) {
+      if (!Array.isArray(db.notices) || !db.notices.length) db.notices = seedNotices();
+      if (!Number(db.noticeSeq)) db.noticeSeq = 3;
+      db.seedVersion = 18;
+      save();
+    }
     /* 시연 데이터 rev 7 (2026-11-30 김재봉 님 지시 "그동안 자료바탕으로 현재까지 임의 추첨")
        · 엑셀 실데이터는 그대로 두고 지난 회차 추첨 이력 + 이번 주(12월 1주차) 추첨 결과
          + 다음 주(12월 2주차) 접수중 건을 만든다.
@@ -8777,14 +8787,8 @@
     var curStart = CUR.start, curEnd = CUR.end;
     if ($('#hxPostingWeek')) $('#hxPostingWeek').textContent = CUR.label.replace(/^\d{4}년 /, '');
     if ($('#hxPostingRange')) $('#hxPostingRange').textContent = dstr(curStart) + ' ~ ' + dstr(curEnd);
-    /* 공지 목록 — 관리자가 등록한 실제 공지 1건만 제목을 보여 주고, 없으면 감춘다.
-       (시안의 4건 목록은 예시 날짜라서 실제 공지가 있을 때만 그 줄을 넣는다) */
-    var nn = noticeOf();
-    if ($('#hxNoticeRow')) {
-      var hasNotice = !!String(nn.title || '').trim();
-      $('#hxNoticeRow').classList.toggle('hidden', !hasNotice);
-      if ($('#hxNoticeTitle')) $('#hxNoticeTitle').textContent = hasNotice ? nn.title : '';
-    }
+    /* 공지 목록 — db.notices 중 노출 중인 공지를 고정 우선 → 최신순 5건까지, 나머지는 「전체 공지 보기」 (r141) */
+    renderHomeNotices();
   }
 
   function renderStatus() {
@@ -20770,6 +20774,8 @@
     if (!title) { toast('공지 제목을 입력해 주세요.', true); return null; }
     if (start && end && start > end) { toast('게시 시작일이 종료일보다 늦습니다.', true); return null; }
     db.notice = { on: on, title: title, kind: noticeKindMeta(kind).k, body: body, start: start, end: end, updatedAt: nowStamp() };
+    /* r141 — 여러 건 공지(db.notices)의 팝업 지정 건과도 같은 내용으로 맞춘다 */
+    syncNoticesFromPopup();
     audit('공지', '공지 팝업 ' + (on ? 'ON' : 'OFF') + ' — ' + title + ((start || end) ? ' (' + (start || '—') + '~' + (end || '—') + ')' : ' · 기간 제한 없음'));
     save();
     renderNoticePanel();
@@ -20780,10 +20786,454 @@
     db.notice = noticeOf();
     db.notice.on = !!flag;
     db.notice.updatedAt = nowStamp();
+    /* r141 — 여러 건 공지(db.notices)의 팝업 지정 건도 같은 상태로 맞춘다 */
+    var pe = noticePopEntry();
+    if (pe) { pe.on = !!flag; pe.updatedAt = nowStamp(); }
     save();
     renderNoticePanel();
     toast('공지 팝업 노출을 ' + (flag ? '켰습니다 (ON)' : '껐습니다 (OFF)') + ' — 사용자 첫 화면 ' + (flag ? '팝업 표시' : '표시 안 함'));
     return db.notice.on;
+  }
+
+  /* ══ 공지사항 여러 건 (r141 · 2026-12-05 김재봉 님 지시) ═══════════════════
+     · db.notices = [{ id, kind, title, body, pinned, on, popup, author, authorRole, createdAt, updatedAt }]
+     · kind — notice(공지) · op(운영) · info(안내) · urgent(긴급)
+     · 「🔔 첫 화면 팝업」으로 지정한 1건이 기존 db.notice(첫 화면 팝업·📢 공지 다시 보기)가 된다.
+       (admin-system.html 의 공지 팝업 관리와 같은 데이터를 서로 고친다)
+     · 첫 화면(index.html) 카드 목록·상세 모달 · 관리자(admin-notice.html) 등록·수정·삭제·고정·팝업 */
+  var NOTICE_KIND2 = [
+    { k: 'notice', label: '공지', badge: 'b-navy', tag: 'notice' },
+    { k: 'op', label: '운영', badge: 'b-green', tag: 'op' },
+    { k: 'info', label: '안내', badge: 'b-blue', tag: 'info' },
+    { k: 'urgent', label: '긴급', badge: 'b-red', tag: 'urgent' }
+  ];
+  var HOME_NOTICE_MAX = 5;      /* 첫 화면 카드에 보이는 최대 건수 — 나머지는 「전체 공지 보기」 */
+  function noticeKind2Of(k) {
+    for (var i = 0; i < NOTICE_KIND2.length; i++) { if (NOTICE_KIND2[i].k === k) return NOTICE_KIND2[i]; }
+    return NOTICE_KIND2[0];
+  }
+  /* 팝업(db.notice)이 쓰는 3종 구분으로 옮긴다 */
+  function noticePopupKindOf(k) {
+    return k === 'urgent' ? 'urgent' : (k === 'op' ? 'schedule' : 'info');
+  }
+  /* 기존 팝업 구분 → 공지사항 4종 구분 */
+  function noticeKind2OfPopup(k) {
+    return k === 'urgent' ? 'urgent' : (k === 'schedule' ? 'op' : 'info');
+  }
+  function noticeListRaw() { if (!Array.isArray(db.notices)) db.notices = []; return db.notices; }
+  /* 상단 고정 우선 → 최신순 (작성일 최신이 위) */
+  function noticesSorted(onlyOn) {
+    var list = noticeListRaw().filter(function (n) { return !onlyOn || !!n.on; });
+    return list.slice().sort(function (a, b) {
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      var ca = String(a.createdAt || a.updatedAt || ''), cb = String(b.createdAt || b.updatedAt || '');
+      if (ca === cb) return 0;
+      return ca < cb ? 1 : -1;
+    });
+  }
+  function noticeById(id) {
+    var found = null;
+    noticeListRaw().forEach(function (n) { if (n.id === id) found = n; });
+    return found;
+  }
+  function noticePopEntry() {
+    var found = null;
+    noticeListRaw().forEach(function (n) { if (n.popup) found = n; });
+    return found;
+  }
+  function newNoticeId() {
+    db.noticeSeq = Number(db.noticeSeq || 0) + 1;
+    if (db.noticeSeq < 4) db.noticeSeq = 4;
+    return 'N-' + (1000 + db.noticeSeq);
+  }
+  /* 공지사항 1건 → db.notice(첫 화면 팝업) — 저장은 호출한 쪽에서 한다 */
+  function syncNoticePopup(n) {
+    if (!n) return null;
+    db.notice = {
+      on: !!n.on, kind: noticePopupKindOf(n.kind), title: String(n.title || ''),
+      body: String(n.body || ''), start: '', end: '', updatedAt: nowStamp()
+    };
+    return db.notice;
+  }
+  /* admin-system.html 의 공지 팝업 저장 → 공지사항 목록의 팝업 지정 건에도 반영 */
+  function syncNoticesFromPopup() {
+    var n = noticeOf();
+    if (!String(n.title || '').trim()) return null;
+    var pop = noticePopEntry();
+    var who = noticeAuthorNow();
+    if (!pop) {
+      pop = {
+        id: newNoticeId(), kind: noticeKind2OfPopup(n.kind), title: n.title, body: n.body,
+        pinned: true, on: !!n.on, popup: true,
+        author: who.author, authorRole: who.authorRole, createdAt: nowStamp(), updatedAt: ''
+      };
+      noticeListRaw().push(pop);
+    } else {
+      pop.kind = noticeKind2OfPopup(n.kind);
+      pop.title = n.title;
+      pop.body = n.body;
+      pop.on = !!n.on;
+      pop.updatedAt = nowStamp();
+    }
+    return pop;
+  }
+  /* 등록·수정·삭제 권한 — 협회직원·마스터 (그 밖의 직책·일반회원은 열람만) */
+  function canEditNotices() {
+    var r = currentAccessRole();
+    return r === 'super' || r === 'proxy_staff';
+  }
+  function noticeAuthorNow() {
+    var d = accessDisplay();
+    return { author: d.name || '협회', authorRole: d.label || '' };
+  }
+  /* 초기 시드 — 지금 첫 화면 카드에 있던 운영·안내 문구 + 팝업 공지를 공지사항으로 옮긴다 */
+  function seedNotices() {
+    var n = noticeOf();
+    var out = [];
+    if (String(n.title || '').trim()) {
+      out.push({
+        id: 'N-1', kind: noticeKind2OfPopup(n.kind), title: n.title, body: n.body || '',
+        pinned: true, on: !!n.on, popup: true,
+        author: '협회 사무국', authorRole: '마스터', createdAt: '2026-11-30 09:00', updatedAt: n.updatedAt || ''
+      });
+    }
+    out.push({
+      id: 'N-2', kind: 'info',
+      title: '현수막은 본인·대리인이 직접 입고해야 합니다 (택배·광고도매상 입고 금지)',
+      body: '당첨 현수막은 본인(광고주·신청 대행사) 또는 대리인이 협회 사무국(서산시 덕지천로 1, 2층)에 직접 방문해 입고해야 합니다.\n\n택배 입고와 광고도매상을 통한 일괄·대리 입고는 금지되며, 수령이 거부(미입고 처리)될 수 있습니다.\n\n· 사유: ① 택배·도매상 경유 시 분실·파손·배송 지연 책임 확인 불가 ② 현장 실명제 표기·규격·접기 상태 대면 검수 필수 ③ 신청 업체와 입고 주체 불일치로 인한 접수처 혼선 방지',
+      pinned: false, on: true, popup: false,
+      author: '협회 사무국', authorRole: '마스터', createdAt: '2026-11-25 09:55', updatedAt: ''
+    });
+    out.push({
+      id: 'N-3', kind: 'info',
+      title: '게첨 완료 사진은 3개월(90일) 뒤 자동 삭제됩니다',
+      body: '현장 게첨 사진은 게첨 확인·시청 신고 자료로 쓰고, 마지막 게첨일로부터 90일이 지나면 자동으로 삭제됩니다.\n\n필요한 사진은 기간 안에 내려받아 보관해 주세요.',
+      pinned: false, on: true, popup: false,
+      author: '협회 사무국', authorRole: '마스터', createdAt: '2026-11-23 10:20', updatedAt: ''
+    });
+    return out;
+  }
+  /* ── 첫 화면(index.html) 공지사항 카드 ─────────────────────────────── */
+  function homeNoticeRowHTML(n) {
+    var m = noticeKind2Of(n.kind);
+    return '<button class="hx-notice-row" type="button" data-notice-row="' + esc(n.id) + '">' +
+      '<span class="hx-tag ' + m.tag + '">' + esc(m.label) + '</span>' +
+      '<span class="tt">' + (n.pinned ? '<span class="pin" aria-label="상단 고정">📌</span> ' : '') + esc(String(n.title || '(제목 없음)')) + '</span>' +
+      '<span class="arw" aria-hidden="true">›</span></button>';
+  }
+  function renderHomeNotices() {
+    var box = $('#hxNoticeList');
+    if (!box) return 0;
+    var all = noticesSorted(true);
+    var shown = all.slice(0, HOME_NOTICE_MAX);
+    box.innerHTML = shown.length
+      ? shown.map(homeNoticeRowHTML).join('')
+      : '<div class="hx-notice-empty">등록된 공지가 없습니다.</div>';
+    var more = $('#btnAllNotices');
+    if (more) more.classList.toggle('hidden', all.length <= shown.length);
+    if ($('#hxNoticeCnt')) {
+      $('#hxNoticeCnt').textContent = all.length
+        ? ('총 ' + all.length + '건' + (all.some(function (n) { return !!n.pinned; }) ? ' · 📌 고정 먼저' : ' · 최신순'))
+        : '협회 공지 · 운영 안내';
+    }
+    return all.length;
+  }
+  function noticeMetaLine(n) {
+    var bits = [];
+    if (n.author) bits.push('작성 ' + n.author + (n.authorRole ? ' · ' + n.authorRole : ''));
+    var made = String(n.createdAt || '').slice(0, 10);
+    if (made) bits.push(made);
+    var fix = String(n.updatedAt || '').slice(0, 10);
+    if (fix && fix !== made) bits.push('수정 ' + fix);
+    if (n.pinned) bits.push('📌 상단 고정');
+    return bits.join(' · ');
+  }
+  function noticeDetailHTML(n) {
+    var m = noticeKind2Of(n.kind);
+    return '<div class="notice-head"><span class="badge ' + m.badge + '"><i></i>' + esc(m.label) + '</span>' +
+      '<span class="notice-term">' + esc(noticeMetaLine(n)) + '</span></div>' + noticeBodyHTML(n);
+  }
+  /* 공지 상세 모달 — 제목·구분·작성일·작성자·본문 */
+  function showNoticeDetail(id, fromList) {
+    var n = noticeById(id);
+    if (!n) { toast('공지를 찾을 수 없습니다.', true); return false; }
+    openModal({
+      title: n.title || '(제목 없음)',
+      sub: '',
+      body: noticeDetailHTML(n),
+      foot: (fromList ? '<button class="btn ghost" id="btnNoticeBackList" type="button">← 공지 목록</button>' : '') +
+        '<a class="btn ghost" href="guide-rules.html">📖 규격·안내</a>' +
+        '<button class="btn primary" data-close type="button">닫기</button>',
+      after: function () {
+        if ($('#btnNoticeBackList')) onEl('#btnNoticeBackList', 'click', function () { showAllNotices(); });
+      }
+    });
+    return true;
+  }
+  /* 전체 공지 보기 모달 — 노출 중인 공지를 모두(고정 우선 → 최신순) */
+  function showAllNotices() {
+    var all = noticesSorted(true);
+    var rows = all.map(function (n) {
+      var m = noticeKind2Of(n.kind);
+      return '<button class="nl-row" type="button" data-notice-row="' + esc(n.id) + '">' +
+        '<span class="hx-tag ' + m.tag + '">' + esc(m.label) + '</span>' +
+        '<span class="nl-tt">' + (n.pinned ? '📌 ' : '') + esc(String(n.title || '')) + '</span>' +
+        '<span class="nl-dt">' + esc(String(n.createdAt || '').slice(0, 10)) + '</span></button>';
+    }).join('');
+    openModal({
+      title: '📢 공지사항 전체 보기',
+      sub: all.length ? ('총 ' + all.length + '건 · 상단 고정 먼저, 최신순') : '',
+      wide: true,
+      body: '<div class="nl-list">' + (rows || '<div class="hx-notice-empty">등록된 공지가 없습니다.</div>') + '</div>',
+      foot: '<button class="btn primary" data-close type="button">닫기</button>',
+      after: function () {
+        var box = $('#modalBody');
+        if (box) box.addEventListener('click', function (e) {
+          var r = (e.target && e.target.closest) ? e.target.closest('[data-notice-row]') : null;
+          if (r) showNoticeDetail(r.getAttribute('data-notice-row'), true);
+        });
+      }
+    });
+    return all.length;
+  }
+  /* ── 관리자(admin-notice.html) ────────────────────────────────────── */
+  function flashNoticeRow(id) {
+    var row = document.querySelector('#noticeAdminTable tr[data-nt-row="' + id + '"]');
+    if (!row) return false;
+    row.classList.add('nt-flash');
+    setTimeout(function () { row.classList.remove('nt-flash'); }, 1600);
+    try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { }
+    return true;
+  }
+  function resetNoticeForm() {
+    ui.noticeEditId = '';
+    if ($('#ntKind')) $('#ntKind').value = 'notice';
+    if ($('#ntTitle')) $('#ntTitle').value = '';
+    if ($('#ntBody')) $('#ntBody').value = '';
+    if ($('#ntPinned')) $('#ntPinned').checked = false;
+    if ($('#ntOn')) $('#ntOn').checked = true;
+    if ($('#ntPopup')) $('#ntPopup').checked = false;
+    if ($('#btnNoticeSubmit')) $('#btnNoticeSubmit').textContent = '공지 등록';
+    if ($('#btnNoticeCancel')) $('#btnNoticeCancel').classList.add('hidden');
+    if ($('#ntFormNote')) $('#ntFormNote').textContent = '새 공지를 적고 [공지 등록]을 누르세요.';
+    var panel = $('#noticeForm');
+    if (panel) panel.classList.remove('nt-editing');
+    return true;
+  }
+  function editAdminNotice(id) {
+    if (!canEditNotices()) { toast('공지사항 수정은 협회직원·마스터만 할 수 있습니다.', true); return null; }
+    var n = noticeById(id);
+    if (!n) { toast('이미 삭제된 공지입니다.', true); return null; }
+    ui.noticeEditId = id;
+    if ($('#ntKind')) $('#ntKind').value = noticeKind2Of(n.kind).k;
+    if ($('#ntTitle')) $('#ntTitle').value = n.title || '';
+    if ($('#ntBody')) $('#ntBody').value = n.body || '';
+    if ($('#ntPinned')) $('#ntPinned').checked = !!n.pinned;
+    if ($('#ntOn')) $('#ntOn').checked = !!n.on;
+    if ($('#ntPopup')) $('#ntPopup').checked = !!n.popup;
+    if ($('#btnNoticeSubmit')) $('#btnNoticeSubmit').textContent = '수정 저장';
+    if ($('#btnNoticeCancel')) $('#btnNoticeCancel').classList.remove('hidden');
+    if ($('#ntFormNote')) $('#ntFormNote').textContent = '「' + (n.title || '') + '」 수정 중 — 저장하면 목록과 첫 화면에 바로 반영됩니다.';
+    var panel = $('#noticeForm');
+    if (panel) {
+      panel.classList.add('nt-editing');
+      try { panel.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { }
+    }
+    if ($('#ntTitle')) $('#ntTitle').focus();
+    return n;
+  }
+  function saveAdminNotice() {
+    if (!canEditNotices()) { toast('공지사항 등록·수정은 협회직원·마스터만 할 수 있습니다.', true); return null; }
+    var kind = noticeKind2Of(($('#ntKind') || {}).value || 'notice').k;
+    var title = String(($('#ntTitle') || {}).value || '').trim();
+    var body = String(($('#ntBody') || {}).value || '').replace(/\s+$/, '');
+    var pinned = !!($('#ntPinned') && $('#ntPinned').checked);
+    var on = !!($('#ntOn') && $('#ntOn').checked);
+    var popup = !!($('#ntPopup') && $('#ntPopup').checked);
+    if (!title) {
+      toast('공지 제목을 입력해 주세요.', true);
+      if ($('#ntTitle')) $('#ntTitle').focus();
+      return null;
+    }
+    var editing = ui.noticeEditId ? noticeById(ui.noticeEditId) : null;
+    var now = nowStamp();
+    var n = null;
+    if (editing) {
+      n = editing;
+      n.kind = kind; n.title = title; n.body = body;
+      n.pinned = pinned; n.on = on; n.updatedAt = now;
+    } else {
+      var who = noticeAuthorNow();
+      n = {
+        id: newNoticeId(), kind: kind, title: title, body: body,
+        pinned: pinned, on: on, popup: false,
+        author: who.author, authorRole: who.authorRole, createdAt: now, updatedAt: ''
+      };
+      noticeListRaw().push(n);
+    }
+    if (popup) {
+      noticeListRaw().forEach(function (x) { if (x.id !== n.id) x.popup = false; });
+      n.popup = true;
+      syncNoticePopup(n);
+    } else {
+      n.popup = false;
+      if (!noticePopEntry() && db.notice) { db.notice.on = false; db.notice.updatedAt = now; }
+    }
+    audit('공지', '공지사항 ' + (editing ? '수정' : '등록') + ' — [' + noticeKind2Of(n.kind).label + '] ' + n.title +
+      (n.pinned ? ' · 📌 상단 고정' : '') + (n.popup ? ' · 🔔 첫 화면 팝업' : '') + ' · 노출 ' + (n.on ? 'ON' : 'OFF'));
+    save();
+    resetNoticeForm();
+    renderAdminNotice();
+    renderHomeNotices();
+    updateNoticeLink();
+    flashNoticeRow(n.id);
+    toast('공지사항을 ' + (editing ? '수정' : '등록') + '했습니다. — ' + n.title +
+      (n.popup ? (n.on ? ' (첫 화면 팝업으로 지정)' : ' (첫 화면 팝업 지정 · 노출 OFF라 뜨지 않습니다)') : ''));
+    return n;
+  }
+  function toggleAdminNoticeOn(id) {
+    if (!canEditNotices()) { toast('공지사항은 협회직원·마스터만 바꿀 수 있습니다.', true); return null; }
+    var n = noticeById(id);
+    if (!n) { toast('이미 삭제된 공지입니다.', true); return null; }
+    n.on = !n.on;
+    n.updatedAt = nowStamp();
+    if (n.popup) syncNoticePopup(n);
+    audit('공지', '공지사항 노출 ' + (n.on ? 'ON' : 'OFF') + ' — ' + n.title);
+    save();
+    renderAdminNotice();
+    renderHomeNotices();
+    updateNoticeLink();
+    flashNoticeRow(n.id);
+    toast('「' + n.title + '」 노출을 ' + (n.on ? '켰습니다 (ON)' : '껐습니다 (OFF)') + (n.popup ? ' — 첫 화면 팝업도 함께 ' + (n.on ? '바뀝니다' : '꺼집니다') : ''));
+    return n.on;
+  }
+  function toggleAdminNoticePinned(id) {
+    if (!canEditNotices()) { toast('공지사항은 협회직원·마스터만 바꿀 수 있습니다.', true); return null; }
+    var n = noticeById(id);
+    if (!n) return null;
+    n.pinned = !n.pinned;
+    n.updatedAt = nowStamp();
+    audit('공지', '공지사항 ' + (n.pinned ? '📌 상단 고정' : '상단 고정 해제') + ' — ' + n.title);
+    save();
+    renderAdminNotice();
+    renderHomeNotices();
+    flashNoticeRow(n.id);
+    toast('「' + n.title + '」을 ' + (n.pinned ? '상단에 고정했습니다.' : '상단 고정에서 풀었습니다.'));
+    return n.pinned;
+  }
+  function setAdminNoticePopup(id) {
+    if (!canEditNotices()) { toast('첫 화면 팝업 지정은 협회직원·마스터만 할 수 있습니다.', true); return null; }
+    var n = noticeById(id);
+    if (!n) { toast('이미 삭제된 공지입니다.', true); return null; }
+    var was = !!n.popup;
+    noticeListRaw().forEach(function (x) { x.popup = false; });
+    if (was) {
+      if (db.notice) { db.notice.on = false; db.notice.updatedAt = nowStamp(); }
+      audit('공지', '공지사항 첫 화면 팝업 해제 — ' + n.title);
+    } else {
+      n.popup = true;
+      syncNoticePopup(n);
+      audit('공지', '공지사항 첫 화면 팝업 지정 — ' + n.title + (n.on ? '' : ' (노출 OFF — 첫 화면에는 뜨지 않습니다)'));
+    }
+    save();
+    renderAdminNotice();
+    renderHomeNotices();
+    updateNoticeLink();
+    flashNoticeRow(n.id);
+    toast(was
+      ? '첫 화면 팝업 지정을 해제했습니다.'
+      : ('「' + n.title + '」을 첫 화면 팝업으로 지정했습니다.' + (n.on ? '' : ' (노출 OFF 상태라 첫 화면에는 뜨지 않습니다)')));
+    return !was;
+  }
+  function deleteAdminNotice(id) {
+    if (!canEditNotices()) { toast('공지사항 삭제는 협회직원·마스터만 할 수 있습니다.', true); return null; }
+    var n = noticeById(id);
+    if (!n) { toast('이미 삭제된 공지입니다.', true); return null; }
+    var m = noticeKind2Of(n.kind);
+    var msg = '공지사항을 삭제할까요?\n\n· 구분: ' + m.label + '\n· 제목: ' + (n.title || '') +
+      '\n· 작성: ' + (n.author || '—') + ' ' + String(n.createdAt || '').slice(0, 10) +
+      '\n\n삭제하면 첫 화면 공지 목록에서도 바로 사라지고 되돌릴 수 없습니다.' +
+      (n.popup ? '\n· 이 공지는 첫 화면 팝업으로 지정되어 있습니다 — 팝업도 함께 사라집니다.' : '');
+    if (typeof window.confirm === 'function' && !window.confirm(msg)) return null;
+    var wasPop = !!n.popup;
+    db.notices = noticeListRaw().filter(function (x) { return x.id !== id; });
+    if (wasPop && db.notice) {
+      db.notice = { on: false, kind: 'info', title: '', body: '', start: '', end: '', updatedAt: nowStamp() };
+    }
+    if (ui.noticeEditId === id) resetNoticeForm();
+    audit('공지', '공지사항 삭제 — [' + m.label + '] ' + n.title + (wasPop ? ' (첫 화면 팝업 해제)' : ''));
+    save();
+    renderAdminNotice();
+    renderHomeNotices();
+    updateNoticeLink();
+    toast('공지사항을 삭제했습니다 — ' + n.title);
+    return true;
+  }
+  function renderAdminNotice() {
+    if (!has('noticeAdminTable')) return false;
+    var can = canEditNotices();
+    var lock = $('#noticeLock');
+    if (lock) {
+      lock.classList.toggle('hidden', can);
+      if (!can) {
+        lock.innerHTML = IC.alert + '<div><b>🔒 공지사항 등록·수정·삭제는 협회직원·마스터만 할 수 있습니다.</b><br>' +
+          '현재 접속 권한: <b>' + esc(accessRoleLabel()) + '</b> — 이 화면은 <b>열람</b>만 됩니다. 권한은 마스터가 <b>🛡️ 관리자 권한</b>에서 부여합니다.' +
+          '<div style="margin-top:8px"><a class="btn sm primary" href="admin-roles.html">🛡️ 관리자 권한</a></div></div>';
+      }
+    }
+    if ($('#noticeForm')) $('#noticeForm').classList.toggle('nt-locked', !can);
+    $$('#noticeForm input, #noticeForm select, #noticeForm textarea, #btnNoticeSubmit, #btnNoticeCancel').forEach(function (el) {
+      el.disabled = !can;
+    });
+    var list = noticesSorted(false);
+    var onN = list.filter(function (n) { return !!n.on; }).length;
+    var pinN = list.filter(function (n) { return !!n.pinned; }).length;
+    var pop = noticePopEntry();
+    if ($('#noticeKpis')) {
+      $('#noticeKpis').innerHTML = [
+        { l: '전체 공지', v: list.length, u: '건', a: false },
+        { l: '노출 중', v: onN, u: '건', a: false },
+        { l: '📌 상단 고정', v: pinN, u: '건', a: pinN > 0 },
+        { l: '🔔 첫 화면 팝업', v: pop ? 1 : 0, u: '건', a: !!pop }
+      ].map(function (k) {
+        return '<div class="k' + (k.a ? ' alert' : '') + '"><span>' + esc(k.l) + '</span><b>' + k.v + '<em>' + k.u + '</em></b></div>';
+      }).join('');
+    }
+    if ($('#noticeAdminInfo')) {
+      $('#noticeAdminInfo').textContent = '전체 ' + list.length + '건 · 노출 ' + onN + '건 · 고정 ' + pinN + '건 · 팝업 ' + (pop ? '「' + pop.title + '」' : '없음');
+    }
+    var rows = list.map(function (n) {
+      var m = noticeKind2Of(n.kind);
+      var isPop = !!(pop && pop.id === n.id);
+      var bodyTxt = String(n.body || '').replace(/\s+/g, ' ');
+      return '<tr data-nt-row="' + esc(n.id) + '"' + (n.on ? '' : ' class="nt-off"') + '>' +
+        '<td><button class="btn sm ' + (n.pinned ? 'primary' : 'ghost') + '" type="button" data-nt-pin="' + esc(n.id) + '"' +
+          (can ? '' : ' disabled') + ' title="상단 고정 ' + (n.pinned ? '해제' : '하기') + '">' + (n.pinned ? '📌 고정' : '고정') + '</button></td>' +
+        '<td><span class="badge ' + m.badge + '"><i></i>' + esc(m.label) + '</span></td>' +
+        '<td class="nt-title"><b>' + esc(n.title || '(제목 없음)') + '</b>' +
+          '<div class="sm">' + esc(bodyTxt.slice(0, 70)) + (bodyTxt.length > 70 ? '…' : '') + '</div></td>' +
+        '<td>' + esc(n.author || '—') + '<div class="sm">' + esc(n.authorRole || '') + '</div></td>' +
+        '<td class="nt-date">' + esc(String(n.createdAt || '').slice(0, 10)) + '</td>' +
+        '<td>' + (n.on ? '<span class="badge b-green"><i></i>노출</span>' : '<span class="badge b-gray"><i></i>OFF</span>') + '</td>' +
+        '<td>' + (isPop ? '<span class="badge b-red"><i></i>🔔 팝업</span>' : '<span class="sm">—</span>') + '</td>' +
+        '<td class="nt-act">' +
+          '<button class="btn sm primary" type="button" data-nt-edit="' + esc(n.id) + '"' + (can ? '' : ' disabled') + '>수정</button> ' +
+          '<button class="btn sm ' + (isPop ? 'ghost' : '') + '" type="button" data-nt-popup="' + esc(n.id) + '"' + (can ? '' : ' disabled') + '>' +
+            (isPop ? '팝업 해제' : '🔔 팝업 지정') + '</button> ' +
+          '<button class="btn sm ghost" type="button" data-nt-on="' + esc(n.id) + '"' + (can ? '' : ' disabled') + '>' +
+            (n.on ? '노출 OFF' : '노출 ON') + '</button> ' +
+          '<button class="btn sm danger" type="button" data-nt-del="' + esc(n.id) + '"' + (can ? '' : ' disabled') + '>삭제</button>' +
+        '</td></tr>';
+    }).join('');
+    if (!rows) {
+      rows = '<tr><td colspan="8" class="sm" style="text-align:center;padding:22px">등록된 공지가 없습니다. 위에서 첫 공지를 등록해 주세요.</td></tr>';
+    }
+    $('#noticeAdminTable').innerHTML =
+      '<div class="table-wrap"><table><thead><tr>' +
+      '<th style="width:78px">고정</th><th style="width:74px">구분</th><th>제목 · 본문</th><th style="width:130px">작성자</th>' +
+      '<th style="width:104px">작성일</th><th style="width:78px">노출</th><th style="width:86px">팝업</th><th style="width:286px">관리</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    return list.length;
   }
 
   /* 게시대 관리 — 고장(수리중) 체크·복구 */
@@ -23968,7 +24418,42 @@
     });
     if ($('#noticeOn')) onEl('#noticeOn', 'change', function () { setNoticeOn(!!this.checked); });
     if ($('#btnNoticeShow')) onEl('#btnNoticeShow', 'click', function () { showNotice(true); });
-    if ($('#hxNoticeRow')) onEl('#hxNoticeRow', 'click', function () { showNotice(true); });
+    /* 공지사항 목록(첫 화면) — 누르면 그 공지의 상세 모달 (r141) */
+    if ($('#hxNoticeList')) onEl('#hxNoticeList', 'click', function (e) {
+      var r = (e.target && e.target.closest) ? e.target.closest('[data-notice-row]') : null;
+      if (r) showNoticeDetail(r.getAttribute('data-notice-row'));
+    });
+    if ($('#btnAllNotices')) onEl('#btnAllNotices', 'click', function () { showAllNotices(); });
+    if ($('#btnAdminNoticeAll')) onEl('#btnAdminNoticeAll', 'click', function () {
+      var n = showAllNotices();
+      if (!n) toast('노출 중인 공지가 없습니다. 먼저 공지를 등록해 주세요.', true);
+    });
+    if ($('#btnAdminNoticePopup')) onEl('#btnAdminNoticePopup', 'click', function () {
+      if (!noticeActive()) {
+        toast('지금은 첫 화면 팝업이 뜨지 않습니다 — 🔔 팝업으로 지정한 공지가 없거나 노출 OFF입니다.', true);
+        return;
+      }
+      showNotice(true);
+    });
+    /* 공지사항 관리(admin-notice.html) — 등록·수정·삭제·고정·팝업 지정 */
+    if ($('#btnNoticeSubmit')) onEl('#btnNoticeSubmit', 'click', function () { saveAdminNotice(); });
+    if ($('#btnNoticeCancel')) onEl('#btnNoticeCancel', 'click', function () { resetNoticeForm(); toast('수정을 취소했습니다. 새 공지로 돌아갑니다.'); });
+    if ($('#ntPopup')) onEl('#ntPopup', 'change', function () {
+      if ($('#ntFormHint')) $('#ntFormHint').textContent = this.checked
+        ? '저장하면 첫 화면 팝업이 이 공지로 바뀝니다. (다른 공지의 팝업 지정은 풀힙니다)'
+        : '첫 화면 팝업은 한 번에 한 건만 지정됩니다.';
+    });
+    if ($('#noticeAdminTable')) onEl('#noticeAdminTable', 'click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var ed = t.closest('[data-nt-edit]'), pop = t.closest('[data-nt-popup]'), onb = t.closest('[data-nt-on]'),
+        pinb = t.closest('[data-nt-pin]'), del = t.closest('[data-nt-del]');
+      if (ed) { editAdminNotice(ed.getAttribute('data-nt-edit')); return; }
+      if (pop) { setAdminNoticePopup(pop.getAttribute('data-nt-popup')); return; }
+      if (onb) { toggleAdminNoticeOn(onb.getAttribute('data-nt-on')); return; }
+      if (pinb) { toggleAdminNoticePinned(pinb.getAttribute('data-nt-pin')); return; }
+      if (del) { deleteAdminNotice(del.getAttribute('data-nt-del')); return; }
+    });
     if ($('#btnNoticeHideReset')) onEl('#btnNoticeHideReset', 'click', function () {
       noticeClearHidden();
       toast('오늘 하루 보지 않기를 해제했습니다. 다음 접속 때 공지가 다시 뜹니다.');
@@ -24653,6 +25138,8 @@
     /* 공지 제목의 회차 표기도 이번 회차로 — "2026년 12월 2주차 주간 운영 …" 이 그대로 남지 않게 */
     if (db.notice && typeof db.notice.title === 'string' && /^\d{4}년\s*\d+월\s*\d+주차\s*주간 운영/.test(db.notice.title)) {
       db.notice.title = ROUND.label + ' 주간 운영 · 현수막 입고 방식 안내';
+      var peTitle = noticePopEntry();
+      if (peTitle) peTitle.title = db.notice.title;
     }
     hydrate();
     if (!db.draws) db.draws = [];
@@ -24837,6 +25324,7 @@
       renderNoticePanel();
       renderAdminRoleBar();
       renderAdmin();
+      try { renderAdminNotice(); resetNoticeForm(); } catch (e) { }
       try { renderPermMatrix(); applySubtabPerms(); enforcePagePermission(); } catch (e) { }
     }
     /* 비로그인 — 접수 화면(apply·first)에 들어오면 로그인/회원가입/일반사업자 선택 팝업을 바로 띄운다 */
@@ -24907,6 +25395,24 @@
       return mypageGuestVerified();
     },
     role: function () { return currentAccessRole(); },
+    /* 공지사항 여러 건 (r141) — 검증용 */
+    notices: function () { return noticesSorted(false); },
+    noticesOn: function () { return noticesSorted(true); },
+    noticeById: function (id) { return noticeById(id); },
+    noticeSave: function () { return saveAdminNotice(); },
+    noticeEdit: function (id) { return editAdminNotice(id); },
+    noticePopup: function (id) { return setAdminNoticePopup(id); },
+    noticeOn: function (id) { return toggleAdminNoticeOn(id); },
+    noticePin: function (id) { return toggleAdminNoticePinned(id); },
+    noticeDelete: function (id) { return deleteAdminNotice(id); },
+    noticeDetail: function (id, fromList) { return showNoticeDetail(id, !!fromList); },
+    noticeAll: function () { return showAllNotices(); },
+    noticeHomeRows: function () {
+      return Array.prototype.map.call(document.querySelectorAll('#hxNoticeList [data-notice-row]'), function (b) {
+        return { id: b.getAttribute('data-notice-row'), text: (b.textContent || '').replace(/\s+/g, ' ').trim() };
+      });
+    },
+    noticeCanEdit: function () { return canEditNotices(); },
     openAuth: function (tab) { openAuth(tab); return true; },
     approveOfficer: function (id, role) { return approveOfficerRole(id, role); },
     permSave: function () { return saveRolePermissions(); },
