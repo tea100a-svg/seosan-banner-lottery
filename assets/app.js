@@ -9731,7 +9731,7 @@
      대행사가 여러 거래처를 받을 때 지난번 광고주·연락처·문구와 **시안 파일까지** 한 번에 채운다.
      · 로그인 회원 본인의 접수만 · 최근 순 · 같은 광고주+문구는 최신 1건만 보여 준다.
      · 시안은 a.thumb(경량 썸네일) 또는 전용 저장 공간(a.draftId → DSG)에서 복원한다.
-     · 옛 기록처럼 파일명(a.file)만 있고 이미지 데이터가 없으면 파일명만 보여 주고 새 첨부를 안내한다. */
+     · 옛 기록처럼 파일명(a.file)만 있고 이미지 데이터가 없으면 광고주명·문구·연락처로 현수막 시안을 그려 복원한다 (r144). */
   function prevApplyCandidates() {
     var m = currentMember();
     if (!m) return [];
@@ -9770,7 +9770,7 @@
       /* 시안 상태 — ① 이미지까지 보관 ② 전용 저장 공간에 원본 ③ 파일명만 있는 옛 기록 ④ 없음 */
       var des = '';
       if (a.thumb || a.preview || a.draftId) des = ' · 🖼️ 시안 ' + esc(a.file || '첨부됨');
-      else if (a.file) des = ' · 🖼️ 시안 ' + esc(a.file) + ' <b style="color:#b26a00">(이미지 없음)</b>';
+      else if (a.file) des = ' · 🖼️ 시안 ' + esc(a.file) + ' <b style="color:#3d7a4e">(불러오면 시안 자동 생성)</b>';
       return '<button class="prev-app-row" type="button" data-prevpick="' + esc(a.id) + '">' +
         '<span class="pa-main"><b>' + esc(adv.name || a.advertiser || a.company || '—') + '</b>' +
         '<span class="pa-txt">"' + esc(a.text || '') + '"</span></span>' +
@@ -9781,7 +9781,7 @@
     openModal({
       title: '📋 이전 접수 불러오기', sub: '최근 접수 ' + list.length + '건 — 누르면 1단계가 시안까지 채워집니다', wide: true,
       body: '<div class="hint-txt" style="margin:0 0 10px">광고주명·사업자번호·연락처·현수막 문구·<b>시안까지</b> 그대로 불러옵니다. ' +
-        '시안 이미지가 없는 옛 기록은 파일명만 표시되니 시안만 새로 올려 주세요.</div>' +
+        '시안 원본이 없는 옛 기록은 광고주명·문구·연락처로 시안을 만들어 채워 넣습니다.</div>' +
         '<div class="prev-app-list">' + rows + '</div>',
       foot: '<button class="btn ghost" data-close type="button">닫기</button>'
     });
@@ -9816,6 +9816,52 @@
       });
     }
     return newId;
+  }
+  /* 옛 시드 접수 건(시안 파일명만 남은 건) — 광고주명·현수막 문구·연락처로 현수막 시안을 즉석에서 그린다 (r144)
+     · 원본 이미지가 없어도 미리보기·첨부 상태가 정상으로 보이게 하려는 것 — 실제 시안으로 바꾸면 그대로 교체된다.
+     · 1000×240 현수막 비율 · 왼쪽 실명제 칸(광고주명 · 연락처) · 오른쪽 큰 문구   */
+  function prevSeedDesignSrc(a) {
+    try {
+      var adv = advOfApp(a) || {};
+      var who = String(adv.name || a.advertiser || a.company || '광고주').trim();
+      var phone = String(adv.phone || a.advertiserPhone || a.phone || '').trim();
+      var text = String(a.text || '').replace(/\s+/g, ' ').trim() || (who + ' 홍보');
+      function x(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function cut(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+      /* 문구는 한 줄 15자 · 최대 2줄 (넘치면 …) */
+      var lines = [], cur = '';
+      text.split(' ').forEach(function (w) {
+        if (lines.length >= 2) return;
+        var next = cur ? (cur + ' ' + w) : w;
+        if (next.length <= 15) { cur = next; return; }
+        if (cur) lines.push(cur);
+        cur = (w.length > 15) ? w.slice(0, 15) : w;
+      });
+      if (cur && lines.length < 2) lines.push(cur);
+      if (!lines.length) lines = [text.slice(0, 15)];
+      if (lines.length === 2 && text.length > lines[0].length + lines[1].length) lines[1] = cut(lines[1], 14);
+      /* 한 줄에 다 못 담았으면 끝에 … (글자 잘림 표시) */
+      if (text.replace(/\s/g, '').length > lines.join('').replace(/\s/g, '').length) lines[lines.length - 1] = cut(lines[lines.length - 1], 14);
+      var mainTxt = lines.map(function (ln, i) {
+        var y = lines.length === 1 ? 145 : (118 + i * 62);
+        return '<text x="642" y="' + y + '" text-anchor="middle" font-size="46" font-weight="800" fill="#12233f">' + x(ln) + '</text>';
+      }).join('');
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="240" viewBox="0 0 1000 240" font-family="Noto Sans KR, Malgun Gothic, Apple SD Gothic Neo, sans-serif">' +
+        '<rect width="1000" height="240" fill="#ffffff"/>' +
+        '<rect x="4" y="4" width="992" height="232" fill="none" stroke="#1c3b6e" stroke-width="5"/>' +
+        '<rect x="20" y="20" width="252" height="200" rx="6" fill="#f2f6fb" stroke="#c7d5e8" stroke-width="2"/>' +
+        '<text x="146" y="52" text-anchor="middle" font-size="14" letter-spacing="5" fill="#5a739b">실 명 제</text>' +
+        '<text x="146" y="98" text-anchor="middle" font-size="24" font-weight="700" fill="#12233f">' + x(cut(who, 10)) + '</text>' +
+        (phone ? '<text x="146" y="136" text-anchor="middle" font-size="17" fill="#33496b">' + x(cut(phone, 14)) + '</text>' : '') +
+        '<text x="146" y="192" text-anchor="middle" font-size="12" fill="#7c8fae">서산시 지정게시대</text>' +
+        '<line x1="290" y1="22" x2="290" y2="218" stroke="#c7d5e8" stroke-width="2" stroke-dasharray="6 6"/>' +
+        mainTxt +
+        '</svg>';
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch (e) { return ''; }
   }
   /* 이전 접수의 시안을 1단계에 그대로 올린다 */
   function prevDesignRestore(a, src, fname) {
@@ -9875,10 +9921,18 @@
         toast('이전 접수 시안을 저장 공간에서 불러왔습니다 — 다시 첨부하지 않아도 됩니다.');
       });
     } else if (fname) {
-      ui.prevFileMissing = fname;
-      renderFilePreview();
-      prevNoteSet({ missing: true, text: who + ' 불러옴 — 시안 이미지가 없는 옛 기록이라 시안 파일을 새로 올려 주세요 (' + fname + ')' });
-      toast('이전 접수 내용을 채웠습니다. 이 건은 시안 이미지 데이터가 없는 옛 기록이라 시안 파일을 새로 올려 주세요.', true);
+      /* r144 — 파일명만 남은 옛 기록도 광고주명·문구·연락처로 시안을 즉석 생성해 복원한다 */
+      var gen = prevSeedDesignSrc(a);
+      if (gen) {
+        prevDesignRestore(a, gen, fname || (who + '_시안.svg'));
+        prevNoteSet({ text: who + ' 불러옴 — 광고주·문구·시안(자동 생성)까지 함께 불러왔습니다' });
+        toast('이전 접수 내용을 채웠습니다 — 원본 이미지가 없는 옛 기록이라 광고주명·문구·연락처로 시안을 만들어 넣었습니다. 실제 시안이 있으면 눌러서 바꿔 주세요.');
+      } else {
+        ui.prevFileMissing = fname;
+        renderFilePreview();
+        prevNoteSet({ missing: true, text: who + ' 불러옴 — 시안 이미지가 없는 옛 기록이라 시안 파일을 새로 올려 주세요 (' + fname + ')' });
+        toast('이전 접수 내용을 채웠습니다. 이 건은 시안 이미지 데이터가 없는 옛 기록이라 시안 파일을 새로 올려 주세요.', true);
+      }
     } else {
       renderFilePreview();
       prevNoteSet({ missing: true, text: who + ' 불러옴 — 이 건에는 시안이 없어 시안 파일을 새로 올려 주세요' });
