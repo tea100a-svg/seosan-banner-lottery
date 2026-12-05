@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>document.documentElement.setAttribute('data-device-view','pc');</script>
+<title>서산시 현수막 지정게시대 · 접수·게시대 현황</title>
+<meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
+<link rel="stylesheet" href="assets/style.css?v=20261205r139">
+</head>
+<body data-page="status">
+<header class="site-header">
+  <div class="wrap hdr">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#bfd8ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="4" width="19" height="9.5" rx="1.6" fill="rgba(191,216,255,.14)"/>
+          <path d="M6.5 7.4h11M6.5 10.2h7"/>
+          <path d="M6 13.5v6M18 13.5v6"/>
+        </svg>
+      </div>
+      <div class="brand-txt">
+        <span class="org">충남옥외광고협회 서산시지부</span>
+        <h1>서산시 현수막 지정게시대</h1>
+      </div>
+    </div>
+    <div class="hdr-side">
+      <div class="hdr-auth">
+        <button class="btn-auth amber" id="btnLogin" type="button" data-login-open="1" aria-label="로그인 또는 회원가입">로그인 / 회원가입</button>
+        <div class="hdr-user hidden" id="authUser">
+          <span><b id="authName">회원</b><small id="authSub">일반업체</small></span>
+          <button class="btn-auth sm" id="btnLogout" type="button" data-logout="1">로그아웃</button>
+        </div>
+      </div>
+      <button class="notice-link hidden" id="btnNoticeShow" type="button" title="등록된 공지를 다시 봅니다">📢 공지 다시 보기</button>
+      <div class="chip-round">
+        <span class="dot"></span>
+        <div>
+          <b id="roundName">2026년 12월 3주차 주간 추첨</b>
+          <small id="roundDue">입고 마감 수 18:00</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs wrap site-nav" aria-label="페이지 이동">
+    <a class="tab active" href="index.html" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="9" rx="1.5"/><path d="M7 13v6M17 13v6M7 7.5h10M7 10h6"/></svg>
+      게시대 현황
+    </a>
+    <a class="tab" href="board-schedule.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9.5h18"/></svg>
+      게시현황(1·4주)
+    </a>
+    <a class="tab" href="apply.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1Z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8.5 11h7M8.5 15h4"/></svg>
+      주간 추첨 접수
+    </a>
+    <a class="tab" href="apply-event.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 15l-4.8 2.6.9-5.3L4.3 8.6l5.3-.8Z"/></svg>
+      행사 우선접수
+    </a>
+    <a class="tab" href="remain.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+      미배정 상시접수
+    </a>
+    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+      취소분 선착순
+    </a>
+    <a class="tab" href="guide-rules.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
+      규격·안내
+    </a>
+    <a class="tab" href="mypage.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+      마이페이지
+    </a>
+    <a class="tab admin-tab" href="admin-draw.html" id="adminTab" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6Z"/><path d="M9 12l2 2 4-4"/></svg>
+      협회 관리자
+    </a>
+    <a class="tab admin-tab hidden" href="admin-roles.html" id="masterTab" role="tab" aria-selected="false" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M4 15l2-9 6 4 6-4 2 9Z"/></svg>
+      마스터 관리
+    </a>
+  </nav>
+</header>
+
+
+<main class="wrap main">
+
+<section class="view active" id="view-status">
+
+  <!-- ① 이번 회차 안내 — 지금 접수 중인 회차와 4단 일정 (r139 · 주간 규칙으로 계산) -->
+  <section class="hx-hero" aria-labelledby="hxRoundLabel">
+    <div class="hx-hero-l">
+      <div class="hx-hero-top">
+        <span class="hx-pill live" id="hxNowPill"><span class="blip" aria-hidden="true"></span>지금 접수 중</span>
+        <span class="hx-pill amber" id="hxDday">접수 마감 확인 중</span>
+      </div>
+      <h2 class="hx-hero-title"><b id="hxRoundLabel">이번 회차</b> 현수막 접수</h2>
+      <p class="hx-hero-sub">게첨 <b id="hxPostRange">게첨 기간 확인 중</b><span class="sep" aria-hidden="true">·</span>1주일 게시</p>
+      <p class="hx-hero-today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg><span id="hxToday">오늘 기준</span></p>
+    </div>
+    <div class="hx-steps" id="hxSteps" aria-label="이번 회차 일정">
+      <div class="hx-step now">
+        <div class="hx-bub" aria-hidden="true">1</div>
+        <div class="hx-lb">접수 마감</div>
+        <div class="hx-dt">—</div>
+        <div class="hx-tm">밤 12시까지</div>
+      </div>
+      <div class="hx-step">
+        <div class="hx-bub" aria-hidden="true">2</div>
+        <div class="hx-lb">전산 추첨</div>
+        <div class="hx-dt">—</div>
+        <div class="hx-tm">오전 10시</div>
+      </div>
+      <div class="hx-step">
+        <div class="hx-bub" aria-hidden="true">3</div>
+        <div class="hx-lb">현수막 입고</div>
+        <div class="hx-dt">—</div>
+        <div class="hx-tm">저녁 6시까지</div>
+      </div>
+      <div class="hx-step">
+        <div class="hx-bub" aria-hidden="true">4</div>
+        <div class="hx-lb">게첨 시작</div>
+        <div class="hx-dt">—</div>
+        <div class="hx-tm">1주일 게시</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 두 갈래 접수 — 회원가입 없이 바로 접수하는 길을 가장 크게 -->
+  <div class="hx-sec">
+    <div>
+      <h2><span class="hx-bar" aria-hidden="true"></span>어떤 방법으로 접수하시나요?</h2>
+      <p>회원으로 가입하시면 다음부터 <b>내 정보·등록증 자동 입력</b>으로 더 편합니다. 오늘 한 건만 급하시면 <b>회원가입 없이 바로</b> 접수하셔도 됩니다.</p>
+    </div>
+  </div>
+
+  <div class="hx-paths">
+    <article class="hx-pcard guest">
+      <span class="hx-badge-fast">가장 빠른 길</span>
+      <div class="hx-eyebrow"><span class="who">회원가입 없이 · 오늘 바로</span></div>
+      <h3>회원가입 없이 바로 접수</h3>
+      <p class="desc">아직 회원이 아니거나, 오늘 한 건만 급하게 접수할 때입니다. 가입·승인 없이 오늘 바로 됩니다.</p>
+      <div class="hx-cta">
+        <a class="btn primary hx-btn-xl" href="apply.html" id="hxApplyBtn">가입 없이 바로 접수
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg>
+        </a>
+        <span class="under"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>회원가입 필요 없음 · 3분이면 끝납니다</span>
+      </div>
+      <div class="grow"></div>
+      <div class="hx-steps3">
+        <b><i>1</i>게시대 고르기</b><span class="ar" aria-hidden="true">›</span>
+        <b><i>2</i>신청서 작성</b><span class="ar" aria-hidden="true">›</span>
+        <b><i>3</i>휴대폰 인증</b>
+      </div>
+      <p class="prep"><b>준비물</b> — 시안 파일 · 출력소 등록증 사본 · 휴대폰
+        <a class="hx-inline-link" href="guide-rules.html">자세히</a></p>
+    </article>
+
+    <article class="hx-pcard member">
+      <div class="hx-eyebrow"><span class="who">회원 로그인 · 일반사업자 · 광고대행사</span></div>
+      <h3>가입하고 편하게 접수합니다</h3>
+      <p class="desc"><b>일반사업자도 회원가입하시면 편합니다.</b> 내 정보·등록증이 자동 입력되고, 지난 접수 불러오기와 여러 건 관리까지 한 화면에서 됩니다.</p>
+      <div class="hx-cta">
+        <a class="btn hx-btn-xl hx-btn-outline" href="apply.html">회원 로그인
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+      <div class="grow"></div>
+      <ul class="hx-checks">
+        <li><span class="no" aria-hidden="true">✓</span>내 정보·등록증 사본 자동 입력</li>
+        <li><span class="no" aria-hidden="true">✓</span>지난 접수 문구 그대로 불러오기</li>
+        <li><span class="no" aria-hidden="true">✓</span>여러 건 접수·입금·게첨 현황 관리</li>
+      </ul>
+      <p class="signup">아직 회원이 아니신가요? 가입은 협회 승인 뒤 <b>다음 회차부터</b> 접수할 수 있습니다.
+        <a class="hx-inline-link" href="apply.html">회원가입 안내</a></p>
+    </article>
+  </div>
+
+  <p class="hx-round-note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+    <span>접수는 <b>마감 전까지 순서와 관계없이 모두 같은 추첨</b>에 들어갑니다. 먼저 넣는다고 유리하지 않고, 늦게 넣는다고 불리하지도 않습니다.</span>
+  </p>
+
+  <!-- ③ 바로가기 타일 -->
+  <div class="hx-tiles">
+    <a class="hx-tile" href="mypage.html">
+      <span class="hx-ico" aria-hidden="true">🔎</span>
+      <span class="tx"><b>내 접수 조회</b><span>접수번호로 확인</span></span>
+      <span class="go" aria-hidden="true">›</span>
+    </a>
+    <a class="hx-tile" href="remain.html">
+      <span class="hx-ico" aria-hidden="true">📍</span>
+      <span class="tx"><b>잔여 게시대 보기</b><span>비어 있는 면 확인</span></span>
+      <span class="go" aria-hidden="true">›</span>
+    </a>
+    <a class="hx-tile" href="#statusAnchor">
+      <span class="hx-ico" aria-hidden="true">🪧</span>
+      <span class="tx"><b>게시대 현황</b><span>109개소 목록·지도</span></span>
+      <span class="go" aria-hidden="true">›</span>
+    </a>
+    <a class="hx-tile" href="guide-rules.html">
+      <span class="hx-ico" aria-hidden="true">📘</span>
+      <span class="tx"><b>이용안내</b><span>규격·수수료·준비물</span></span>
+      <span class="go" aria-hidden="true">›</span>
+    </a>
+  </div>
+
+  <!-- ④ 서산시 지정게시대 현황 — 실시간 집계·필터·지도 (기존 기능 유지) -->
+  <div class="hx-sec hx-sec-status" id="statusAnchor">
+    <div>
+      <h2><span class="hx-bar" aria-hidden="true"></span>서산시 지정게시대 현황</h2>
+      <p>서산시가 고시한 현수막 게시 장소입니다. 일반게시대 77개소는 누구나 접수할 수 있습니다.</p>
+    </div>
+    <button class="btn ghost sm" id="btnRefresh">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.6 6"/><path d="M20 5v6h-6"/></svg>
+      새로고침
+    </button>
+  </div>
+
+  <div class="hx-statusbar">
+    <div class="hx-sb-main">
+      지정게시대 <b id="stCount">109</b>개소 · 정원 <b id="stCap">607</b>면 ·
+      <b id="stWeekLabel">현재 게시 중</b> <b id="stWeekTxt">—</b> ·
+      <b id="stRequests">0</b><span id="stRequestsUnit">건 접수중</span>
+    </div>
+    <div class="hx-sb-kind" id="stKindNote">일반 77 · 🏛️ 공문전용 30 · ⚖️ 정치행정 2</div>
+    <div class="hx-sb-note">게시대별 <b>접수 건수</b>를 실시간으로 집계합니다. 회차를 바꿔 지난·예정 회차도 볼 수 있습니다.</div>
+  </div>
+  <div class="week-bar" id="statusWeekBar">
+    <b class="week-bar-t" style="font-size:13px;color:var(--navy)">📅 회차 조회</b>
+    <button class="btn ghost sm" id="btnStatusWeekPrev" type="button" title="이전 회차">◀ 이전</button>
+    <select class="input sm week-bar-select" id="statusWeekSelect" aria-label="게시대 현황 회차 선택"></select>
+    <button class="btn ghost sm" id="btnStatusWeekNext" type="button" title="다음 회차">다음 ▶</button>
+    <button class="btn sm" id="btnStatusWeekNow" type="button" style="display:none">이번 회차로</button>
+    <span class="sm" id="statusWeekBadge" style="color:var(--muted)"></span>
+  </div>
+  <div class="rule-strip-wrap" id="weekRuleStrip"></div>
+  <div id="statusLiveNotice"></div>
+  <div class="week-strip" id="weekStrip"></div>
+  <div class="stats" id="statusStats"></div>
+  <div class="hint-txt" id="statusReqInfo" style="margin:-10px 0 16px"></div>
+  <div class="status-search-row">
+    <div class="search search-lg">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input type="search" id="statusSearch" class="ko-ime" lang="ko" placeholder="게시대 · 읍면동을 입력하세요 (예: 해미, 의료원)" aria-label="게시대 검색">
+    </div>
+  </div>
+  <div class="kind-filter" id="statusFilterBar" hidden>
+    <div class="toolbar" style="margin-bottom:10px">
+      <div class="chips" id="statusThemeChips"></div>
+      <span class="hint-txt" style="margin:0" id="statusThemeInfo"></span>
+    </div>
+    <div class="toolbar" style="margin-bottom:0">
+      <div class="pick-filters status-filter-groups" style="margin:0">
+        <div class="chips sort-chips" id="statusSortChips" aria-label="게시대 정렬"></div>
+        <div class="chips" id="statusDayChips"></div>
+        <select class="input" id="statusDong" aria-label="읍면동 선택"></select>
+      </div>
+    </div>
+  </div>
+  <div class="map-panel" id="statusMapPanel">
+    <div class="map-bar">
+      <button class="btn-map-cta" id="btnStatusMap" type="button" aria-expanded="false" aria-controls="statusMapBox"><span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">전체 지도 보기</span><span class="mb-badge">120개소 위치 한눈에</span></button>
+      <span class="sm map-bar-hint" id="statusMapHint">서산시 지정게시대 109개소(분리 게시대 A·B동 포함 120개 위치)를 지도에서 한눈에 봅니다</span>
+    </div>
+    <div class="map-box" id="statusMapBox" hidden>
+      <div class="map-top">
+        <select class="input map-dong" id="statusMapDong" aria-label="지도 읍면동 선택"></select>
+        <div class="chips" id="statusMapChips" aria-label="지도 게시대 구분"></div>
+        <span class="sm" id="statusMapCount"></span>
+      </div>
+      <div class="status-map" id="statusMapCanvas" role="application" aria-label="서산시 지정게시대 전체 지도"></div>
+      <div class="hint-txt map-legend">📍 핀 색 — <b class="mleg mleg-normal">일반</b> <b class="mleg mleg-official">공문전용</b> <b class="mleg mleg-political">정치행정</b> · 핀을 누르면 게시대명·이번 주 신청 현황과 [🗺️ 카카오맵][📷 로드뷰][상세][접수] 버튼이 뜹니다. 지도 위 <b>읍면동</b>을 고르면 그 지역 마커만 남고 지도가 그 지역으로 맞춰지며(동지역 먼저), 지도 안 선택은 지도에만 적용됩니다. 검색어·테마·요일은 목록과 지도에 함께 적용됩니다.</div>
+    </div>
+  </div>
+  <div class="kind-sections" id="statusKindSections">
+    <section class="kind-sec" data-kind="normal">
+      <button class="kind-sec-head" id="btnKind-normal" data-ksec="normal" type="button" aria-expanded="false" aria-controls="kindBody-normal">
+        <span class="ks-ico" aria-hidden="true">📋</span>
+        <span class="ks-label">일반게시대 현황 펼쳐보기</span>
+        <span class="ks-count"><b id="kindCount-normal">77</b>개소</span>
+        <span class="ks-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="kind-sec-body" id="kindBody-normal" hidden>
+        <div class="pl-sum" id="kindInfo-normal"></div>
+        <div class="fc-list" id="kindGrid-normal"></div>
+      </div>
+    </section>
+    <section class="kind-sec" data-kind="official">
+      <button class="kind-sec-head" id="btnKind-official" data-ksec="official" type="button" aria-expanded="false" aria-controls="kindBody-official">
+        <span class="ks-ico" aria-hidden="true">🏛️</span>
+        <span class="ks-label">공문전용 게시대 현황 펼쳐보기</span>
+        <span class="ks-count"><b id="kindCount-official">30</b>개소</span>
+        <span class="ks-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="kind-sec-body" id="kindBody-official" hidden>
+        <div class="pl-sum" id="kindInfo-official"></div>
+        <div class="fc-list" id="kindGrid-official"></div>
+      </div>
+    </section>
+    <section class="kind-sec" data-kind="political">
+      <button class="kind-sec-head" id="btnKind-political" data-ksec="political" type="button" aria-expanded="false" aria-controls="kindBody-political">
+        <span class="ks-ico" aria-hidden="true">⚖️</span>
+        <span class="ks-label">정치행정 게시대 현황 펼쳐보기</span>
+        <span class="ks-count"><b id="kindCount-political">2</b>개소</span>
+        <span class="ks-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="kind-sec-body" id="kindBody-political" hidden>
+        <div class="pl-sum" id="kindInfo-political"></div>
+        <div class="fc-list" id="kindGrid-political"></div>
+      </div>
+    </section>
+  </div>
+  <div class="hint-txt" id="statusKindHint" style="margin:12px 0 0">🏛️ 공문전용·⚖️ 정치행정 게시대는 시청 공문·정치행정 현수막만 배정됩니다 (일반 접수 불가). 버튼을 누르면 해당 게시대 목록이 펼쳐집니다.</div>
+
+  <!-- ⑤ 공지 + 처음이신가요? -->
+  <div class="hx-info-grid">
+    <section class="hx-card" aria-labelledby="hxNoticeTitle2">
+      <div class="hx-card-head">
+        <h3 id="hxNoticeTitle2">📢 공지사항</h3>
+        <span class="cnt">협회 공지 · 운영 안내</span>
+      </div>
+      <div class="hx-notices">
+        <button class="hx-notice-row hidden" id="hxNoticeRow" type="button">
+          <span class="hx-tag notice">공지</span>
+          <span class="tt" id="hxNoticeTitle">등록된 공지</span>
+          <span class="arw" aria-hidden="true">›</span>
+        </button>
+        <a class="hx-notice-row" href="guide-rules.html">
+          <span class="hx-tag op">운영</span>
+          <span class="tt">주간 운영 일정 — 월 10:00 추첨 · 수 18:00 입고 마감 · 목 선착순</span>
+          <span class="arw" aria-hidden="true">›</span>
+        </a>
+        <a class="hx-notice-row" href="guide-rules.html">
+          <span class="hx-tag info">안내</span>
+          <span class="tt">현수막은 본인·대리인이 직접 입고해야 합니다 (택배·광고도매상 입고 금지)</span>
+          <span class="arw" aria-hidden="true">›</span>
+        </a>
+        <a class="hx-notice-row" href="guide-faq.html">
+          <span class="hx-tag info">안내</span>
+          <span class="tt">게첨 완료 사진은 3개월(90일) 뒤 자동 삭제됩니다</span>
+          <span class="arw" aria-hidden="true">›</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="hx-card" aria-labelledby="hxFirstTitle">
+      <div class="hx-card-head">
+        <h3 id="hxFirstTitle">처음이신가요?</h3>
+        <span class="cnt">네 단계면 끝납니다</span>
+      </div>
+      <div class="hx-first">
+        <p class="lead">순서대로 따라 하시면 됩니다. 어려우시면 전화로 도와드립니다.</p>
+        <ol>
+          <li><span class="n">1</span><b>게시대 고르기</b><span>지도나 목록에서 원하는 위치를 고릅니다.</span></li>
+          <li><span class="n">2</span><b>접수서 쓰기</b><span>광고 문구와 시안 파일을 올립니다. (3분)</span></li>
+          <li><span class="n">3</span><b>추첨 결과 확인</b><span>월요일 10시 추첨 뒤 결과를 알려 드립니다.</span></li>
+          <li><span class="n">4</span><b>입고하고 게첨</b><span>수요일 18시까지 가져오시면 협회가 답니다.</span></li>
+        </ol>
+        <a class="hx-call" href="tel:0416651216">
+          <span class="ico" aria-hidden="true">📞</span>
+          <span><b>041-665-1216</b><span>평일 09:00~18:00 (점심 12:00~13:00)</span></span>
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ⑥ 접수 전에 꼭 확인하세요 -->
+  <div class="hx-sec">
+    <div>
+      <h2><span class="hx-bar" aria-hidden="true"></span>접수 전에 꼭 확인하세요</h2>
+      <p>규격이 다르거나 준비물이 빠지면 게시되지 않습니다. 세 가지만 보시면 됩니다.</p>
+    </div>
+    <a class="hx-sec-end" href="guide-rules.html">규격·안내 자세히 보기 <span aria-hidden="true">→</span></a>
+  </div>
+
+  <div class="hx-faq3">
+    <article class="hx-faq">
+      <div class="top"><span class="ico" aria-hidden="true">📄</span>현수막 규격</div>
+      <div class="big">7,100 <span class="x">×</span> 900<small>mm</small></div>
+      <p class="note">세로 880mm 권장 · 규격이 다르면 게시되지 않습니다</p>
+      <ul>
+        <li>실명제 박스 200 × 125mm (1면마다)</li>
+        <li>30 × 45cm 이내로 접어서 입고</li>
+      </ul>
+      <div class="mo"><a href="guide-rules.html">규격 자세히 보기 →</a></div>
+    </article>
+
+    <article class="hx-faq">
+      <div class="top"><span class="ico" aria-hidden="true">₩</span>수수료</div>
+      <div class="big">10,700<small>원</small></div>
+      <p class="note">1매 · 7일 기준 (탈부착·관리 7,000 + 부가세 700 + 인지대 3,000)</p>
+      <ul>
+        <li>10매 107,000원 · 1회 최대 50매</li>
+        <li>실제 납부는 추첨 배정 매수 기준</li>
+      </ul>
+      <div class="mo"><a href="guide-rules.html">수수료 자세히 보기 →</a></div>
+    </article>
+
+    <article class="hx-faq">
+      <div class="top"><span class="ico" aria-hidden="true">📦</span>준비물</div>
+      <div class="big">3가지</div>
+      <p class="note">일반사업자 기준입니다</p>
+      <ul>
+        <li>출력소에서 받은 시안 파일</li>
+        <li>그 출력소의 옥외광고업 등록증 사본</li>
+        <li>본인 휴대폰 (본인인증)</li>
+      </ul>
+      <div class="mo"><a href="apply.html">준비물 확인하고 접수하기 →</a></div>
+    </article>
+  </div>
+
+</section>
+<button class="to-top" id="btnTop" type="button" hidden>▲ 맨 위로</button>
+</main>
+
+<section class="demo-tools" id="demoTools" aria-label="시연·테스트 도구">
+  <div class="wrap">
+    <details class="dt-box" id="demoToolsBox">
+      <summary class="dt-sum">
+        <span class="dt-ico" aria-hidden="true">🛠️</span>
+        <span class="dt-sum-txt">시연·테스트 도구</span>
+        <span class="dt-sum-sub">관리자 모드 · 시연 기준일 · 직책 전환</span>
+      </summary>
+      <div class="dt-body">
+        <div class="dt-row">
+          <label class="switch admin-switch" title="협회 관리자 모드 전환" aria-label="관리자 모드 전환">
+            <input type="checkbox" id="adminToggle">
+            <span class="track"><span class="knob"></span></span>
+            <span class="switch-label">관리자 모드</span>
+          </label>
+          <span class="dt-sep" aria-hidden="true"></span>
+          <span class="dt-slot" id="demoNowSlot"></span>
+        </div>
+        <div class="dt-row dt-role-row" id="demoRoleSlot"></div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap fi">
+    <div>
+      <b>사단법인 충청남도옥외광고협회 서산시지부</b><br>
+      충남 서산시 덕지천로 1, 2층 (석남동) · 대표전화 041-665-1216 · 팩스 041-665-1218<br>
+      업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
+    </div>
+    <div class="links">
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소 + 공문전용·정치행정 32개소 = 전체 109개소</span>
+      <span>·</span>
+      <span>운영 시스템 v1.5</span>
+      <span>·</span>
+      <span class="credit">기획 · <b>김재봉</b> / 제작 · <b>AI 쪼코파이</b></span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal">
+  <div class="modal-bg" data-close></div>
+  <div class="modal-card" id="modalCard" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div style="min-width:0">
+        <h3 id="modalTitle">제목</h3>
+        <p id="modalSub"></p>
+      </div>
+      <button class="modal-x" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<style id="printPageRule"></style>
+<script src="assets/data-excel-seed.js?v=20261205r139"></script>
+  <script src="assets/app.js?v=20261205r139"></script>
+</body>
+</html>
