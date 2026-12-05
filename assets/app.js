@@ -3721,6 +3721,7 @@
   }
   function refreshRoleDependentViews() {
     renderAdminRoleBar();
+    try { syncNavAuthTabs(); } catch (e) { }   /* r143 — 시연 직책을 바꾸면 상단 탭도 바로 */
     renderOfficialAll();
     applyOffAccess();
     applyRolePanels();
@@ -3744,6 +3745,8 @@
   function setRoleLoginPriority(on, opts) {
     ui.roleLoginPriority = !!on;
     try { localStorage.setItem(OFFICER_PRI_KEY, ui.roleLoginPriority ? '1' : '0'); } catch (e) { }
+    /* 로그인값 우선 ON = 계정 권한 기준(시연 직책 아님) · OFF = 시연용 직책 전환 상태 */
+    try { localStorage.setItem(DEMO_ROLE_ON_KEY, ui.roleLoginPriority ? '0' : '1'); } catch (e) { }
     if (!(opts && opts.silent)) {
       var who = accessDisplay();
       audit('권한', '로그인값 우선 ' + (ui.roleLoginPriority ? 'ON' : 'OFF') + ' → ' + who.label);
@@ -3756,6 +3759,7 @@
     return ui.roleLoginPriority;
   }
   function setAdminRole(k) {
+    try { localStorage.setItem(DEMO_ROLE_ON_KEY, '1'); } catch (e) { }   /* 시연용 직책 전환 — 상단 탭도 그 직책으로 */
     if (String(k) === 'login_priority') {
       setRoleLoginPriority(true);
       return currentAccessRole();
@@ -8891,14 +8895,8 @@
           '수요일 18:00까지 입금·입고되지 않은 <b>취소분(회수 면)만</b> 선착순으로 접수합니다. 입고 마감 <b>' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + '</b>.' +
           '<div style="margin-top:8px"><a class="btn sm primary" href="first.html">🔥 취소분 선착순 접수 열기</a></div></div></div>');
       }
-      if (wk === weekStartOf(CUR.start)) {
-        var lv = liveWeekState();
-        noticeParts.push('<div class="callout warn" id="liveNoticeBox">' + IC.alert +
-          '<div><b>지금은 ' + dstr(CUR.start) + ' ~ ' + dstr(CUR.end) + ' 게첨이 진행 중인 주간입니다.</b><br>' +
-          '협회 일괄 게첨(추첨 → 입고 → 게첨)이 끝난 주간이라 남은 잔여 면 <b>' + lv.left + '면</b>은 <b>요일·일과시간 제한 없이</b> 지금 바로 접수할 수 있습니다. ' +
-          '설치 안내 — <b>광고사(광고대행사)는 직접 현장에 설치(게첨)</b>, <b>일반인은 규정상 직접 설치가 금지되어 반드시 광고사에 의뢰</b>하셔야 합니다.' +
-          '<div style="margin-top:8px"><button class="btn sm primary" type="button" data-fclive="">⚡ 미배정 상시접수 열기</button></div></div></div>');
-      }
+      /* r143 — 「지금은 … 게첨이 진행 중인 주간입니다」 안내 박스는 뺐다 (김재봉 님 지시 — 중복·군더더기 제거).
+         명절·연휴 주간과 취소분 선착순 당일 안내만 남긴다. */
       $('#statusLiveNotice').innerHTML = noticeParts.join('');
     }
     var reqPlacesMap = {};
@@ -9226,7 +9224,6 @@
     if (!has('bsScheduleRoot')) return;
     var root = $('#bsScheduleRoot');
     var allBs = allBoardList();
-    var kBsk = boardLocCounts();
     var list = bsBoardList();
     if (!list.length) list = allBs;
     var urlPid = paramOf('pid');
@@ -9235,29 +9232,6 @@
     var schedMode = ui.bsMode === '4w' ? '4w' : '1w';
     var schedBase = ui.bsDate || weekStartOf(todayISO());
     var qFilter = String(ui.bsQ || '').trim().toLowerCase();
-
-    if ($('#bsHeadSub')) {
-      $('#bsHeadSub').textContent = pFocus
-        ? (pFocus.name + ' · ' + (pFocus.addr || '') + ' (' + (pFocus.code || '') + ')')
-        : ('서산시 지정게시대 ' + kBsk.all + '개소 (일반 ' + kBsk.normal + ' + 공문전용·정치행정 ' + kBsk.low + ') · 엑셀 시트(게시현황1주 · 게시현황4주) 스타일');
-    }
-    /* 공문전용·정치행정 게시대는 일반 접수 대상이 아니다 — 바로가기 버튼 상태도 같이 바꿔 준다 */
-    if ($('#bsGoApply')) {
-      var goSpecial = pFocus ? (boardKindOf(pFocus) !== 'normal') : false;
-      $('#bsGoApply').disabled = goSpecial;
-      $('#bsGoApply').textContent = goSpecial ? '공문·정치행정 전용 (일반 접수 불가)' : '이 게시대 주간 접수 →';
-    }
-    if ($('#bsGoApply') && !$('#bsGoApply')._bsBound) {
-      $('#bsGoApply')._bsBound = true;
-      $('#bsGoApply').addEventListener('click', function () {
-        var fp = ui.bsPid ? boardById(ui.bsPid) : null;
-        if (fp && boardKindOf(fp) !== 'normal') {
-          toast(fp.name + ' — 공문·정치행정 전용 게시대는 일반 접수 대상이 아닙니다.', true);
-          return;
-        }
-        goPage('apply.html' + (ui.bsPid ? '?place=' + encodeURIComponent(ui.bsPid) : ''));
-      });
-    }
 
     var startWk = weekStartOf(schedBase);
     /* 김재봉 님 2026-11-28 지시: 4주 보기는 기준 주(현재주)를 가운데 두고 ‘전전주 · 전주 · 현재주 · 다음주’ */
@@ -9273,10 +9247,10 @@
     }));
 
     var topBar =
-      '<div class="xl-bar">' +
-        '<div class="xl-tabs" role="tablist" aria-label="게시현황 시트 선택">' +
-          '<button type="button" data-bsmode="1w" class="' + (schedMode === '1w' ? 'on' : '') + '">📊 게시현황 1주 (엑셀형)</button>' +
-          '<button type="button" data-bsmode="4w" class="' + (schedMode === '4w' ? 'on' : '') + '">📆 게시현황 4주 (엑셀형)</button>' +
+      '<div class="xl-bar" style="flex-direction:column;align-items:stretch;gap:8px">' +
+        '<div class="xl-tabs" role="tablist" aria-label="게시현황 시트 선택" style="align-self:flex-start">' +
+          '<button type="button" data-bsmode="1w" class="' + (schedMode === '1w' ? 'on' : '') + '">📊 게시현황 1주</button>' +
+          '<button type="button" data-bsmode="4w" class="' + (schedMode === '4w' ? 'on' : '') + '">📆 게시현황 4주</button>' +
         '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
           '<button class="btn sm ghost" type="button" data-bsnav="-1">◀ 이전</button>' +
@@ -15288,17 +15262,8 @@
     toast('휴대폰 인증이 완료되었습니다 — 이 번호로 접수한 내역을 보여 줍니다.');
     return true;
   }
-  /* 마이페이지 탭은 로그인·로그아웃·관리자와 무관하게 항상 보인다 (2026-11-23 김재봉 님 지시) */
-  function ensureMypageTabVisible() {
-    var links = $$('nav.site-nav a[href="mypage.html"], #mobileTabbar a[href="mypage.html"]');
-    links.forEach(function (a) {
-      a.classList.remove('hidden');
-      a.removeAttribute('aria-hidden');
-      a.removeAttribute('hidden');
-      if (a.style && a.style.display === 'none') a.style.display = '';
-    });
-    return links.length;
-  }
+  /* 상단 탭 — 로그아웃이면 마이페이지·관리자 탭을 숨기고, 로그인·직책에 맞게 보인다 (r143) */
+  function ensureMypageTabVisible() { return syncNavAuthTabs(); }
 
   /* 마이페이지 — 접기/펼치기 · 검색 (2026-11-23 김재봉 님 지시 "접기로 시작해서 펼처보게 해주고 / 지난회차가 맨 위로 / 검색키 너어주고") */
   function mpQuery() { return String(ui.mpq || '').trim().toLowerCase(); }
@@ -15862,6 +15827,7 @@
       if ($('#authSub')) $('#authSub').textContent = '';
     }
     renderMemberBanner();
+    try { syncNavAuthTabs(); } catch (e) { }   /* r143 — 로그인·로그아웃 즉시 상단 탭 갱신 */
   }
   /* 1단계 상단 자동 작성 안내 */
   function renderMemberBanner() {
@@ -23175,6 +23141,43 @@
     mt.classList.toggle('hidden', !show);
     mt.setAttribute('aria-hidden', show ? 'false' : 'true');
   }
+  /* ── r143 — 상단 탭 가시성은 접속 상태에 맞춘다 (김재봉 님 지시) ──────────
+     · 로그아웃(일반 방문자): 👤 마이페이지 · 🛡️ 협회 관리자 · 👑 마스터 관리 숨김
+     · 일반회원 · 광고대행사: 👤 마이페이지만
+     · 협회직원 · 심사팀원(로그인 또는 시연 직책 전환): 👤 마이페이지 + 🛡️ 협회 관리자
+     · 마스터: 👤 마이페이지 + 🛡️ 협회 관리자 + 👑 마스터 관리
+     · 32개 HTML 모두 탭에 hidden을 달고 시작하므로 로그아웃 상태에서 깜박이지 않는다 */
+  var DEMO_ROLE_ON_KEY = 'seosan.demoRoleActive';
+  function demoRoleOn() {
+    try { if (localStorage.getItem(DEMO_ROLE_ON_KEY) === '1') return true; } catch (e) { }
+    return !!(ui.roleLoginPriority && currentMember());
+  }
+  function navAccessLevel() {
+    var m = currentMember();
+    if (!m && !demoRoleOn()) return 'guest';
+    var rk = demoRoleOn()
+      ? ((ui.roleLoginPriority && m) ? roleFromMember(m) : currentAccessRole())
+      : roleFromMember(m);
+    if (rk === 'super') return 'master';
+    if (!rk || rk === 'member') return 'member';
+    return 'staff';
+  }
+  function syncNavAuthTabs() {
+    var lvl = navAccessLevel();
+    var show = {
+      mypage: lvl !== 'guest',
+      admin: (lvl === 'staff' || lvl === 'master'),
+      master: lvl === 'master'
+    };
+    ['mypage', 'admin', 'master'].forEach(function (k) {
+      $$('nav.site-nav a[data-navrole="' + k + '"]').forEach(function (a) {
+        var on = !!show[k];
+        a.classList.toggle('hidden', !on);
+        a.setAttribute('aria-hidden', on ? 'false' : 'true');
+      });
+    });
+    return lvl;
+  }
   /* 서브탭 — 권한 없는 탭은 아예 렌더하지 않는다 */
   function applySubtabPerms() {
     syncMasterTab();
@@ -25337,7 +25340,7 @@
     }
     /* 마이페이지 — 로그아웃(일반사업자 인증 전) 상태면 진입 즉시 로그인/일반사업자 인증 팝업 (2026-11-23 김재봉 님 지시) */
     if ((PAGE === 'mypage' || PAGE === 'mypage-detail') && mypageLocked()) mypageLockAsk();
-    /* 마이페이지 탭은 어떤 상태에서도 항상 보인다 */
+    /* 상단 탭 — 로그아웃(일반 방문자)이면 마이페이지·관리자 탭 숨김 */
     ensureMypageTabVisible();
     /* 결재·심사 대기 팝업 — 감사·지부장·행사승인권한자는 어느 화면에 들어와도 바로 확인 */
     try { setTimeout(maybeShowApprovalPopup, 600); } catch (e) { }
