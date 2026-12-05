@@ -8,8 +8,9 @@
   /* ── 멀티페이지(.html 분리) 공통 라우팅 ──────────────────────────────
      · 각 페이지는 body[data-page] 로 자기를 알고, 자기 섹션만 렌더한다.
      · 탭·서브탭은 실제 <a href> 이동이므로 location.pathname 이 바뀐다. */
-  var PAGE = (document.body && document.body.getAttribute('data-page')) || 'status';
-  var PAGE_HREF = { status: 'index.html', 'board-schedule': 'board-schedule.html', apply: 'apply.html', 'apply-event': 'apply-event.html', first: 'first.html', remain: 'remain.html',
+  var PAGE = (document.body && document.body.getAttribute('data-page')) || 'home';
+  /* r142 — 첫 화면(index.html)과 게시대 현황(status.html)을 분리. 현황 렌더는 status 페이지만. */
+  var PAGE_HREF = { home: 'index.html', status: 'status.html', 'board-schedule': 'board-schedule.html', apply: 'apply.html', 'apply-event': 'apply-event.html', first: 'first.html', remain: 'remain.html',
     guide: 'guide.html', mypage: 'mypage.html', admin: 'admin-draw.html' };
   var ADMIN_PAGES = ['admin-draw', 'admin-review', 'admin-event', 'admin-official', 'admin-official-review',
     'admin-political', 'admin-loc',
@@ -4043,7 +4044,7 @@
      3. 상태 저장소
      --------------------------------------------------------------- */
   var db = null;
-  var ui = { tab: (PAGE === 'status' ? 'status' : ((PAGE === 'apply' || PAGE === 'apply-event') ? 'apply' : (PAGE === 'first' ? 'first' : (PAGE === 'mypage' || PAGE === 'mypage-detail' ? 'mypage' : (isAdminPage() ? 'admin' : 'guide'))))), day: '', dong: '', q: '', pDay: '', pDong: '', pq: '', step: 1, offStep: 1,
+  var ui = { tab: (PAGE === 'home' ? 'home' : (PAGE === 'status' ? 'status' : ((PAGE === 'apply' || PAGE === 'apply-event') ? 'apply' : (PAGE === 'first' ? 'first' : (PAGE === 'mypage' || PAGE === 'mypage-detail' ? 'mypage' : (isAdminPage() ? 'admin' : 'guide')))))), day: '', dong: '', q: '', pDay: '', pDong: '', pq: '', step: 1, offStep: 1,
     ranks: { 1: [], 2: [], 3: [] }, slots: {}, rank: 1, designatedOnly: false,
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
@@ -25271,9 +25272,9 @@
     renderDemoNowBar(); applyFirstNavVisibility();
     renderAccessBar();                 /* r137 — 「가+ 큰 글씨」·상담 전화 상시 노출 */
     renderAiVisionGuide('apply'); renderAiVisionGuide('fc');   /* r139 — AI 시안 자동 추출 안내·🔑 Gemini 키 연결 */
-    /* 공지 팝업은 '첫 화면'(게시대 현황 = index.html)에서만 자동 노출
-       — 다른 페이지는 📢 공지 다시 보기 링크만 둔다 */
-    if (PAGE === 'status') { if (!showHolidayNotice()) showNoticeIfDue(); } else updateNoticeLink();
+    /* 공지 팝업은 '첫 화면'(index.html)에서만 자동 노출
+       — 게시대 현황(status.html)·다른 페이지는 📢 공지 다시 보기 링크만 둔다 (r142) */
+    if (PAGE === 'home') { if (!showHolidayNotice()) showNoticeIfDue(); } else updateNoticeLink();
     /* 주 선택 달력은 **모든 화면에서 기본 접힘** — '📅 달력보기'를 눌러야 펼쳐진다 (김재봉 님 지시 2026-11-22) */
     setCalPanelOpen('status', false);
     setCalPanelOpen('apply', false);
@@ -25284,7 +25285,10 @@
     renderSmsBox();
     if (!currentMember()) clearApplyFields();
     /* ── 페이지별 렌더 — 자기 페이지에 해당하는 섹션만 그린다 ────────── */
-    if (PAGE === 'status') {
+    if (PAGE === 'home') {
+      /* r142 — 첫 화면은 이번 회차 히어로(4단 일정) + 공지사항 카드만 그린다 */
+      renderHomeHero();
+    } else if (PAGE === 'status') {
       renderStatus();
     } else if (PAGE === 'board-schedule') {
       renderBoardSchedulePage();
@@ -26724,7 +26728,18 @@
     },
     statusRequestCount: weekRequestCount,
     statusGrid: function () { renderStatus(); return String($('#kindGrid-normal') ? $('#kindGrid-normal').innerHTML : ''); },
-    statusStats: function () { renderStatus(); return String($('#statusStats').innerHTML); },
+    statusStats: function () { renderStatus(); return String($('#statusStats') ? $('#statusStats').innerHTML : ''); },
+    homeHero: function () {
+      renderHomeHero();
+      return {
+        round: $('#hxRoundLabel') ? $('#hxRoundLabel').textContent : '',
+        dday: $('#hxDday') ? $('#hxDday').textContent : '',
+        post: $('#hxPostRange') ? $('#hxPostRange').textContent : '',
+        steps: Array.prototype.map.call(document.querySelectorAll('#hxSteps .hx-step'), function (el) {
+          return { label: el.querySelector('.hx-lb').textContent, date: el.querySelector('.hx-dt').textContent, cls: el.className };
+        })
+      };
+    },
     validate: function (n) { return validateStep(n); },
     summary: function () { buildSummary(); return true; },
     receipt: function (id) { var a = findApp(id); return a ? receiptHTML(a) : ''; },
