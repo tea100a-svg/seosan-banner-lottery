@@ -12172,6 +12172,14 @@
   }
 
   function submitApply() {
+    /* r146 — 마감(또는 접수 전) 회차로는 접수되지 않는다 (주소 ?week=·늦은 링크 대비 안전망) */
+    var _selWk = applySelectedWeek();
+    if (weekStateOf(_selWk).step !== 'open') {
+      var _o = weekStateOf(applyOpenWeek());
+      toast(shortRound(weekStateOf(_selWk).label) + '은 접수 기간이 아닙니다 — 지금은 ' +
+        shortRound(_o.label) + '(' + weekRangeTxt(_o.s) + ')를 접수합니다.', true);
+      return null;
+    }
     /* ── r138 · 접수 완료 연타 방지 ─────────────────────────────────────
        "접수 완료"를 두 번 누르면 접수증이 배경 클릭으로 닫히고 빈 폼+빨간 오류가 남아
        "접수가 안 됐다"고 다시 접수하던 문제. 검증을 통과해 실제로 접수를 만드는 순간부터
