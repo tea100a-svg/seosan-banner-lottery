@@ -4288,7 +4288,8 @@
     var open = r.open, close = r.close, draw = r.drawDate;
     var st = (today < open) ? 'before' : ((today > close) ? 'closed' : 'open');
     return { s: s, r: r, label: r.label, open: open, close: close, drawDate: draw,
-      step: st, pending: (st === 'closed' && today <= draw),
+      step: st,
+      pending: (st === 'closed' && today <= addDays(draw, 2) && !weekDrawRecorded(s)),
       openNow: st === 'open' };
   }
   /* 마감된 회차의 한 줄 상태 문구 — index·apply 가 같은 말을 쓴다 */
@@ -4318,8 +4319,10 @@
     var target = weekStartOf(ROUND.postStart), stored = '';
     try { stored = (db && db.roundStart) ? String(db.roundStart) : ''; } catch (e) { stored = ''; }
     var storedW = /^\d{4}-\d{2}-\d{2}$/.test(stored) ? weekStartOf(stored) : '';
-    if (today === wk) {
-      if (target < drawW) target = drawW;            /* 추첨일(월) — 추첨 기록이 없으면 그 회차를 보여 준다 */
+    if (today <= addDays(wk, 2) && !weekDrawRecorded(drawW)) {
+      /* 추첨 기록이 없는 회차는 월~수(입고 마감일)까지 '추첨 대기'로 둔다 —
+         월요일에 못 돌린 추첨을 화·수요일에 늦게라도 실행할 수 있다 */
+      if (target < drawW) target = drawW;
     } else if (target < openW) {
       target = openW;                                 /* 지금 접수 중인 회차 */
     }
@@ -19285,7 +19288,9 @@
       toast('전산 추첨은 마스터 또는 협회직원만 실행할 수 있습니다 — 현재: ' + accessRoleLabel() + '. 승인팀은 결재·심사만 담당합니다.', true);
       return;
     }
-    /* 전산 추첨은 **이번 회차(ROUND) 게첨 주**에서만 — 다른 주차를 보다가 눌러 엉뚱한 회차를 추첨하지 않게 */
+    /* 전산 추첨은 **이번 회차(ROUND) 게첨 주**에서만 — 다른 주차를 보다가 눌러 엉뚱한 회차를 추첨하지 않게
+       · r146 — 추첨 기록이 없으면 그 회차가 월~수 동안 계속 ROUND 로 남으므로(늦은 추첨 허용)
+         이 가드는 종전과 같다. */
     if (weekStartOf(ui.drawWeek || ROUND.postStart) !== currentPostingWeek()) {
       toast('전산 추첨은 이번 회차 ' + shortRound(ROUND.label) + '(' + weekRangeTxt(ROUND.postStart) + ') 게첨 주에서만 실행됩니다. 달력에서 이번 회차를 선택해 주세요.', true);
       renderDrawWeek();
