@@ -4229,6 +4229,8 @@
     ui.offWeek = ROUND.postStart;
     if (!ui.calMonth) ui.calMonth = {};
     ui.calMonth.draw = ROUND.postStart.slice(0, 7);
+    /* r146 — 시연 데이터를 다시 적재해도 달력(오늘)에 맞춘다 */
+    try { setCurWeek(getNowISO()); syncRoundCalendar(); ui.statusWeek = CUR.start; ui.applyWeek = applyOpenWeek(); } catch (e) { }
   }
   /* 추첨 완료 → 다음 주차로 전환 + 방금 추첨한 주차 기록 (결과표·안내문에 쓴다) */
   function advanceRoundAfterDraw(doneWeek, doneId, doneLabel) {
@@ -4243,6 +4245,101 @@
         at: nowStamp()
       };
     }
+    return ROUND;
+  }
+  /* ── r146 · 오늘 달력에 맞춰 '게시 중인 주'와 '접수 중인 회차'를 다시 잡는다 ────────
+     (2026-12-07 김재봉 님 지시 — "12.07(월)인데 현재 게시 중이 11.30~12.06(12월 1주차)로 나오고,
+      접수 마감된 12월 3주차 접수 화면이 '지금 접수 중'으로 열린다")
+     · CUR = 오늘이 속한 월~일 주 — 그 주가 바로 현장에 걸려 있는 게첨 주다.
+     · 접수 대상(applyOpenWeek) = 오늘 + 2주. 그 주의 접수 창(2주 전 월 ~ 추첨 전날 일 24:00)이
+       바로 이번 주다 (12.07~12.13 → 게첨 12.21~12.27 접수).
+     · ROUND(접수·추첨 대상)는 접수 대상과 같되, **추첨 당일(월) 10:00 전**에는 방금 마감된
+       회차(오늘 + 1주)를 '전산 추첨 대기'로 보여 준다. 관리자가 추첨을 실행한 회차가 더
+       앞서 있으면(db.roundStart) 그 회차를 그대로 따른다.
+     · 🛠️ 시연 기준일(getNowISO)을 바꾸면 함께 따라온다. */
+  var CUR_SEED = { id: CUR.id, label: CUR.label, weekOf: CUR.weekOf, start: CUR.start, end: CUR.end,
+    drawDate: CUR.drawDate, deliverBy: CUR.deliverBy, firstComeDate: CUR.firstComeDate, cutoffDate: CUR.cutoffDate };
+  function setCurWeek(startISO) {
+    var s = weekStartOf(startISO || getNowISO()), rid = roundIdForStart(s), meta = weekMeta(rid) || weekMeta(s);
+    CUR.id = (meta && meta.id) ? meta.id : rid;
+    CUR.label = (meta && meta.label) ? meta.label : roundLabelForStart(s);
+    CUR.weekOf = s; CUR.start = s; CUR.end = addDays(s, 6);
+    CUR.drawDate = addDays(s, -7); CUR.deliverBy = addDays(s, -5);
+    CUR.firstComeDate = addDays(s, -4); CUR.cutoffDate = addDays(s, -3);
+    return CUR;
+  }
+  function resetCurToSeed() { var k; for (k in CUR_SEED) { if (Object.prototype.hasOwnProperty.call(CUR_SEED, k)) CUR[k] = CUR_SEED[k]; } return CUR; }
+  /* 지금 접수를 받고 있는 게첨 주 — 오늘 + 2주 (오늘이 그 주 접수 창 안에 있다) */
+  function applyOpenWeek() { return addDays(weekStartOf(getNowISO()), 14); }
+  /* 이번 주에 추첨·입고·취소분 선착순이 돌아가는 게첨 주 = 오늘 + 1주
+     (월 10:00 추첨 → 수 18:00 입고 → 목 선착순 → 다음 주 월요일 게첨)
+     · 취소분 선착순(first.html)·입고 마감은 이 주를 기준으로 한다 (r146) */
+  function processWeek() { return addDays(weekStartOf(CUR.start), 7); }
+  function processRound() { return buildRound(processWeek()); }
+  function drawTimeMinutes() {
+    var t = String((ROUND && ROUND.drawTime) || '10:00').split(':');
+    return (Number(t[0]) || 10) * 60 + (Number(t[1]) || 0);
+  }
+  function drawTimePassed() { var d = getNow(); return (d.getHours() * 60 + d.getMinutes()) >= drawTimeMinutes(); }
+  /* 한 게첨 주의 접수 상태 — open(접수 중) / before(접수 전) / closed(마감)
+     · 마감된 주라도 추첨일(월) 10:00 전이면 pending = '전산 추첨 대기' */
+  function weekStateOf(startISO) {
+    var s = weekStartOf(startISO), r = buildRound(s), today = getNowISO();
+    var open = r.open, close = r.close, draw = r.drawDate;
+    var st = (today < open) ? 'before' : ((today > close) ? 'closed' : 'open');
+    return { s: s, r: r, label: r.label, open: open, close: close, drawDate: draw,
+      step: st, pending: (st === 'closed' && today <= draw),
+      openNow: st === 'open' };
+  }
+  /* 마감된 회차의 한 줄 상태 문구 — index·apply 가 같은 말을 쓴다 */
+  function weekStateTxt(info) {
+    if (!info) return '';
+    if (info.step === 'open') return '접수 진행 중';
+    if (info.step === 'before') return '접수 예정 ' + dfmt(info.open);
+    if (info.pending) return '접수 마감 · 전산 추첨 대기 (' + dfmt(info.drawDate) + ' ' + ROUND.drawTime + ')';
+    return '접수 마감 · 추첨 완료 (' + dfmt(info.drawDate) + ')';
+  }
+  function weekDrawRecorded(startISO) {
+    var rid = weekRoundId(weekStartOf(startISO)), hit = false;
+    try { (db.draws || []).forEach(function (d) { if (d && d.round === rid) hit = true; }); } catch (e) { }
+    return hit;
+  }
+  /* 관리자 추첨 화면이 처음 열 주차 — 오늘 추첨해야 할(아직 추첨 기록이 없는) 회차 */
+  function pendingDrawWeek() {
+    var wk = weekStartOf(getNowISO());
+    var a = addDays(wk, 7), b = addDays(wk, 14);
+    if (!weekDrawRecorded(a)) return a;
+    if (!weekDrawRecorded(b)) return b;
+    return b;
+  }
+  function syncRoundCalendar() {
+    var today = getNowISO(), wk = weekStartOf(today);
+    var openW = addDays(wk, 14), drawW = addDays(wk, 7);
+    var target = weekStartOf(ROUND.postStart), stored = '';
+    try { stored = (db && db.roundStart) ? String(db.roundStart) : ''; } catch (e) { stored = ''; }
+    var storedW = /^\d{4}-\d{2}-\d{2}$/.test(stored) ? weekStartOf(stored) : '';
+    if (today === wk) {
+      if (target < drawW) target = drawW;            /* 추첨일(월) — 추첨 기록이 없으면 그 회차를 보여 준다 */
+    } else if (target < openW) {
+      target = openW;                                 /* 지금 접수 중인 회차 */
+    }
+    if (storedW && storedW > target) target = storedW; /* 관리자가 앞서 추첨한 회차 우선 */
+    if (weekStartOf(target) !== weekStartOf(ROUND.postStart)) setRoundStart(target);
+    return ROUND;
+  }
+  /* 화면이 보는 기본 주차까지 한 번에 맞춘다 — 시연 기준일을 바꿀 때도 같이 호출한다 */
+  function realignCalendar() {
+    setCurWeek(getNowISO());
+    syncRoundCalendar();
+    var openW = applyOpenWeek();
+    ui.statusWeek = CUR.start;
+    ui.locWeek = CUR.start;
+    if (weekStartOf(ui.applyWeek || ROUND.postStart) < openW) ui.applyWeek = openW;
+    if (weekStartOf(ui.offWeek || ROUND.postStart) < weekStartOf(ROUND.postStart)) ui.offWeek = ROUND.postStart;
+    ui.drawWeek = pendingDrawWeek();
+    if (!ui.calMonth) ui.calMonth = {};
+    ui.calMonth.status = CUR.start.slice(0, 7);
+    ui.calMonth.apply = weekStartOf(ui.applyWeek).slice(0, 7);
     return ROUND;
   }
   /* ── 주간 규칙 한 줄 스트립 (2026-11-23 김재봉 님 지시) ─────────────────
@@ -4450,13 +4547,41 @@
     if (document.getElementById('demoModeToggle')) document.getElementById('demoModeToggle').checked = !!on;
     return demoModeOn();
   }
-  var DEMO_NOW_KEY = 'seosan-demo-now';
-  function demoNowISO() {
+  /* ── r146 · 🛠️ 시연·테스트 도구는 기본 숨김 (2026-12-07 김재봉 님 지시) ──────────
+     "라이브 첫 화면에 시연·테스트 도구가 그대로 보인다 — 실제 서비스처럼 보이게"
+     · 일반 방문 화면에는 패널을 그리지 않는다(style.css .demo-tools → display:none).
+     · 주소에 ?demo=1(또는 ?test=1)을 붙이면 켜지고, 그 브라우저에서는 다음 페이지에서도 계속 보인다.
+       ?demo=0 으로 끌 수 있고, 패널 안 「화면에서 숨기기」 버튼으로도 끕니다.
+     · 시연 모드를 켜 둔 브라우저는 기준일·직책 전환을 쓸 수 있게 패널을 함께 보여 준다. */
+  var DEMO_TOOLS_KEY = 'seosan-demo-tools-on';
+  function demoToolsFromUrl() {
+    var q = '';
+    try { q = String((window.location && window.location.search) || ''); } catch (e) { return ''; }
+    if (/[?&](demo|test)=1(?:&|$)/.test(q) || /[?&](demo|test)=(on|true)(?:&|$)/i.test(q)) return '1';
+    if (/[?&](demo|test)=0(?:&|$)/.test(q) || /[?&](demo|test)=(off|false)(?:&|$)/i.test(q)) return '0';
+    return '';
+  }
+  function demoToolsOn() {
+    var url = demoToolsFromUrl();
+    if (url === '1') { try { localStorage.setItem(DEMO_TOOLS_KEY, '1'); } catch (e) { } return true; }
+    if (url === '0') { try { localStorage.removeItem(DEMO_TOOLS_KEY); } catch (e) { } return false; }
+    try { if (localStorage.getItem(DEMO_TOOLS_KEY) === '1') return true; } catch (e) { }
+    return false;
+  }
+  function applyDemoToolsVisibility(on) {
+    var show = (on === undefined) ? demoToolsOn() : !!on;
+    try { if (show) localStorage.setItem(DEMO_TOOLS_KEY, '1'); else localStorage.removeItem(DEMO_TOOLS_KEY); } catch (e) { }
+    if (document.body && document.body.classList) document.body.classList.toggle('demo-tools-on', show);
+    return show;
+  }
+  var DEMO_NOW_KEY = 'seosan-demo-now';  function demoNowISO() {
     try { var v = localStorage.getItem(DEMO_NOW_KEY) || ''; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v; } catch (e) { }
     return '';
   }
   function getNow() {
-    var iso = demoNowISO();
+    /* r146 — 시연 기준일은 🛠️ 시연·테스트 도구를 켜 둔 동안(?demo=1)에만 따른다.
+       일반 방문 화면은 늘 실제 오늘 날짜로 회차·주차를 계산한다. */
+    var iso = demoToolsOn() ? demoNowISO() : '';
     if (iso) { var d = new Date(iso + 'T10:00:00'); if (!isNaN(d.getTime())) return d; }
     return new Date();
   }
@@ -4469,10 +4594,15 @@
       if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) localStorage.setItem(DEMO_NOW_KEY, iso);
       else localStorage.removeItem(DEMO_NOW_KEY);
     } catch (e) { }
+    /* r146 — 시연 기준일을 바꾸면 게시 중인 주·접수 회차·기본 주차가 그 날짜로 함께 바뀐다 */
+    try { realignCalendar(); } catch (e) { }
     renderDemoNowBar();
     applyFirstNavVisibility();
     try { renderStatus(); } catch (e) { }
     try { renderFirst(); } catch (e) { }
+    try { if (PAGE === 'home') renderHomeHero(); } catch (e) { }
+    try { if (PAGE === 'apply' || PAGE === 'apply-event') { renderApply(); } } catch (e) { }
+    try { if (PAGE === 'board-schedule') renderBoardSchedulePage(); } catch (e) { }
     return getNowISO();
   }
   /* 🗓️ 이번 주 목요일 공휴일 토글 — 시연 즉시 일정(금요일 이동·14:00 입고)이 바뀐다 */
@@ -4527,6 +4657,17 @@
         mt.addEventListener('change', function () {
           applyDemoMode(!!this.checked);
           toast(this.checked ? '시연 모드를 켰습니다 — 샘플·테스트 버튼이 보입니다.' : '시연 모드를 껐습니다 — 샘플·테스트 버튼을 숨겼습니다.');
+        });
+      }
+      /* r146 — 다 쓰면 화면에서 바로 숨긴다 (?demo=0 과 같은 효과) */
+      if (dtBody && !document.getElementById('btnDemoToolsHide')) {
+        var hrow = document.createElement('div');
+        hrow.className = 'dt-row';
+        hrow.innerHTML = '<button type="button" class="btn sm ghost" id="btnDemoToolsHide" title="이 브라우저에서 시연·테스트 도구를 숨깁니다 (주소에 ?demo=1 을 붙이면 다시 나온다)">화면에서 숨기기</button>';
+        dtBody.appendChild(hrow);
+        onEl('#btnDemoToolsHide', 'click', function () {
+          applyDemoToolsVisibility(false);
+          toast('시연·테스트 도구를 숨겼습니다 — 주소 끝에 ?demo=1 을 붙이면 다시 나옵니다.');
         });
       }
     }
@@ -4671,14 +4812,17 @@
   function todayISO() { return getNowISO(); }
   /* 게첨 주 달력 — 월간 이동 · 주(월~일) 선택 · 주별 요약 */
   function calBlockHTML(ctx) {
-    var sel = ctx === 'apply' ? weekStartOf(ui.applyWeek || ROUND.postStart)
+    var sel = ctx === 'apply' ? weekStartOf(ui.applyWeek || applyOpenWeek())
       : (ctx === 'official' ? weekStartOf(ui.offWeek || ROUND.postStart)
         : (ctx === 'draw' ? weekStartOf(ui.drawWeek || ROUND.postStart)
           : weekStartOf(ui.statusWeek || ROUND.postStart)));
     if (!ui.calMonth) ui.calMonth = {};
     var ym = ui.calMonth[ctx] || sel.slice(0, 7);
     ui.calMonth[ctx] = ym;
-    var rows = monthRowsOf(ym), today = todayISO(), curW = currentPostingWeek(), thisW = weekStartOf(today);
+    /* r146 — 접수(apply·official) 달력은 '지금 접수 중인 게첨 주'부터 고를 수 있고,
+       현황·추첨 달력은 접수 회차(ROUND) 기준을 그대로 둔다 */
+    var rows = monthRowsOf(ym), today = todayISO(),
+      curW = (ctx === 'apply' || ctx === 'official') ? applyOpenWeek() : currentPostingWeek(), thisW = weekStartOf(today);
     /* 그 줄(일~토)의 월요일이 속한 게첨 주 — 주차 단위는 월~일 7일 그대로 */
     function weekOfRow(rowStart) { return mondayOf(addDays(rowStart, 1)); }
     var weeks = rows.map(weekOfRow).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).sort();
@@ -4867,7 +5011,7 @@
   function syncWeekSelect() {
     var sel = $('#applyStart');
     if (!sel) return;
-    var s = weekStartOf(ui.applyWeek || ROUND.postStart), opts = [], cur = currentPostingWeek();
+    var s = weekStartOf(ui.applyWeek || applyOpenWeek()), opts = [], cur = applyOpenWeek();
     for (var i = 0; i <= 9; i++) opts.push(addDays(s, i * 7));
     opts = opts.filter(function (d2) { return d2 >= cur; });
     if (opts.indexOf(cur) < 0) opts.push(cur);
@@ -4887,16 +5031,18 @@
   }
   function renderApplyWeek() {
     if (!has('applyWeekCal')) return;
-    var s = weekStartOf(ui.applyWeek || ROUND.postStart);
+    var s = weekStartOf(ui.applyWeek || applyOpenWeek());
     if (!ui.calMonth) ui.calMonth = {};
     if (!ui.calMonth.apply) ui.calMonth.apply = s.slice(0, 7);
     $('#applyWeekCal').innerHTML = calBlockHTML('apply');
     var st = weekStatsOf(s), w = weekInfoOf(s);
     renderCalSummary('apply');
+    var ast = weekStateOf(s);
     if ($('#applyWeekHint')) {
       $('#applyWeekHint').innerHTML = '선택한 게첨 주 <b>' + weekRangeTxt(s) + '</b> — 추첨 ' + dfmt(w.drawDate) + ' ' + w.drawTime +
         ' · 입고 마감 ' + dfmt(w.deliverBy) + ' · 접수 <b>' + st.n + '건</b> / 신청 ' + st.qty + '매 / 배정 <b>' + st.awarded + '매</b>' +
-        (s === currentPostingWeek() ? ' · <b>이번 회차 게첨</b>(' + drawRelTxt(w.drawDate) + ')' : ' · <b>사전 접수</b>');
+        (s === applyOpenWeek() ? ' · <b>지금 접수 중인 회차</b>(' + drawRelTxt(w.drawDate) + ')'
+          : (ast.step === 'closed' ? ' · <b>접수 마감</b>(' + dfmt(ast.close) + ' 밤 12시까지)' : ' · <b>사전 접수</b>'));
     }
     syncWeekSelect();
     updatePeriodPreview();
@@ -4904,8 +5050,11 @@
   function setApplyWeek(start, opts) {
     var s = weekStartOf(start);
     if (!s) return false;
-    if (s < currentPostingWeek()) {
-      toast('지난 주차·추첨 당일 주간(' + weekRangeTxt(s) + ')은 게첨 주로 선택할 수 없습니다. 이번 회차 게첨 주(' + weekRangeTxt(currentPostingWeek()) + ')부터 고를 수 있습니다 — 추첨된 현수막은 다음 주 월요일부터 게첨됩니다.', true);
+    if (s < applyOpenWeek()) {
+      var ast0 = weekStateOf(s);
+      toast(shortRound(ast0.label) + '(' + weekRangeTxt(s) + ')은 ' + (ast0.step === 'closed'
+        ? dfmt(ast0.close) + ' 밤 12시에 접수가 마감되었습니다'
+        : '아직 접수 기간이 아닙니다') + '. 지금은 ' + shortRound(weekStateOf(applyOpenWeek()).label) + '(' + weekRangeTxt(applyOpenWeek()) + ')를 접수합니다.', true);
       return false;
     }
     ui.applyWeek = s;
@@ -8412,7 +8561,7 @@
     var assigned = weekAssignedSeatsOf(p.id, wk);
     var isLive = (wk === weekStartOf(CUR.start));
     /* 지난·예정 회차를 보고 있으면 `건 접수` — 지금 접수 중인 회차만 `건 접수중` (r133 · 통계 카드와 같은 규칙) */
-    var isPostRound = (wk === weekStartOf(ROUND.postStart));
+    var isPostRound = (wk === applyOpenWeek());
     var liveLeft = isLive ? liveAvailOf(p) : 0;
     var fsum = slotFlagSummary(p);
     /* 공문전용·정치행정 게시대는 일반 접수·추첨 대상이 아니다 — 접수 버튼 없이 [상세]만 둔다 */
@@ -8715,7 +8864,7 @@
       var tag = (w.start === live) ? ' · 이번 주 게시 중'
         : (w.start < live ? ' · 지난 회차'
           : (w.start === nextPost ? ' · 다음 주 게시'
-            : (w.start === weekStartOf(ROUND.postStart) ? ' · 지금 접수 중' : ' · 예정')));
+            : (w.start === applyOpenWeek() ? ' · 지금 접수 중' : ' · 예정')));
       return '<option value="' + esc(w.start) + '"' + (w.start === wk ? ' selected' : '') + '>' +
         esc(w.label) + ' (' + dstr(w.start) + '~' + dstr(w.end) + ')' + tag + '</option>';
     }).join('');
@@ -8723,8 +8872,8 @@
     if (badgeEl) {
       if (wk < live) {
         badgeEl.innerHTML = '<span class="badge b-amber" style="font-size:11px"><i></i>지난 회차 조회 중</span>';
-      } else if (wk === weekStartOf(ROUND.postStart)) {
-        /* 지금 접수 중인 회차를 보고 있을 때 — '예정'이 아니라 '지금 접수' (r133) */
+      } else if (wk === applyOpenWeek()) {
+        /* 지금 접수 중인 회차를 보고 있을 때 — '예정'이 아니라 '지금 접수' (r133 · r146 달력 기준) */
         badgeEl.innerHTML = '<span class="badge b-blue" style="font-size:11px"><i></i>지금 접수 회차 조회 중</span>';
       } else if (wk > live) {
         badgeEl.innerHTML = '<span class="badge b-navy" style="font-size:11px"><i></i>예정 회차 조회 중</span>';
@@ -8754,15 +8903,31 @@
     $('#hxRoundLabel').textContent = ROUND.label;
     if ($('#hxPostRange')) $('#hxPostRange').textContent = dfmt(post) + ' ~ ' + dfmt(postEnd);
     if ($('#hxToday')) $('#hxToday').textContent = '오늘 ' + longToday(today) + ' 기준';
-    if ($('#hxApplyBtn')) $('#hxApplyBtn').href = 'apply.html?week=' + encodeURIComponent(post);
+    /* r146 — 접수·접수중 단추는 달력상 '지금 접수 중인 회차'(오늘 + 2주)로 보낸다.
+       마감된 회차(추첨 대기)를 '지금 접수 중'으로 열지 않는다. */
+    var openW = applyOpenWeek(), openInfo = weekStateOf(openW), hereInfo = weekStateOf(post);
+    var hereOpen = hereInfo.step === 'open';
+    if ($('#hxApplyBtn')) $('#hxApplyBtn').href = 'apply.html?week=' + encodeURIComponent(openW);
+    if ($('#hxTitleSuffix')) $('#hxTitleSuffix').textContent = hereOpen ? '현수막 접수' : '전산 추첨 대기';
+    var openLine = $('#hxOpenLine');
+    if (openLine) {
+      if (weekStartOf(openW) === weekStartOf(post)) {
+        openLine.hidden = true; openLine.innerHTML = '';
+      } else {
+        openLine.hidden = false;
+        openLine.innerHTML = '지금 접수 중 · <b>' + esc(shortRound(openInfo.label)) + '</b> (' +
+          dstr(openW) + '~' + dstr(addDays(openW, 6)) + ' 게시) · <b>' + dfmt(openInfo.close) + ' 밤 12시 마감</b>' +
+          ' <a href="apply.html?week=' + encodeURIComponent(openW) + '">접수하기 →</a>';
+      }
+    }
 
-    /* 회차 상태 — 접수 중 / 마감 / 게첨 중 */
-    var openNow = (today >= ROUND.open && today <= close);
+    /* 회차 상태 — 접수 중 / 마감(추첨 대기) / 게첨 중 */
+    var openNow = hereOpen;
     var pill = $('#hxNowPill');
     if (pill) {
-      pill.className = 'hx-pill ' + (openNow ? 'live' : 'plain');
+      pill.className = 'hx-pill ' + (openNow ? 'live' : (hereInfo.pending ? 'amber' : 'plain'));
       pill.innerHTML = (openNow ? '<span class="blip" aria-hidden="true"></span>' : '') +
-        (openNow ? '지금 접수 중' : (today > postEnd ? '게시 종료' : (today > close ? '접수 마감' : '접수 예정')));
+        (openNow ? '지금 접수 중' : (hereInfo.pending ? '접수 마감 · 추첨 대기' : (today > postEnd ? '게시 종료' : '접수 마감')));
     }
     /* 마감까지 남은 날 */
     var dday = $('#hxDday');
@@ -8770,8 +8935,9 @@
       var n = dayN(today, close);
       if (openNow && n > 0) { dday.className = 'hx-pill amber'; dday.textContent = 'D-' + n + ' · ' + dfmt(close) + ' 밤 12시 마감'; }
       else if (openNow) { dday.className = 'hx-pill amber'; dday.textContent = '오늘 밤 12시 마감'; }
-      else if (today > close) { dday.className = 'hx-pill plain'; dday.textContent = '접수 마감 ' + dfmt(close) + ' 밤 12시'; }
-      else { dday.className = 'hx-pill plain'; dday.textContent = '접수 시작 ' + dfmt(ROUND.open); }
+      else if (hereInfo.pending) { dday.className = 'hx-pill amber'; dday.textContent = '전산 추첨 ' + dfmt(draw) + ' ' + ROUND.drawTime; }
+      else if (hereInfo.step === 'before') { dday.className = 'hx-pill plain'; dday.textContent = '접수 시작 ' + dfmt(ROUND.open); }
+      else { dday.className = 'hx-pill plain'; dday.textContent = '접수 마감 ' + dfmt(close) + ' 밤 12시'; }
     }
     /* 4단 일정 — 날짜·시각과 현재 단계 */
     var step = (today <= close) ? 'close' : (today <= draw ? 'draw' : (today <= deliver ? 'deliver' : (today <= postEnd ? 'post' : 'done')));
@@ -8818,7 +8984,7 @@
     if (wk === livePostingWeek()) {
       $('#roundDue').textContent = '게첨 ' + dstr(CUR.start) + '~' + dstr(CUR.end);
       $('#roundName').textContent = CUR.label + ' 게시 중';
-      if ($('#roundDue')) $('#roundDue').textContent = '게첨 ' + dstr(CUR.start) + '~' + dstr(CUR.end) + ' · 다음 회차 ' + shortRound(ROUND.label) + ' 접수 중';
+      if ($('#roundDue')) $('#roundDue').textContent = '게첨 ' + dstr(CUR.start) + '~' + dstr(CUR.end) + ' · 다음 회차 ' + shortRound(weekStateOf(applyOpenWeek()).label) + ' 접수 중';
     } else {
       $('#roundDue').textContent = '입고 마감 ' + dfmt(ROUND.deliverBy);
       $('#roundName').textContent = ROUND.label + ' 주간 추첨';
@@ -8832,13 +8998,13 @@
     if ($('#stRequests')) $('#stRequests').textContent = appsR.length;
     /* 지난·마감 회차는 '접수중'이 아니라 '접수' — 지금 접수 중인 회차만 '접수중' (r132) */
     if ($('#stRequestsUnit')) {
-      $('#stRequestsUnit').textContent = (weekStartOf(wk) === weekStartOf(ROUND.postStart)) ? '건 접수중' : '건 접수';
+      $('#stRequestsUnit').textContent = (weekStartOf(wk) === applyOpenWeek()) ? '건 접수중' : '건 접수';
     }
     if ($('#stWeekTxt')) $('#stWeekTxt').textContent = weekRangeTxt(wk);
     /* 회차 라벨 — 현재 게시 중 / 지금 접수 중인 회차 / 지난·예정 회차를 문구로 구분 (r128) */
     if ($('#stWeekLabel')) {
       $('#stWeekLabel').textContent = (wk === livePostingWeek()) ? '현재 게시 중'
-        : (wk === weekStartOf(ROUND.postStart) ? '지금 접수 중인 회차'
+        : (wk === applyOpenWeek() ? '지금 접수 중인 회차'
           : (wk < livePostingWeek() ? '지난 회차' : '예정 회차'));
     }
 
@@ -9690,7 +9856,7 @@
 
   function renderApply() {
     if (!has('applyForm')) return;
-    $('#applyRoundLine').textContent = ROUND.label + ' · 접수 상시(추첨 전날 ' + dfmt(ROUND.close) + ' 24:00 마감) · 1회 최대 50매 · 매주 월요일 ' + ROUND.drawTime + ' 전산 추첨 · 당첨 현수막 ' + dfmt(ROUND.deliverBy) + ' ' + ROUND.deliverTime + '까지 협회 입고';
+    renderApplyHead();
     applyAutofill(false);
     renderApplyWeek();
     renderPickUI();
@@ -9710,19 +9876,79 @@
     }
   }
   /* 명절·연휴·휴가 주간 — 추첨 없음 · 접수자 직접설치 전환 안내 (접수 1페이지 상단) */
+  /* 선택한 게첨 주 — 접수 화면이 보고 있는 주 (r146) */
+  function applySelectedWeek() { return weekStartOf(ui.applyWeek || applyOpenWeek()); }
+  /* 접수 화면 머리 — 선택한 회차의 상태를 첫 화면과 같은 말로 보여 준다 */
+  function renderApplyHead() {
+    var s = applySelectedWeek(), info = weekStateOf(s), r = info.r;
+    var line = $('#applyRoundLine');
+    if (line) {
+      line.textContent = info.label + '(' + weekRangeTxt(s) + ' 게첨) · ' +
+        (info.step === 'open' ? '접수 중 — ' + dfmt(info.close) + ' 24:00 마감'
+          : (info.step === 'before' ? '접수 시작 ' + dfmt(info.open) + ' — 아직 접수 기간이 아닙니다'
+            : '접수 마감(' + dfmt(info.close) + ' 24:00) — ' + (info.pending ? '전산 추첨 대기' : '추첨 완료'))) +
+        ' · 1회 최대 50매 · 매주 월요일 ' + ROUND.drawTime + ' 전산 추첨 · 당첨 현수막 ' + dfmt(r.deliverBy) + ' ' + ROUND.deliverTime + '까지 협회 입고';
+    }
+    var badge = $('#applyRoundBadge');
+    if (badge) {
+      badge.className = 'badge ' + (info.step === 'open' ? 'b-amber' : (info.step === 'before' ? 'b-blue' : 'b-navy'));
+      badge.innerHTML = '<i></i>' + esc(weekStateTxt(info));
+    }
+    renderApplyClosedNotice(info);
+  }
+  /* 마감(또는 접수 전)인 회차를 주소(?week=)로 열었을 때 — 접수 폼 대신 안내만 남긴다 (r146)
+     · 지금 접수 중인 회차로 바로 갈 수 있는 단추를 둔다 (접수 못 하는 회차로 접수되는 일 방지) */
+  function renderApplyClosedNotice(info) {
+    var view = document.getElementById('view-apply');
+    if (!view) return;
+    var form = document.getElementById('applyForm'), stepper = document.getElementById('stepper'),
+      rules = document.getElementById('applyRuleFold'), foot = document.querySelector('.apply-foot');
+    var closed = !!(info && info.step !== 'open');
+    var box = document.getElementById('applyClosedNotice');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'applyClosedNotice';
+      var anchor = stepper || form;
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+      else view.appendChild(box);
+    }
+    if (!closed) {
+      box.hidden = true;
+      box.innerHTML = '';
+    } else {
+      var oInfo = weekStateOf(applyOpenWeek()), openW = oInfo.s;
+      var head = info.step === 'before'
+        ? esc(info.label) + '(' + weekRangeTxt(info.s) + ' 게첨)은 접수 시작일(' + dfmt(info.open) + ')부터 접수합니다.'
+        : esc(info.label) + '(' + weekRangeTxt(info.s) + ' 게첨)는 ' + dfmt(info.close) + ' 밤 12시에 접수가 마감되었습니다.';
+      var mid = info.step === 'before' ? '' : ('<br>' + (info.pending
+        ? '전산 추첨은 <b>' + dfmt(info.drawDate) + ' ' + ROUND.drawTime + '</b>에 진행됩니다.'
+        : '<b>' + dfmt(info.drawDate) + ' ' + ROUND.drawTime + ' 전산 추첨</b>을 마쳤습니다.'));
+      box.innerHTML = '<div class="callout warn" style="margin:14px 0">' + IC.alert + '<div><b>' + head + '</b>' + mid +
+        '<br>지금은 <b>' + esc(shortRound(oInfo.label)) + '</b>(' + dstr(openW) + '~' + dstr(addDays(openW, 6)) + ' 게시) 접수를 받고 있습니다 — <b>' +
+        dfmt(oInfo.close) + ' 밤 12시 마감</b>.' +
+        '<div style="margin-top:10px"><a class="btn sm primary" href="apply.html?week=' + encodeURIComponent(openW) + '">' +
+        esc(shortRound(oInfo.label)) + ' 접수하기 →</a> <a class="btn sm ghost" href="status.html">게시대 현황 보기</a></div></div></div>';
+      box.hidden = false;
+    }
+    [form, stepper, rules, foot].forEach(function (el) { if (el) el.classList.toggle('hidden', closed); });
+    return closed;
+  }
   function renderApplyRoundTags() {
     var box = $('#applyRoundTags');
     if (!box) return;
-    var liveWk = weekStartOf(CUR.start);
-    var postWk = weekStartOf(ROUND.postStart);
+    var liveWk = weekStartOf(CUR.start), s = applySelectedWeek(), openW = applyOpenWeek();
+    var info = weekStateOf(s), openInfo = weekStateOf(openW);
     var parts = [];
     parts.push('<span class="rt rt-live" title="이번 주에 현장에 걸려 있는 회차">🖼️ 현재 게시 중 · ' +
       dstr(liveWk) + '~' + dstr(CUR.end) + ' (' + esc(shortRound(CUR.label)) + ')</span>');
-    parts.push('<span class="rt rt-next" title="지금 접수하고 있는 회차 — 추첨 뒤 다음 주부터 게시">📝 지금 접수 중 · ' +
-      esc(ROUND.label) + ' (' + dstr(ROUND.postStart) + '~' + dstr(ROUND.postEnd) + ' 게시)</span>');
-    var wk = weekStartOf(ui.applyWeek || ROUND.postStart);
-    if (wk !== postWk && wk !== liveWk) {
-      parts.push('<span class="rt rt-past">🗓️ 신청한 게첨 주 · ' + dstr(wk) + '~' + dstr(addDays(wk, 6)) + '</span>');
+    if (s === openW) {
+      parts.push('<span class="rt rt-next" title="지금 접수하고 있는 회차 — 추첨 뒤 다음 주부터 게시">📝 지금 접수 중 · ' +
+        esc(info.label) + ' (' + dstr(s) + '~' + dstr(addDays(s, 6)) + ' 게시)</span>');
+    } else {
+      parts.push('<span class="rt ' + (info.step === 'closed' ? 'rt-past' : 'rt-next') + '" title="주소(?week=)로 고른 게첨 주">🗓️ 선택한 게첨 주 · ' +
+        esc(info.label) + ' (' + dstr(s) + '~' + dstr(addDays(s, 6)) + ') — ' + (info.step === 'closed' ? '접수 마감' : '접수 예정') + '</span>');
+      parts.push('<span class="rt rt-next" title="지금 접수하고 있는 회차">📝 지금 접수 중 · ' +
+        esc(openInfo.label) + ' (' + dstr(openW) + '~' + dstr(addDays(openW, 6)) + ' 게시)</span>');
     }
     box.innerHTML = parts.join('');
   }
@@ -13394,7 +13620,7 @@
   var FC_OPEN_FROM = 9, FC_OPEN_TO = 18;
   /* 선착순(취소분) 당첨분 입고 마감 — 금요일 10:00 / 목요일이 공휴일인 주는 금요일 14:00 */
   var FC_DELIVER = {};
-  Object.defineProperty(FC_DELIVER, 'date', { enumerable: true, get: function () { return ROUND.cutoffDate; } });
+  Object.defineProperty(FC_DELIVER, 'date', { enumerable: true, get: function () { return processRound().cutoffDate; } });
   Object.defineProperty(FC_DELIVER, 'time', { enumerable: true, get: function () { return isThuHoliday() ? '14:00' : '10:00'; } });
 
   /* ── 진행 중 주간(이번 주 게첨) 잔여석 접수 — 김재봉 님 지시 2026-11-23 ─────────
@@ -13690,11 +13916,11 @@
   /* 이 접수의 **게첨(게시) 주** — 미배정 상시접수는 사용자가 고른 주차, 취소분 선착순은 진행 중 주간,
      주간 추첨은 이번 회차. (2026-12-01 김재봉 님 지시 — 12월 2주차를 골라도 최종 단계에서 1주차로 바뀌던 문제) */
   function fcPickWeek() {
-    if (!fcIsLive()) return weekStartOf(ROUND.postStart);
+    if (!fcIsLive()) return processWeek();
     return fcPageRemain() ? weekStartOf(fcWeek()) : weekStartOf(CUR.start);
   }
   function fcPickWeekInfo() { return weekInfoOf(fcPickWeek()); }
-  function fcPickLabel() { return fcPageRemain() ? fcWeekMeta().label : CUR.label; }
+  function fcPickLabel() { return fcPageRemain() ? fcWeekMeta().label : shortRound(processRound().label); }
   /* 정치행정(공문 전용 저단) 게시대는 미배정 선착순 목록에서 제외한다 */
   function fcBoardOk(p) { return !!p && !p.low && !p.officialOnly; }
   /* 지금 창구(진행 중 주간 / 목요일 선착순)에서 이 게시대에 남은 면 */
@@ -13836,7 +14062,7 @@
   function fcPickedSlotOf(pid) { return (ui.fcSlots && ui.fcSlots[pid]) || ''; }
   function fcCancelSeatsOf(p) {
     var n = reclaimedOf(p);
-    var wk = weekStartOf(ROUND.postStart);
+    var wk = processWeek();
     db.apps.forEach(function (a) {
       if (!a || ['미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소'].indexOf(a.status) < 0) return;
       if (weekStartOf(a.start || ROUND.postStart) !== wk) return;
@@ -13976,10 +14202,11 @@
       if ($('#roundName')) $('#roundName').textContent = fcPickLabel() + ' 상시접수';
       if ($('#roundDue')) $('#roundDue').textContent = '게첨 ' + dstr(pw0) + '~' + dstr(addDays(pw0, 6));
     } else {
-      if ($('#firstRoundLine')) $('#firstRoundLine').textContent = ROUND.label + ' 게시분 (' + dfmt(ROUND.postStart) + ' ~ ' + dfmt(ROUND.postEnd) + ') · ' +
+      var pr0 = processRound();
+      if ($('#firstRoundLine')) $('#firstRoundLine').textContent = pr0.label + ' 게시분 (' + dfmt(pr0.postStart) + ' ~ ' + dfmt(pr0.postEnd) + ') · ' +
         '수요일 18:00 미입금·미입고로 취소된 자리만 목요일 일과시간(09:00~18:00)에 선착순 접수합니다.';
-      if ($('#roundName')) $('#roundName').textContent = ROUND.label + ' 주간 추첨';
-      if ($('#roundDue')) $('#roundDue').textContent = '입고 마감 ' + dfmt(ROUND.deliverBy);
+      if ($('#roundName')) $('#roundName').textContent = pr0.label + ' 주간 추첨';
+      if ($('#roundDue')) $('#roundDue').textContent = '입고 마감 ' + dfmt(pr0.deliverBy);
     }
     var chip = $('#fcBadge');
     if (chip) {
@@ -14615,10 +14842,11 @@
       return { pid: pid, qty: 1, slot: slot };
     });
     var isCurWeek = live && weekStartOf(wkStart) === weekStartOf(CUR.start);
-    var id = nextAppNo(live ? (isCurWeek ? CUR.id : weekRoundId(wkStart)) : ROUND.id);
+    var fcRoundId = live ? (isCurWeek ? CUR.id : weekRoundId(wkStart)) : weekRoundId(wkStart);
+    var id = nextAppNo(fcRoundId);
     db.seq += 1;
     var app = {
-      id: id, round: live ? (isCurWeek ? CUR.id : weekRoundId(wkStart)) : ROUND.id, week: wkStart,
+      id: id, round: fcRoundId, week: wkStart,
       company: v.company, owner: v.owner, phone: v.phone,
       memberId: m ? m.id : null,
       appType: v.kind === 'agency' ? 'agency' : 'direct',
@@ -20078,7 +20306,7 @@
     }).join('');
     openModal({
       title: '입고 마감 경과 일괄 취소(반려)',
-      sub: '수 ' + dfmt(ROUND.deliverBy) + ' 18:00 · 목 선착순 ' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + ' 마감 · 대상 ' + targets.length + '건',
+      sub: '수 ' + dfmt(processRound().deliverBy) + ' 18:00 · 목 선착순 ' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + ' 마감 · 대상 ' + targets.length + '건',
       wide: true,
       body: '<div class="callout warn">' + IC.alert + '<div>아래 당첨 건을 <b>자동 취소(반려)</b> 처리합니다. 수요일 추첨분은 <b>수 18:00</b>, 목요일 선착순 당첨분은 <b>금 10:00</b>까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다. 반려 사유는 <b>현수막 실물 미제출</b>로 기록되고, 해당 매는 <b>차순위 신청자</b>에게 즉시 배정하거나 <b>목요일 선착순 접수</b>로 공개됩니다.</div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>접수번호</th><th>업체·단체</th><th>배정 게시대</th><th>입고 마감</th><th>입금</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
@@ -25168,7 +25396,9 @@
     var wk = String(paramOf('week') || '').trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(wk)) {
       var ws = weekStartOf(wk);
-      if (ws >= currentPostingWeek()) { ui.applyWeek = ws; ui.calMonth.apply = ws.slice(0, 7); }
+      /* r146 — 마감된 회차 링크(?week=2026-12-14)는 그 회차를 그대로 열어 '접수 마감(추첨 대기)'을 안내하고,
+         이미 게첨이 끝난 지난 주차 링크만 무시한다. */
+      if (ws >= weekStartOf(getNowISO())) { ui.applyWeek = ws; ui.calMonth.apply = ws.slice(0, 7); }
     }
     var pid = String(paramOf('place') || '').trim();
     if (!pid) return false;
@@ -25211,6 +25441,9 @@
   function init() {
     initDeviceView();                 /* PC/모바일 버전을 화면을 그리기 전에 먼저 정한다 */
     applyDemoMode(demoModeOn());      /* 시연 모드 본문 클래스 — 샘플·테스트 버튼 노출 여부 (r128) */
+    applyDemoToolsVisibility();       /* r146 — 🛠️ 시연·테스트 도구는 기본 숨김 (?demo=1 일 때만) */
+    /* r146 — 시드·저장 데이터를 만들기 전에 오늘이 속한 게첨 주(CUR)를 먼저 맞춘다 */
+    try { setCurWeek(getNowISO()); } catch (e) { }
     var saved = load();
     db = saved || seedDatabase();
     if (!db.placements) db.placements = [];
@@ -25218,10 +25451,13 @@
     if (db.roundStart && /^\d{4}-\d{2}-\d{2}$/.test(String(db.roundStart))) {
       try { setRoundStart(weekStartOf(db.roundStart)); } catch (e) { }
     }
+    /* r146 — 오늘 달력 기준으로 '게시 중인 주'·'접수 중인 회차'·화면 기본 주차를 맞춘다 */
+    try { realignCalendar(); } catch (e) { }
     /* 접수·공문·추첨 화면의 기본 선택 주차를 전환된 이번 회차로 맞춘다 */
-    if (weekStartOf(ui.applyWeek || ROUND.postStart) < currentPostingWeek()) ui.applyWeek = ROUND.postStart;
-    if (weekStartOf(ui.offWeek || ROUND.postStart) < currentPostingWeek()) ui.offWeek = ROUND.postStart;
-    ui.drawWeek = ROUND.postStart;
+    if (weekStartOf(ui.applyWeek || ROUND.postStart) < applyOpenWeek()) ui.applyWeek = applyOpenWeek();
+    if (weekStartOf(ui.offWeek || ROUND.postStart) < weekStartOf(ROUND.postStart)) ui.offWeek = ROUND.postStart;
+    ui.drawWeek = pendingDrawWeek();
+    ui.statusWeek = CUR.start;
     /* 공지 제목의 회차 표기도 이번 회차로 — "2026년 12월 2주차 주간 운영 …" 이 그대로 남지 않게 */
     if (db.notice && typeof db.notice.title === 'string' && /^\d{4}년\s*\d+월\s*\d+주차\s*주간 운영/.test(db.notice.title)) {
       db.notice.title = ROUND.label + ' 주간 운영 · 현수막 입고 방식 안내';

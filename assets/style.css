@@ -2161,7 +2161,10 @@ tr.pay-late td:first-child{box-shadow:inset 3px 0 0 #d92d20}
 /* ── 🛠️ 시연·테스트 도구 — 페이지 하단 접힘 패널 (2026-11-28 김재봉 님 지시) ──
    실제 운영 서버처럼 상단을 비우고, 관리자 모드 · 시연 기준일 · 직책 전환을
    footer 바로 위 한 줄 패널로 모아 둔다. 평소에는 접혀 있어 첫인상에 드러나지 않는다. */
-.demo-tools{background:#f5f8fd;border-top:1px solid var(--line)}
+.demo-tools{background:#f5f8fd;border-top:1px solid var(--line);display:none}
+/* r146 — 일반 방문 화면에는 시연·테스트 도구를 내보내지 않는다.
+   주소에 ?demo=1(또는 ?test=1)을 붙이면 켜지고, 그 브라우저에서는 계속 보인다 (?demo=0 으로 끔). */
+body.demo-tools-on > .demo-tools{display:block}
 .demo-tools .wrap{max-width:1280px}
 .dt-box{margin:0}
 .dt-sum{display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;padding:9px 2px;
@@ -2895,6 +2898,13 @@ html.big-text .tabs{flex-wrap:wrap}
 .hx-hero-sub b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 .hx-hero-sub .sep{color:#4f647e;margin:0 7px}
 .hx-hero-today{margin-top:8px;font-size:15.5px;color:#42566f;display:flex;align-items:center;gap:8px}
+/* r146 — 히어로 아래 「지금 접수 중 · 다음 회차」 한 줄 (마감 회차를 보고 있을 때만 나온다) */
+.hx-hero-open{margin-top:9px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;
+  font-size:13px;font-weight:700;color:#25486f;background:#eef5ff;border:1px solid #cfe0f6;
+  border-radius:10px;padding:7px 11px;max-width:max-content}
+.hx-hero-open b{color:#0f4c9c;font-weight:800}
+.hx-hero-open a{color:#0f4c9c;font-weight:800;text-decoration:underline;white-space:nowrap}
+.hx-hero-open[hidden]{display:none}
 .hx-hero-today svg{width:17px;height:17px;flex:0 0 auto;color:#4a6b96}
 .hx-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-items:start;padding-top:2px}
 .hx-step{position:relative;padding:0 8px 0 0}
