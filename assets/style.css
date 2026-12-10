@@ -3171,3 +3171,20 @@ html.big-text .tabs{flex-wrap:wrap}
 .map-legend .mleg-hot{background:#f59e0b}
 .map-legend .mleg-full{background:#dc2626}
 .map-pop-cnt .comp-badge{margin:0 0 2px;font-size:11.5px;padding:2px 9px}
+
+/* ── r153 (2026-12-11) — 외곽·원거리 게시대 후순위 배정 (공개규칙) ──────────────
+   · 접수 카드에는 작은 배지 하나만, 규격·안내에는 공개 규정 한 칸,
+     마스터 관리에는 게시대별 체크 목록을 둔다. */
+.tag.outer{background:#eef7ee;color:#2f6b3a;border:1px solid #cfe6d2}
+.pc-outer{color:#2f6b3a;font-weight:800}
+.outer-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:8px;margin-top:12px}
+.outer-row{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #e2e8f0;border-radius:10px;
+  background:#fbfcfe;cursor:pointer;font-size:13px;line-height:1.25}
+.outer-row:hover{border-color:#c9dcff;background:#f6faff}
+.outer-row.on{border-color:#bfd8ff;background:#f2f8ff}
+.outer-row input[type="checkbox"]{width:16px;height:16px;flex:0 0 auto;accent-color:#1e5fd0}
+.outer-row .or-d{flex:0 0 auto;font-weight:800;color:#1e5fd0;font-size:11.5px;background:#e8f1ff;border-radius:6px;padding:2px 6px}
+.outer-row b{font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.outer-row .or-sub{color:var(--muted);font-size:11.5px;margin-left:auto;white-space:nowrap}
+.outer-guide-list{font-size:13px;line-height:1.6;color:#334155}
+.outer-guide-list b{color:#1e3a8a}

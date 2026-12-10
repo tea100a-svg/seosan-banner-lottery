@@ -104,6 +104,17 @@
   var WEEK_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var ADMIN_KEY = 'seosan-banner-admin';
 
+  /* ── r153 · 외곽·원거리 후순위 게시대 (2026-12-11 김재봉 님 지시) ──────────────
+     · 자매톡에서 '공개규칙'으로 확정한 기본 11개소 — 배제(차단)가 아니라 '순서'다.
+       월: 한서대입구·원터삼거리(해미) 용장리(운산)
+       화: 부석중학교·간월도·창리사거리(부석)
+       수: 명천삼거리(성연) 무장고가교(지곡) 삼길포(대산) 양길주차장·오목내사거리(팔봉)
+     · 같은 지망(1·2·3) 안에서 일반 게시대를 먼저 배정하고, 이 게시대들은 그 지망의 마지막
+       순서로 배정한다. 그래서 일반 게시대로 다 배정되지 않는 물량은 이 게시대에 정상 배정된다.
+       지망 순서(1→2→3) 자체는 그대로 지킨다 — 1지망에 외곽 게시대만 적은 접수는 1지망에서 배정된다.
+     · 관리자 화면(admin-system.html)에서 체크/해제로 조정하며 db.policy.outerPost 에 저장된다. */
+  var OUTER_POST_DEFAULT = ['P24', 'P25', 'P29', 'P53', 'P54', 'P55', 'P59', 'P65', 'P74', 'P80', 'P81'];
+
   /* ---------------------------------------------------------------
      1. 게시대 마스터
      --------------------------------------------------------------- */
@@ -8740,6 +8751,7 @@
     return '<div class="fc-item' + (off ? ' off' : '') + '" data-detail="' + esc(p.id) + '" data-week="' + wk + '" role="button" tabindex="0" aria-label="' + esc(p.name + ' 상세 보기') + '">' +
       '<div class="fmain"><b>' + esc(p.name) + boardKindBadgeHTML(p) +
       (p.youthProtect ? ' <span class="tag broken">🚸 초인접</span>' : '') +
+      (isOuterPostPid(p.id) ? ' <span class="tag outer" title="원거리·비인기 외곽 게시대 — 같은 지망에서 일반 게시대를 먼저 배정하고 마지막 순서로 배정됩니다 (접수 물량이 많으면 정상 배정)">외곽 후순위</span>' : '') +
       (p.broken ? ' <span class="tag broken">고장·수리중</span>'
         : (slotAllDown(p) ? ' <span class="tag broken">전체 고장·풀가림</span>'
           : (fsum ? ' <span class="tag broken">' + esc(fsum) + '</span>' : ''))) + '</b>' +
@@ -8856,6 +8868,7 @@
           ? '<div class="adj-note">택1 제한 (' + esc(adjB.name) + ' 선택 시 불가) — 같은 지망에서 ' + esc(adjB.no) + ' 구역의 두 게시대를 함께 신청할 수 없습니다. 선택을 해제하면 다시 고를 수 있습니다.</div>'
           : '<div class="pc-note">설치 ' + esc(p.day) + '요일 · 1면 <b>7,100×900mm</b> · <b>1개소당 1매</b> 표시' +
             (p.tag ? ' · ' + esc(p.tag) : '') +
+            (isOuterPostPid(p.id) ? ' · <b class="pc-outer">외곽·원거리 후순위</b>' : '') +
             (flagTxt ? ' · <b class="pc-flag">' + esc(flagTxt) + '</b>' : '') + '</div>'));
     var bar = p.broken
       ? '<div><div class="bar-row"><span>수리중 · 가용 면 제외</span><b>접수 불가</b></div>' +
@@ -11020,6 +11033,8 @@
     else if (mbHit) chips += '<span class="tag broken">제작업체 금지</span>';
     else if (adjB) chips += '<span class="tag adj">택1 제한</span>';
     else if (slotFlagSummary(p)) chips += '<span class="tag broken">' + esc(slotFlagSummary(p)) + '</span>';
+    /* r153 — 외곽·원거리 후순위 게시대 표시 (공개 규칙 — 규격·안내 참고) */
+    if (!off && isOuterPostPid(p.id)) chips += '<span class="tag outer" title="원거리·비인기 외곽 게시대 — 같은 지망에서 일반 게시대를 먼저 배정하고 마지막 순서로 배정됩니다 (접수 물량이 많으면 정상 배정)">외곽 후순위</span>';
     if (excluded) chips += '<span class="tag rand-excl">자동 배정 제외</span>';
     if (code) chips += '<span class="slot-tag pr-slot">' + esc(slotChipTxt(p, code)) + '</span>';
     var btn = off ? '불가'
@@ -17515,7 +17530,7 @@
      · 2·3지망: 1지망 배정 후 잔여 면이 남은 게시대에 한해, 미배정 잔여 수량이 남은 접수끼리 추가 배정
      · 위치지정(designatedOnly) 접수는 1지망에만 참여 — 1지망 낙첨 시 낙첨 처리
      · 고장(수리중) 게시대는 가용 면 0 — 배정 대상에서 제외 */
-  function drawEngine(pool, seedStr, weekOpt, engineName) {
+  function drawEngine(pool, seedStr, weekOpt, engineName, opts) {
     /* r149 — engineName 이 없으면(지난 회차 기록) r148 과 같은 엔진으로 재현한다 */
     var rnd = drawRnd(seedStr, engineName);
     function shuffle(arr) {
@@ -17618,6 +17633,7 @@
       else if (stage === 2) stat.stage2 += 1;
       else stat.stage3 += 1;
       stat.seats += 1;
+      if (outerSet[pid]) { stat.outerSeats += 1; outerPlaceSet[pid] = 1; }
     }
 
     stat.event = 0; stat.eventWins = 0; stat.eventSeats = 0;
@@ -17628,10 +17644,28 @@
        ③ 일반 추첨 — 미승인으로 전환된 행사 건도 여기에 함께 참여한다
        · 지망(1→2→3) 안에서의 규칙(세부위치 지정·인접 택1·위치지정)은 그대로입니다. */
     db.placements.forEach(function (p) { if (p.broken) { stat.broken += 1; stat.brokenSeats += p.cap; } });
+    /* ── r153 · 외곽·원거리 후순위 게시대 ────────────────────────────────────────
+       · 배제가 아니라 순서다. 같은 지망(단계) 안에서 일반 게시대를 먼저 채우고,
+         후순위로 지정된 외곽·원거리 게시대는 그 지망의 **마지막 순서**로 돌린다.
+         그래서 일반 게시대로 다 배정되지 않는 물량(수량이 많거나 경쟁이 센 주)은 정상 배정된다.
+       · 섞는 순서(shuffle)와 난수 호출은 예전과 똑같이 두고, 섞은 목록을 두 묶음으로 나누어 두 번 돈다.
+         → 후순위 목록이 비어 있으면(옛 회차 재검증 · 관리자 전체 해제) 예전과 완전히 같은 결과가 나온다.
+       · opts.outerPids 를 주면 그 목록으로 계산한다(추첨 때 찍어 둔 목록으로 재검증할 때).
+         주지 않으면 지금 관리자 설정을 따른다. */
+    var outerPids = (opts && Object.prototype.hasOwnProperty.call(opts, 'outerPids'))
+      ? (opts.outerPids || []).slice() : outerPostPids();
+    var outerSet = {}, outerPlaceSet = {};
+    outerPids.forEach(function (id) { outerSet[id] = 1; });
+    stat.outerSeats = 0;
     [{ k: 'event', ev: true }, { k: 'general', ev: false }].forEach(function (tier) {
     [1, 2, 3].forEach(function (stage) {
-      shuffle(db.placements).forEach(function (p) {
+      /* 지망 단계마다 한 번 섞고, 그 목록을 [일반 게시대 → 후순위(외곽) 게시대] 두 번 돈다 */
+      var stageList = shuffle(db.placements);
+      [0, 1].forEach(function (grp) {
+      stageList.forEach(function (p) {
         var pid = p.id;
+        if (grp === 0 && outerSet[pid]) return;      /* 1회차 — 일반 게시대만 */
+        if (grp === 1 && !outerSet[pid]) return;     /* 2회차 — 후순위(외곽) 게시대만 */
         if (p.broken || capLeft[pid] <= 0) return;
         var list = pool.filter(function (a) {
           if (isEventApproved(a) !== tier.ev) return false;
@@ -17692,8 +17726,11 @@
           give(a, pid, false, stage, slotsLeft[pid][0]);
         });
       });
+      });   /* /grp — 일반 게시대 → 후순위(외곽) 게시대 */
     });
     });   /* /tier — 행사 우선 승인 → 일반 */
+    stat.outerPlaces = Object.keys(outerPlaceSet).length;
+    stat.outerList = outerPids.slice();
 
     stat.places = Object.keys(placeSet).length;
     pool.forEach(function (a) {
@@ -17706,7 +17743,8 @@
       if (urgentStateOf(a).applied) { stat.urgentGrantWins += 1; stat.urgentGrantSeats += out[a.id].qty; }
       if (assocRateOfApp(a) > 0) { stat.assocGrantWins += 1; stat.assocGrantSeats += out[a.id].qty; }
     });
-    return { seed: hash32(seedStr), out: out, stat: stat };   /* r149 — 화면에 SEED 로 보이는 값(32비트 표시용) */
+    /* r153 — 후순위(외곽) 게시대 목록도 함께 돌려준다 (추첨 기록에 찍어 두고 재검증에 쓴다) */
+    return { seed: hash32(seedStr), out: out, stat: stat, outerPids: outerPids };   /* r149 — 화면에 SEED 로 보이는 값(32비트 표시용) */
   }
 
   /* 화면이 보고 있는 게첨 주(ui.drawWeek)의 전산 추첨 기록
@@ -19827,7 +19865,7 @@
       return;
     }
     var pool = db.apps.filter(function (a) { return draw.poolIds.indexOf(a.id) >= 0; });
-    var r = drawEngine(pool, draw.seedStr, null, draw.engine);
+    var r = drawEngine(pool, draw.seedStr, null, draw.engine, { outerPids: draw.outerPids || [] });
     var same = true;
     Object.keys(draw.result).forEach(function (id) {
       if (!r.out[id] || r.out[id].pid !== draw.result[id]) same = false;
@@ -19961,7 +19999,10 @@
     var salt = cryptoRandHex(16);
     var ids = pool.map(function (a) { return a.id; }).sort();
     var seedStr = ROUND.id + '|' + t.toISOString() + '|' + ids.join(',') + '|' + salt;
-    var res = drawEngine(pool, seedStr, null, DRAW_ENGINE);
+    /* r153 — 추첨할 때의 후순위(외곽) 게시대 목록을 그대로 찍어 두고 엔진에 넘긴다
+       · 나중에 관리자가 목록을 바꿔도 이 회차 재검증은 이 목록으로 되돌려 본다. */
+    var outerSnap = outerPostPids().slice();
+    var res = drawEngine(pool, seedStr, null, DRAW_ENGINE, { outerPids: outerSnap });
     var awardedIds = Object.keys(res.out);
     var losers = pool.length - awardedIds.length;
     var resultHash = hex8(hash32(awardedIds.sort().map(function (id) { return id + ':' + res.out[id].places.map(function (x) { return x.pid; }).join('+'); }).join('|')));
@@ -20010,6 +20051,7 @@
       { t: '[01.0]', m: '세부 위치(게시동·단) 지정 배정 — ' + res.stat.slot + '매 · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + '건 (다른 자리로 밀지 않음)' },
       { t: '[01.2]', m: '2지망 추가 배정 — 1지망 탈락분 보충 (배정 ' + res.stat.stage2 + '매)' },
       { t: '[01.4]', m: '3지망 추가 배정 — 2지망 후 잔여 면에서 보충 (배정 ' + res.stat.stage3 + '매)' },
+      { t: '[01.5]', m: '외곽·원거리 후순위 게시대 — 지망마다 일반 게시대 다음 마지막 순서 (지정 ' + (res.stat.outerList || []).length + '개소 · 배정 ' + (res.stat.outerSeats || 0) + '매)' },
       { t: '[01.6]', m: '위치지정 ' + designatedN + '건 — 1지망만 참여 (2·3지망 대체 배정 제외)' },
       { t: '[01.7]', m: '인접 게시대 택1 제한 — 같은 광고주 충돌 배정 차단 ' + res.stat.adj + '건 (18개 구역)' },
       { t: '[01.75]', m: '시한임박 가산점 — 인정 범위(차차주) 감지 ' + (res.stat.urgent || 0) + '건 · 기본 0% · 부여 ' + (res.stat.urgentGranted || 0) + '건 · 부여자 ' + grantStat.uGivers + '명 몫 합산 최대 +' + grantStat.uMax + '% (배정 ' + (res.stat.urgentGrantSeats || 0) + '매)' },
@@ -20058,10 +20100,12 @@
           poolSeal: poolSeal, poolSealShort: sealShort(poolSeal), poolSealAlgo: 'SHA-256',
           poolSealCount: pool.length, poolSealBase: (sealCtx && sealCtx.sealBase) || ROUND.postStart,
           resultSeal: resultSeal, engine: DRAW_ENGINE, rand: 'crypto.getRandomValues(128bit)', locked: true,
+          /* r153 — 이 회차에 적용한 외곽·원거리 후순위 게시대 목록과 배정 매수 (재검증용) */
+          outerPids: (res.outerPids || []).slice(), outerSeats: res.stat.outerSeats || 0,
           adjBlocked: res.stat.adj,
           log: lines.map(function (x) { return x.t + ' ' + x.m; }).join(' | ')
         });
-        audit('추첨', drawId + ' 전산 추첨 완료 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (1지망 ' + res.stat.stage1 + ' · 2지망 ' + res.stat.stage2 + ' · 3지망 ' + res.stat.stage3 + ' · 세부 위치 지정 ' + res.stat.slot + ' · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + ' · 고장 ' + res.stat.broken + '개소 제외) (SEED ' + hex8(res.seed) + ') · 명단 도장 ' + sealShort(poolSeal) + ' (SHA-256)');
+        audit('추첨', drawId + ' 전산 추첨 완료 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (1지망 ' + res.stat.stage1 + ' · 2지망 ' + res.stat.stage2 + ' · 3지망 ' + res.stat.stage3 + ' · 세부 위치 지정 ' + res.stat.slot + ' · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + ' · 고장 ' + res.stat.broken + '개소 제외 · 외곽 후순위 ' + (res.stat.outerList || []).length + '개소 ' + (res.stat.outerSeats || 0) + '매) (SEED ' + hex8(res.seed) + ') · 명단 도장 ' + sealShort(poolSeal) + ' (SHA-256)');
         /* 가산점 적용 내역 — 누가(직책·성명) 어떤 대상에 몇 %를 부여했고, 부여자별 몫이 몇 %로 합산됐는지 */
         var grantApplied = [], grantDetail = [];
         pool.forEach(function (a) {
@@ -23777,6 +23821,153 @@
       (c.note ? ' (' + esc(c.note) + ')' : '') +
       '. 여러 곳이 필요하면 다음 회차에 이어서 접수해 주세요.';
   }
+
+  /* ── r153 · 외곽·원거리 후순위 게시대 설정 ──────────────────────────────────
+     · db.policy.outerPost = { on, pids, at, by } 로 저장한다. (기본값 11개소 체크)
+     · pids 에 들어 있는 게시대만 후순위로 돈다 — 체크를 풀면 그 게시대는 일반 게시대와 같다.
+     · 목록이 바뀌어도 이미 뽑은 회차 재검증은 추첨 기록의 outerPids 스냅숏으로 하므로 흔들리지 않는다. */
+  function outerPostCfg() {
+    var c = (db && db.policy && db.policy.outerPost) || null;
+    var pids = (c && Array.isArray(c.pids)) ? c.pids.slice() : OUTER_POST_DEFAULT.slice();
+    return {
+      on: c ? (c.on !== false) : true,
+      pids: pids.filter(function (id, i) { return id && pids.indexOf(id) === i; }),
+      at: String((c && c.at) || ''), by: String((c && c.by) || '')
+    };
+  }
+  function outerPostOn() { return outerPostCfg().on; }
+  /* 지금 추첨에서 후순위로 미는 게시대 ID 목록 (정책이 OFF면 빈 배열) */
+  function outerPostPids() { var c = outerPostCfg(); return c.on ? c.pids.slice() : []; }
+  function isOuterPostPid(pid) { return outerPostPids().indexOf(String(pid || '')) >= 0; }
+  /* 처음 한 번 — 기본 11개소를 체크된 상태로 저장한다 */
+  function ensureOuterPostDefaults() {
+    if (!db.policy || typeof db.policy !== 'object') db.policy = {};
+    if (db.policy.outerPost && typeof db.policy.outerPost === 'object') {
+      if (!Array.isArray(db.policy.outerPost.pids)) db.policy.outerPost.pids = OUTER_POST_DEFAULT.slice();
+      if (db.policy.outerPost.on === undefined) db.policy.outerPost.on = true;
+      return false;
+    }
+    db.policy.outerPost = { on: true, pids: OUTER_POST_DEFAULT.slice(), at: '', by: '' };
+    return true;
+  }
+  function outerPostPlaceList() {
+    /* 관리자 목록 — 기본 11개소 + 관리자가 직접 추가한 곳 (없는 게시대는 빼고) */
+    var c = outerPostCfg(), seen = {}, out = [];
+    OUTER_POST_DEFAULT.concat(c.pids).forEach(function (id) {
+      if (!id || seen[id]) return;
+      var p = placementById(id);
+      if (!p) return;
+      seen[id] = 1; out.push(p);
+    });
+    var dayOrd = { '월': 1, '화': 2, '수': 3 };
+    out.sort(function (x, y) { return (dayOrd[x.day] || 9) - (dayOrd[y.day] || 9) || cmpIdNum(x.name, y.name); });
+    return out;
+  }
+  /* 관리자 — 한 게시대 체크/해제 */
+  function setOuterPostPid(pid, on) {
+    if (!canEditPolicy()) {
+      toast('권한 필요 — 후순위 게시대는 마스터만 바꿀 수 있습니다. 현재 접속 권한: ' + accessRoleLabel(), true);
+      return outerPostCfg();
+    }
+    var p = placementById(pid);
+    if (!p) return outerPostCfg();
+    if (!db.policy || typeof db.policy !== 'object') db.policy = {};
+    var c = outerPostCfg(), list = c.pids.slice(), i = list.indexOf(pid);
+    if (on && i < 0) list.push(pid);
+    if (!on && i >= 0) list.splice(i, 1);
+    db.policy.outerPost = { on: c.on, pids: list, at: nowStamp(), by: accessDisplay().name + ' (' + accessDisplay().label + ')' };
+    audit('정책', '외곽·원거리 후순위 게시대 ' + (on ? '지정 — ' : '해제 — ') + p.name + ' (' + p.day + '요일 · ' + p.dong + ')' +
+      ' · 후순위 ' + list.length + '개소 · ' + db.policy.outerPost.by);
+    save(); renderOuterPostPanel(); renderOuterPostGuide();
+    try { renderApply(); } catch (e) { }
+    toast(p.name + ' — ' + (on ? '후순위 게시대로 지정했습니다.' : '후순위에서 제외했습니다.'));
+    return outerPostCfg();
+  }
+  function setOuterPostOn(on) {
+    if (!canEditPolicy()) {
+      toast('권한 필요 — 후순위 게시대 정책은 마스터만 바꿀 수 있습니다. 현재 접속 권한: ' + accessRoleLabel(), true);
+      return outerPostCfg();
+    }
+    if (!db.policy || typeof db.policy !== 'object') db.policy = {};
+    var c = outerPostCfg();
+    db.policy.outerPost = { on: !!on, pids: c.pids, at: nowStamp(), by: accessDisplay().name + ' (' + accessDisplay().label + ')' };
+    audit('정책', '외곽·원거리 후순위 배정 ' + (on ? 'ON — ' + c.pids.length + '개소를 일반 게시대 뒤로' : 'OFF — 모든 게시대를 같은 순서로') + ' · ' + db.policy.outerPost.by);
+    save(); renderOuterPostPanel(); renderOuterPostGuide();
+    try { renderApply(); } catch (e) { }
+    toast(on ? '외곽·원거리 후순위 배정을 켰습니다.' : '외곽·원거리 후순위 배정을 꿐습니다 — 모든 게시대가 같은 순서로 배정됩니다.');
+    return outerPostCfg();
+  }
+  function resetOuterPost() {
+    if (!canEditPolicy()) {
+      toast('권한 필요 — 마스터만 기본값으로 되돌릴 수 있습니다. 현재 접속 권한: ' + accessRoleLabel(), true);
+      return outerPostCfg();
+    }
+    if (!db.policy || typeof db.policy !== 'object') db.policy = {};
+    db.policy.outerPost = { on: true, pids: OUTER_POST_DEFAULT.slice(), at: nowStamp(), by: accessDisplay().name + ' (' + accessDisplay().label + ')' };
+    audit('정책', '외곽·원거리 후순위 게시대 — 기본 11개소로 되돌림 · ' + db.policy.outerPost.by);
+    save(); renderOuterPostPanel(); renderOuterPostGuide();
+    try { renderApply(); } catch (e) { }
+    toast('외곽·원거리 후순위 게시대를 기본 11개소로 되돌렸습니다.');
+    return outerPostCfg();
+  }
+  /* 관리자 화면 — 후순위 게시대 목록·체크 상태 */
+  function renderOuterPostPanel() {
+    if (!$('#outerPostPanel') && !$('#policyOuterPostList')) return;
+    var c = outerPostCfg(), can = canEditPolicy();
+    if ($('#policyOuterPost')) { $('#policyOuterPost').checked = c.on; $('#policyOuterPost').disabled = !can; }
+    if ($('#policyOuterPostTxt')) $('#policyOuterPostTxt').textContent = c.on ? 'ON' : 'OFF';
+    if ($('#policyOuterPostInfo')) {
+      $('#policyOuterPostInfo').innerHTML = c.on
+        ? '<span class="badge b-amber"><i></i>ON</span> 지금은 <b>후순위 ' + c.pids.length + '개소</b>입니다 — 추첨에서 같은 지망의 <b>일반 게시대를 먼저</b> 채우고 그 다음 마지막 순서로 배정합니다. 접수 물량이 많아 일반 게시대로 다 배정되지 않으면 <b>정상 배정</b>됩니다.' +
+          (c.at ? ' <span class="sm">(변경 ' + esc(c.at) + ' · ' + esc(c.by) + ')</span>' : '')
+        : '<span class="badge b-green"><i></i>OFF</span> 모든 게시대를 <b>같은 순서</b>로 배정합니다 (후순위 없음).'; }
+    var list = outerPostPlaceList();
+    if ($('#policyOuterPostList')) {
+      $('#policyOuterPostList').innerHTML = list.map(function (p) {
+        var on = c.pids.indexOf(p.id) >= 0;
+        return '<label class="outer-row' + (on ? ' on' : '') + '">' +
+          '<input type="checkbox" data-outerpost="' + esc(p.id) + '"' + (on ? ' checked' : '') + (can ? '' : ' disabled') + '>' +
+          '<span class="or-d">' + esc(p.day) + '</span>' +
+          '<b>' + esc(p.name) + '</b>' +
+          '<span class="or-sub">' + esc(p.dong) + ' · ' + p.cap + '면</span></label>';
+      }).join('') || '<span class="sm" style="color:var(--muted)">지정된 후순위 게시대가 없습니다.</span>';
+    }
+    var dayOrd = { '월': 1, '화': 2, '수': 3 };
+    if ($('#policyOuterAddSel')) {
+      var sel = $('#policyOuterAddSel'), keep = sel.value || '';
+      sel.innerHTML = '<option value="">게시대 고르기 — ' + (db.placements || []).length + '개소</option>' +
+        db.placements.filter(function (p) { return !p.low && !p.broken && c.pids.indexOf(p.id) < 0; })
+          .sort(function (x, y) { return (dayOrd[x.day] || 9) - (dayOrd[y.day] || 9) || cmpIdNum(x.name, y.name); })
+          .map(function (p) { return '<option value="' + esc(p.id) + '">[' + esc(p.day) + '] ' + esc(p.name) + ' · ' + esc(p.dong) + '</option>'; }).join('');
+      if (keep) sel.value = keep;
+      sel.disabled = !can;
+    }
+    if ($('#btnOuterAdd')) $('#btnOuterAdd').disabled = !can;
+    if ($('#btnOuterReset')) $('#btnOuterReset').disabled = !can;
+    if ($('#policyOuterPostHint')) $('#policyOuterPostHint').textContent = can
+      ? '체크를 풀면 그 게시대는 일반 게시대와 같은 순서로 배정됩니다. 변경은 저장되고 감사 로그에 기록됩니다.'
+      : '🔒 마스터만 변경할 수 있습니다. 시연용 직책 전환에서 마스터를 선택해 주세요.';
+  }
+  /* 규격·안내(guide-rules.html) — 공개 규정에 후순위 목록을 지금 설정으로 채운다 */
+  function renderOuterPostGuide() {
+    var box = $('#guideOuterPostList');
+    if (!box) return;
+    var c = outerPostCfg();
+    if (!c.on || !c.pids.length) {
+      box.innerHTML = '<span class="sm" style="color:var(--muted)">현재 후순위로 지정된 외곽·원거리 게시대가 없습니다 — 모든 게시대를 같은 순서로 배정합니다.</span>';
+      return;
+    }
+    var dayOrd = { '월': 1, '화': 2, '수': 3 }, byDay = {};
+    c.pids.forEach(function (id) {
+      var p = placementById(id);
+      if (!p) return;
+      (byDay[p.day] = byDay[p.day] || []).push(p);
+    });
+    var days = Object.keys(byDay).sort(function (x, y) { return (dayOrd[x] || 9) - (dayOrd[y] || 9); });
+    box.innerHTML = '총 <b>' + c.pids.length + '개소</b> — ' + days.map(function (d) {
+      return '<b>' + esc(d) + '요일</b> ' + byDay[d].map(function (p) { return esc(p.name); }).join(' · ') + ' (' + esc(byDay[d][0].dong) + ' 등)';
+    }).join(' / ');
+  }
   /* 2회 연속 불가 · 한 주 쉬어가기 공지 — 정책이 **OFF(기본값)** 면 화면에서 감춘다
      (2026-11-23 김재봉 님 지시 "한주 쉬어가기 해제시에는 2회연속 불가 공지 삭제 체크시에만 노출") */
   function applySkipWeekNotices() {
@@ -24425,6 +24616,8 @@
     if ($('#policyPeakHint')) $('#policyPeakHint').textContent = canEditPolicy()
       ? '상한을 바꾸면 저장되며 감사 로그에 기록됩니다. (예: 10매 · 20매 · 30매)'
       : '🔒 마스터만 변경할 수 있습니다. 시연용 직책 전환에서 마스터를 선택해 주세요.';
+    /* r153 — 외곽·원거리 후순위 게시대 관리 영역 */
+    renderOuterPostPanel();
   }
   /* 적용 날짜·주차 달력 — 지정 기간 목록과 이번 주 해당 여부 (2026-11-23 김재봉 님 지시) */
   function renderPolicyCal(key) {
@@ -25603,6 +25796,26 @@
     if ($('#policyPeakNoteInput')) { onEl('#policyPeakNoteInput', 'change', function () { setPeakLimit(undefined, undefined, this.value); }); }
     if ($('#policyHolidayNoDraw')) { onEl('#policyHolidayNoDraw', 'change', function () { setHolidayPolicy('holidayNoDraw', !!this.checked); }); }
     if ($('#policyHolidayDirectInstall')) { onEl('#policyHolidayDirectInstall', 'change', function () { setHolidayPolicy('holidayDirectInstall', !!this.checked); }); }
+    /* r153 — 외곽·원거리 후순위 게시대 (admin-system.html) */
+    if ($('#policyOuterPost')) { onEl('#policyOuterPost', 'change', function () { setOuterPostOn(!!this.checked); }); }
+    if ($('#btnOuterAdd')) {
+      onEl('#btnOuterAdd', 'click', function () {
+        var sel = $('#policyOuterAddSel');
+        var pid = sel ? String(sel.value || '') : '';
+        if (!pid) { toast('먼저 후순위로 지정할 게시대를 고르세요.', true); return; }
+        setOuterPostPid(pid, true);
+        if (sel) sel.value = '';
+      });
+    }
+    if ($('#btnOuterReset')) { onEl('#btnOuterReset', 'click', function () { resetOuterPost(); }); }
+    if (document.addEventListener) {
+      document.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t && t.getAttribute && t.getAttribute('data-outerpost')) {
+          setOuterPostPid(t.getAttribute('data-outerpost'), !!t.checked);
+        }
+      });
+    }
     /* 작업지시서 게첨 주 날짜 선택 (2026-11-23 김재봉 님 지시) */
     onEl('#woDatePick', 'change', function () {
       if (!this.value) return;
@@ -26254,6 +26467,7 @@
         : '';
     }
     renderAssocDirectory();
+    renderOuterPostGuide();   /* r153 — 공개 규정의 외곽·원거리 후순위 게시대 목록 */
   }
 
   function init() {
@@ -26283,6 +26497,8 @@
       if (peTitle) peTitle.title = db.notice.title;
     }
     hydrate();
+    /* r153 — 외곽·원거리 후순위 게시대 기본 11개소를 체크된 상태로 저장 (없을 때만) */
+    ensureOuterPostDefaults();
     if (!db.draws) db.draws = [];
     if (!db.audit) db.audit = [];
     if (!db.reclaimed || typeof db.reclaimed !== 'object') db.reclaimed = {};
@@ -26648,7 +26864,18 @@
     offHits: function () { return String(($('#offFileHits') || {}).textContent || ''); },
     offPreview: function () { var b = $('#offFilePreview'); return { hidden: !b || b.classList.contains('hidden'), src: b ? String(b.getAttribute('data-offsrc') || '').slice(0, 30) : '' }; },
     drawPool: function () { return db.apps.filter(function (a) { return a.round === ROUND.id && a.status === '추첨대기'; }); },
-    drawEngine: function (pool, seed, engine) { return drawEngine(pool, seed, null, engine); },
+    drawEngine: function (pool, seed, engine, outerPids) {
+      return drawEngine(pool, seed, null, engine,
+        (outerPids === undefined || outerPids === null) ? undefined : { outerPids: outerPids });
+    },
+    /* r153 — 외곽·원거리 후순위 게시대 검증용 훅 */
+    outerPostCfg: function () { return outerPostCfg(); },
+    outerPostPids: function () { return outerPostPids(); },
+    isOuterPostPid: isOuterPostPid,
+    setOuterPostPid: setOuterPostPid,
+    setOuterPostOn: setOuterPostOn,
+    resetOuterPost: resetOuterPost,
+    outerPostPlaceList: function () { return outerPostPlaceList().map(function (p) { return { id: p.id, name: p.name, day: p.day, dong: p.dong }; }); },
     executeDraw: executeDraw,
     /* r149 보안 검증용 훅 */
     cryptoRandHex: cryptoRandHex,

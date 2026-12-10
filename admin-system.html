@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 공지 팝업 · 감사 로그 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261211r152">
+<link rel="stylesheet" href="assets/style.css?v=20261211r153">
 </head>
 <body data-page="admin-system">
 <header class="site-header">
@@ -163,6 +163,33 @@
         <div class="hint-txt" id="policyPeakInfo" style="margin-top:10px"></div>
       </div>
     </div>
+<div class="panel" id="outerPostPanel">
+      <div class="admin-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V7l6-3 6 3v12"/><path d="M2 19h20M16 19v-5h4v5"/></svg>
+          🏞️ 외곽·원거리 후순위 게시대
+        </h3>
+        <span class="sub">운영 정책 · 마스터 전용</span>
+      </div>
+      <div class="policy-box">
+        <label class="notice-switch" for="policyOuterPost">
+          <input type="checkbox" id="policyOuterPost">
+          <span class="nsw-track"><span class="nsw-knob"></span></span>
+          <span class="nsw-txt">외곽·원거리 후순위 배정 <b id="policyOuterPostTxt">ON</b></span>
+        </label>
+        <div class="hint-txt" id="policyOuterPostInfo" style="margin-top:10px"></div>
+        <div class="outer-list" id="policyOuterPostList"></div>
+        <div class="field-row" style="align-items:flex-end;margin-top:14px">
+          <div class="field"><label for="policyOuterAddSel">다른 게시대를 후순위로 추가</label>
+            <select class="input" id="policyOuterAddSel"><option value="">게시대 고르기</option></select></div>
+          <div class="off-actions" style="margin:0">
+            <button class="btn" id="btnOuterAdd" type="button">＋ 후순위로 추가</button>
+            <button class="btn ghost" id="btnOuterReset" type="button">기본 11개소로 되돌리기</button>
+          </div>
+        </div>
+        <div class="hint-txt" id="policyOuterPostHint" style="margin-top:6px"></div>
+      </div>
+    </div>
 <div class="panel" id="noticePanel">
       <div class="admin-head">
         <h3>
@@ -267,7 +294,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261211r152"></script>
-  <script src="assets/app.js?v=20261211r152"></script>
+<script src="assets/data-excel-seed.js?v=20261211r153"></script>
+  <script src="assets/app.js?v=20261211r153"></script>
 </body>
 </html>
