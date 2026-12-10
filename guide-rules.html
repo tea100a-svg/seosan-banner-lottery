@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>규격·일정·수수료·실명제 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261211r149">
+<link rel="stylesheet" href="assets/style.css?v=20261211r150">
 </head>
 <body data-page="guide-rules">
 <header class="site-header">
@@ -96,7 +96,7 @@
     </div>
 <div class="callout warn" style="margin-bottom:16px">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-      <div><b>주간 운영 요약</b> — <b>월 10:00 전산 추첨 → 수 18:00 입금·입고 마감 → 목 취소분 선착순 → 금 잔여석 접수 제한 → 다음 주 월요일 게첨(월~일 1주일)</b>. 수요일 18:00까지 입금·입고되지 않으면 <b>자동 취소(반려)</b>됩니다. 요일별 세부 일정은 아래 <a href="#guideWeekPanel"><b>주간 운영 일정 ↓</b></a>에 있습니다.</div>
+      <div><b>주간 운영 요약</b> — <b>월 10:00 전산 추첨 → 수 18:00 입금·입고 마감 → 목 취소분 선착순 → 금 취소분 선착순 접수 제한(미배정 잔여석은 상시접수 가능) → 다음 주 월요일 게첨(월~일 1주일)</b>. 수요일 18:00까지 입금·입고되지 않으면 <b>자동 취소(반려)</b>됩니다. 요일별 세부 일정은 아래 <a href="#guideWeekPanel"><b>주간 운영 일정 ↓</b></a>에 있습니다.</div>
     </div>
 <div id="guidePeakNote"></div>
 <div class="callout info" style="margin-bottom:16px" id="guideRemainInstall">
@@ -191,10 +191,10 @@
             <div class="callout warn" style="margin:14px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
             <div><b>🏥 의료광고 심의 안내</b> — 의료기관(병원·의원·치과·한의원 등) 현수막에 <b>의료광고 심의필 번호</b>가 표기되지 않은 경우, 관련 법령에 따라 <b>게첨 중이라도 조기 철거</b>될 수 있습니다. 의료 광고는 사전 심의를 받은 뒤 심의필 번호(예: 제2026-123호)를 현수막에 표기해 주세요.</div></div>
             <div class="proc-item"><span class="n wide">취</span><div><b>본인 취소는 수요일 18:00까지 · 페널티 없음</b><span>추첨 전에는 마이페이지 <b>[접수 취소(페널티 없음)]</b>로 자유 취소(같은 회차 재접수 가능). 당첨 후에도 <b>수요일 18:00 입고 마감 전까지 본인 사유 취소는 페널티가 없습니다</b>. 마감 후의 <b>미입금·미입고와 고의적 미이행은 협회 강제 취소</b>로 정리되며 <b>차기 1개 주 회차 접수 제한(페널티)</b>이 적용됩니다.</span></div></div>
-            <div class="proc-item" id="guideFirstProc"><span class="n wide">목</span><div><b>미입고 잔여석 실시간 선착순 접수</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>금요일 10:00까지 입고</b>(미입고 자동 취소)</span></div></div>
+            <div class="proc-item" id="guideFirstProc"><span class="n wide">목</span><div><b>미입고 잔여석 실시간 선착순 접수</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b><span data-fcdue="1">금요일 10:00</span>까지 입고</b>(미입고 자동 취소)</span></div></div>
             <div class="callout warn" id="guideHolidayNote" style="margin:10px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-            <div><b>🗓️ 목요일이 공휴일인 주간 안내</b> — 이번 주 목요일이 공휴일이면 <b>취소분 선착순 접수는 금요일 09:00~18:00</b>로, <b>선착순 당첨분 현수막 입고 마감은 금요일 14:00까지</b>로 변경됩니다. (수요일 18:00 입금·입고 마감은 그대로입니다.)</div></div>
-            <div class="proc-item"><span class="n wide">금</span><div><b>잔여석 접수 제한</b><span>현수막 분류·현장 게첨 작업 준비일 · 접수 제한(남은 면은 다음 주 회차로 이월)</span></div></div>
+            <div><b>🗓️ 목요일이 공휴일인 주간 안내</b> — 이번 주 목요일이 공휴일이면 <b>취소분 선착순 접수는 금요일 09:00~18:00</b>로, <b>선착순 당첨분 현수막 입고 마감은 그 주 금요일 14:00까지</b>로 변경됩니다. (수요일 18:00 입금·입고 마감은 그대로입니다. 금요일에도 <b>미배정 잔여석은 상시접수</b>할 수 있습니다.)</div></div>
+            <div class="proc-item"><span class="n wide">금</span><div><b>취소분 선착순 접수 제한 (미배정 잔여석은 상시접수)</b><span>현장 게첨 작업 준비일 — 목요일 취소분 선착순은 금요일에는 운영하지 않습니다. 선착순 당첨분 입고 마감은 <b><span data-fcdue="1">금요일 10:00</span></b>입니다. <b>미배정 잔여석(⚡ 미배정 상시접수)은 요일·일과시간 제한 없이 상시 접수</b>할 수 있습니다.</span></div></div>
             <div class="proc-item"><span class="n wide">월</span><div><b>월요일 현장 게첨 · 게시 시작</b><span>입고 확인된 현수막을 게시대에 부착 · <b>월~일 1주일</b> 게시 후 협회 일괄 철거</span></div></div>
             <div class="callout warn" data-skipweek style="margin:14px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
             <div><b>⏸️ 한 주 쉬어가기(연속 접수 제한) 적용 중</b> — 협회가 이 정책을 켠 동안에는 <b>같은 업소·같은 내용의 현수막을 2회 연속 게시할 수 없고</b>, 자동 반복접수도 <b>격주(2주 간격)</b>으로만 접수됩니다. 직전 게첨 주에 접수·당첨한 광고주는 한 주 쉬고 그다음 주부터 접수할 수 있습니다.</div></div>
@@ -435,7 +435,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261211r149"></script>
-  <script src="assets/app.js?v=20261211r149"></script>
+<script src="assets/data-excel-seed.js?v=20261211r150"></script>
+  <script src="assets/app.js?v=20261211r150"></script>
 </body>
 </html>

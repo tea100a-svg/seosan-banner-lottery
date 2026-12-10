@@ -4764,7 +4764,7 @@
     openModal({
       title: '📢 [공휴일 일정 안내]',
       sub: '이번 주 목요일이 공휴일입니다 — 일정 변경 안내',
-      body: '<div class="notice-body"><p>📢 <b>[공휴일 일정 안내]</b> 이번 주 목요일이 공휴일인 관계로 <b>취소분 선착순 접수는 금요일(09:00~18:00)</b>로, <b>현수막 입고 마감은 금요일 14:00까지</b>로 변경됩니다.</p>' +
+      body: '<div class="notice-body"><p>📢 <b>[공휴일 일정 안내]</b> 이번 주 목요일이 공휴일인 관계로 <b>취소분 선착순 접수는 금요일(09:00~18:00)</b>로, <b>현수막 입고 마감은 ' + esc(fcDueTxt()) + '까지</b>로 변경됩니다.</p>' +
         '<p>대상 주차 — ' + esc(ROUND.label) + ' · 공휴일 사유 — ' + esc(thuHolidayLabel()) + ' (' + esc(dfmt(ROUND.firstComeDate)) + ')</p></div>',
       foot: '<label class="notice-hide" for="holidayNoticeHide"><input type="checkbox" id="holidayNoticeHide"><span>오늘 하루 보지 않기</span></label>' +
         '<button class="btn primary" id="btnHolidayOk" type="button">확인</button>',
@@ -4794,7 +4794,7 @@
         ? '📢 이번 주 목요일은 공휴일(' + esc(thuHolidayLabel()) + ')입니다 — 취소분 선착순 접수는 금요일(09:00~18:00)에 진행합니다.'
         : '🔥 취소분 선착순 접수는 매주 목요일 09:00~18:00에만 열립니다.') + '</b><br>' +
         '수요일 18:00까지 입금·입고되지 않은 <b>취소분(회수 면)만</b> 접수합니다. 오늘은 ' + fcOpenDayName() + '이 아니어서 접수 창구가 닫혀 있습니다.<br>' +
-        (isThuHoliday() ? '선착순 당첨분 현수막 입고 마감은 <b>금요일 14:00</b>입니다.<br>' : '') +
+        (isThuHoliday() ? '선착순 당첨분 현수막 입고 마감은 <b>' + fcDueTxt() + '</b>입니다.<br>' : '') +
         '<span class="sm">하단 <b>🛠️ 시연·테스트 도구</b>의 <b>📅 시연 기준일</b>을 ' + fcOpenDayName() + josaRo(fcOpenDayName()) + ' 바꾸면 바로 체험할 수 있습니다.</span>' +
         '<div style="margin-top:8px"><button class="btn sm primary" type="button" data-demodow="' + fcOpenDow() + '">' + fcOpenDayName() + '로 전환</button>' +
         ' <a class="btn sm ghost" href="remain.html">⚡ 미배정 상시접수로 이동</a></div></div>';
@@ -4803,14 +4803,14 @@
     if (line) {
       line.innerHTML = esc(ROUND.label) + '(' + esc(dstr(ROUND.postStart)) + '~' + esc(dstr(ROUND.postEnd)) + ') 게시분 · 미입고 회수 면을 <b>' +
         fcOpenDayName() + ' 일과시간(09:00~18:00)</b>에만 선착순으로 접수합니다.' +
-        (isThuHoliday() ? ' — 이번 주 목요일은 <b>공휴일(' + esc(thuHolidayLabel()) + ')</b>이라 <b>금요일</b>로 변경되었습니다. 입고 마감 <b>금요일 14:00</b>.' : '');
+        (isThuHoliday() ? ' — 이번 주 목요일은 <b>공휴일(' + esc(thuHolidayLabel()) + ')</b>이라 <b>금요일</b>로 변경되었습니다. 입고 마감 <b>' + esc(fcDueTxt()) + '</b>.' : '');
     }
     /* guide-rules — 목요일 공휴일 주간에는 주간 일정표도 금요일로 바뀐다 */
     var gp = $('#guideFirstProc');
     if (gp) {
       gp.innerHTML = isThuHoliday()
-        ? '<span class="n wide">금</span><div><b>미입고 잔여석 실시간 선착순 접수 (목요일 공휴일 → 금요일)</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>금요일 14:00까지 입고</b>(미입고 자동 취소)</span></div>'
-        : '<span class="n wide">목</span><div><b>미입고 잔여석 실시간 선착순 접수</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>금요일 10:00까지 입고</b>(미입고 자동 취소)</span></div>';
+        ? '<span class="n wide">금</span><div><b>미입고 잔여석 실시간 선착순 접수 (목요일 공휴일 → 금요일)</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>' + esc(fcDueTxt()) + '까지 입고</b>(미입고 자동 취소)</span></div>'
+        : '<span class="n wide">목</span><div><b>미입고 잔여석 실시간 선착순 접수</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>' + esc(fcDueTxt()) + '까지 입고</b>(미입고 자동 취소)</span></div>';
     }
     return on;
   }
@@ -4874,7 +4874,7 @@
       { k: 'draw', d: '월요일 ' + w.drawTime, b: '전산 추첨', s: dstr(w.drawDate) },
       { k: 'due', d: '수요일 ' + w.deliverTime, b: '입고 마감', s: dstr(w.deliverBy) },
       { k: 'first', d: fcOpenDayName() + ' 09:00~18:00', b: '잔여 선착순', s: dstr(isThuHoliday() ? addDays(w.firstCome, 1) : w.firstCome) + ' · 입고 금 ' + dstr(FC_DELIVER.date) + ' ' + FC_DELIVER.time },
-      { k: 'off', d: '금요일', b: '접수 제한', s: dstr(w.cutoff) },
+      { k: 'off', d: '금요일', b: '취소분 선착순 제한', s: dstr(w.cutoff) },
       { k: 'post', d: '월요일', b: '게첨 시작', s: dstr(w.start) }
     ];
     return '<div class="wk-ops">' + items.map(function (it) {
@@ -8627,6 +8627,13 @@
         ? '<button class="btn sm ' + (liveLeft && !off ? 'primary' : '') + '" data-fclive="' + esc(p.id) + '" type="button"' +
           ((liveLeft && !off) ? '' : ' disabled') + '>' + (off ? '불가' : (liveLeft ? '잔여석 접수' : '마감')) + '</button>'
         : '<button class="btn sm primary" data-apply="' + esc(p.id) + '" data-week="' + wk + '" type="button"' + (off ? ' disabled' : '') + '>' + (off ? '불가' : '접수') + '</button>');
+    /* [+ 담기] — 여러 게시대를 담아 한 번에 접수 (r150 · 게시대 현황 목록에서만 opts.basket) */
+    var basketBtn = '';
+    if (opts.basket && !special && !off && (!isLive || liveLeft > 0)) {
+      var inBasket = stBasketHas(p.id);
+      basketBtn = '<button class="btn sm ' + (inBasket ? 'ok' : 'ghost') + '" data-stpick="' + esc(p.id) + '" type="button" aria-pressed="' + (inBasket ? 'true' : 'false') + '" title="담은 게시대를 한 번에 접수합니다">' +
+        (inBasket ? '담김 ✓' : '+ 담기') + '</button>';
+    }
     var countHtml = special
       ? '<div class="fcount"><b>' + (assigned || 0) + '/' + p.cap + '</b><span>' + (kind === 'political' ? '정치행정 배정' : '공문 배정') + '</span></div>'
       : '<div class="fcount' + (isLive && !liveLeft ? ' sold' : '') + '"><b>' + (isLive ? liveLeft : reqN) + '</b><span>' + (isLive ? '잔여 면' : '/' + p.cap + (isPostRound ? '건 접수중' : '건 접수')) + '</span></div>';
@@ -8640,8 +8647,64 @@
         (special ? ' · 정원 ' + p.cap + '면 · ' + (kind === 'political' ? '정치행정 현수막 전용' : '시청 공문 전용') : '') +
         (assigned ? ' · 배정 ' + assigned + '면' : '') + '</span>' + compBadgeHTML(p, wk) + '</div>' +
       countHtml +
-      fcActHTML(p, '<button class="btn sm ghost hide-sm" data-detail="' + esc(p.id) + '" data-week="' + wk + '" type="button">상세</button>' + liveBtn) +
+      fcActHTML(p, '<button class="btn sm ghost hide-sm" data-detail="' + esc(p.id) + '" data-week="' + wk + '" type="button">상세</button>' + basketBtn + liveBtn) +
       '</div>';
+  }
+
+  /* ── 게시대 현황 여러 게시대 담기 (r150 · 2026-12-11 김재봉 님 지시) ────────────
+     · 일반게시대 카드의 [+ 담기]로 여러 곳을 담고, 담은 수만큼 수량을 맞춰
+       진행 주간(게시 중)이면 ⚡ 미배정 상시접수(remain.html?places=), 앞으로의 회차면
+       주간 추첨 접수(apply.html?places=&week=)로 한 번에 넘긴다. */
+  function stBasketWeek() { return weekStartOf(ui.statusWeek || ROUND.postStart); }
+  function stBasketIds() {
+    var wk = stBasketWeek();
+    if (!ui.stBasket || ui.stBasket.wk !== wk) ui.stBasket = { wk: wk, ids: [] };
+    return ui.stBasket.ids;
+  }
+  function stBasketHas(pid) { return stBasketIds().indexOf(pid) >= 0; }
+  function stBasketIsLive() { return stBasketWeek() === weekStartOf(CUR.start); }
+  /* 담은 게시대를 넘길 곳 — mode 'remain'(진행 주간 잔여석) / 'apply'(주간 추첨)
+     · 보고 있는 주차가 게시 중(진행 주간)이면 둘 다 열어 준다 — 잔여석을 바로 채우거나,
+       같은 곳으로 다음 회차 추첨 접수를 넣거나 (r150) */
+  function stBasketHref(mode) {
+    var ids = stBasketIds().slice();
+    if (!ids.length) return '';
+    var q = ids.map(encodeURIComponent).join(',');
+    var live = stBasketIsLive();
+    var applyWk = live ? weekStartOf(ROUND.postStart) : stBasketWeek();
+    if (mode === 'remain') return 'remain.html?places=' + q;
+    if (mode === 'apply') return 'apply.html?places=' + q + '&week=' + encodeURIComponent(applyWk);
+    return live ? ('remain.html?places=' + q) : ('apply.html?places=' + q + '&week=' + encodeURIComponent(applyWk));
+  }
+  function toggleStBasket(pid) {
+    var p = placementById(pid);
+    if (!p || boardKindOf(p) !== 'normal') return stBasketIds().slice();
+    var arr = stBasketIds(), i = arr.indexOf(pid);
+    if (i >= 0) arr.splice(i, 1); else arr.push(pid);
+    renderStatusLists();
+    return arr.slice();
+  }
+  function clearStBasket() { ui.stBasket = { wk: stBasketWeek(), ids: [] }; renderStatusLists(); return []; }
+  function renderStBasket() {
+    var box = $('#stBasket');
+    if (!box) return;
+    var ids = stBasketIds();
+    if (!ids.length) { box.hidden = true; box.innerHTML = ''; return; }
+    var live = stBasketIsLive();
+    var n = ids.length;
+    box.innerHTML =
+      '<div class="stb-in">' +
+        '<span class="stb-ico" aria-hidden="true">🛒</span>' +
+        '<span class="stb-txt"><b>담은 게시대 ' + n + '개소 (' + n + '매)</b>' +
+          '<small>' + esc(weekRangeTxt(stBasketWeek())) + ' 게첨 · ' + (live ? '진행 주간 잔여석 또는 다음 회차 추첨으로 접수' : '주간 추첨 접수') + '</small></span>' +
+        '<span class="stb-sp"></span>' +
+        '<button class="btn sm ghost" type="button" data-stclear="1">비우기</button>' +
+        (live
+          ? '<button class="btn sm ghost" type="button" data-stgo="apply">🎯 다음 회차 추첨 접수</button>' +
+            '<button class="btn sm primary" type="button" data-stgo="remain">⚡ 잔여석 상시접수 하기 →</button>'
+          : '<button class="btn sm primary" type="button" data-stgo="apply">🎯 추첨 접수하기 →</button>') +
+      '</div>';
+    box.hidden = false;
   }
 
   /* 테마 배지 + 주소·위치설명 (자료에 있는 게시대만) */
@@ -9111,7 +9174,7 @@
       if (isThuHoliday() && dowN === 4) {
         noticeParts.push('<div class="callout warn" id="holidayFcNotice">' + IC.alert +
           '<div><b>🗓️ 오늘은 목요일 공휴일(' + esc(thuHolidayLabel()) + ')입니다.</b><br>' +
-          '취소분 선착순 접수는 <b>금요일 09:00~18:00</b>에 진행하며, 선착순 당첨분 현수막 입고 마감은 <b>금요일 14:00</b>입니다. ' +
+          '취소분 선착순 접수는 <b>금요일 09:00~18:00</b>에 진행하며, 선착순 당첨분 현수막 입고 마감은 <b>' + fcDueTxt() + '</b>입니다. ' +
           '남은 잔여 면은 <b>⚡ 미배정 상시접수</b>에서 요일·시간 제한 없이 접수할 수 있습니다.' +
           '<div style="margin-top:8px"><a class="btn sm primary" href="remain.html">⚡ 미배정 상시접수 열기</a> ' +
           '<a class="btn sm ghost" href="first.html">금요일 취소분 안내 보기</a></div></div></div>');
@@ -9172,7 +9235,7 @@
       var g = $('#kindGrid-' + s.k);
       if (g) {
         g.innerHTML = kList.length
-          ? kList.map(function (p) { return placementRow(p, { week: wk }); }).join('')
+          ? kList.map(function (p) { return placementRow(p, { week: wk, basket: true }); }).join('')
           : '<div class="empty" style="grid-column:1/-1">' + IC.empty + '<div>조건에 맞는 게시대가 없습니다.</div></div>';
       }
       var inf = $('#kindInfo-' + s.k);
@@ -9186,6 +9249,7 @@
       }
     });
     applyKindSections();
+    renderStBasket();
     /* 전체 지도 — 접혀 있으면 renderStatusMap이 즉시 빠져나가 마커를 다시 그리지 않는다 */
     renderStatusMap();
   }
@@ -9203,7 +9267,7 @@
       { k: 'pay', d: '화요일', b: '당첨자 입금 · 현수막 입고' },
       { k: 'due', d: '수요일 ' + w.deliverTime, b: '입금 · 현수막 입고 마감' },
       { k: 'first', d: dayName + ' 09:00~18:00', b: hol ? '취소분 선착순 (공휴일→금)' : '취소분 선착순' },
-      { k: 'off', d: '금요일', b: hol ? '접수 제한 (공휴일 대체일 제외)' : '접수 제한 · 게첨 준비' }
+      { k: 'off', d: '금요일', b: hol ? '취소분 선착순 제한' : '취소분 선착순 제한 · 게첨 준비' }
     ];
     /* 날짜·부가 안내 줄(s)은 모두 뺐다 — 월~금 5칸 카드에는 요일·시간(d)과 제목(b)만 (2026-12-04 김재봉 님 지시 "날짜 줄 아예 삭제") */
     /* 6번째 '월요일 현장 게첨·게시 시작' 카드는 뺐다 — 월~금 5칸 한 줄 (2026-11-23 김재봉 님 지시 "삭제") */
@@ -9440,6 +9504,13 @@
     OFF_FOLD_DEFS.forEach(function (d) { if (ui.offFold[d.k] === undefined) ui.offFold[d.k] = false; });
     return ui.offFold;
   }
+  /* ── 공문 접수 지역(읍면동) 펼침목록 (r150 · 2026-12-11 김재봉 님 지시) ─────────
+     "공문접수실무자가 10년 만에 복귀라 게시대 위치를 모르겠다 — 지역 펼침목록 좀 만들어 달라"
+     · 같은 #offPlaces 자리에서 📍 지역(읍면동)별 ↔ 📋 구분별(일반·공문전용·정치행정) 보기를 바꾼다
+     · 기본은 📍 지역별 — 동문1동·동문2동·부춘동·석남동·수석동 … 읍·면은 뒤 (기존 sortDongs 순서)
+     · 접힘 상태는 한 그릇(ui.offFold)에 담되 지역 폴더 키는 'd-동네' 로 구분 폴더 키(normal 등)와 겹치지 않게 한다 */
+  function offDongKey(d) { return 'd-' + String(d || '서산시'); }
+  function offViewNow() { return ui.offView === 'kind' ? 'kind' : 'dong'; }
   function offFoldHTML(def, n, open, innerHTML) {
     return '<section class="bs-fold' + (open ? ' open' : '') + '" data-offfold="' + def.k + '">' +
       '<button class="bs-fold-head" type="button" data-offfoldtoggle="' + def.k + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="offFoldBody-' + def.k + '">' +
@@ -13728,6 +13799,14 @@
   var FC_DELIVER = {};
   Object.defineProperty(FC_DELIVER, 'date', { enumerable: true, get: function () { return processRound().cutoffDate; } });
   Object.defineProperty(FC_DELIVER, 'time', { enumerable: true, get: function () { return isThuHoliday() ? '14:00' : '10:00'; } });
+  /* ── 취소분 선착순 당첨분 입고 마감 — 날짜까지 함께 (r150 · 2026-12-11 애플파이 전달 요청) ─────
+     · 요일만 적으면("금요일 10:00") 어느 금요일인지 알 수 없어 `12.11(금) 10:00` 처럼 날짜를 붙인다.
+     · 날짜는 그 회차에서 계산한 값(processRound().cutoffDate)만 쓰고 지어내지 않는다. */
+  function fcDueTxt() { return dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time; }
+  /* 정적 안내문의 [data-fcdue] 칸을 "12.11(금) 10:00" 으로 채운다 (first.html · remain.html · guide-*) */
+  function applyFcDueTexts() {
+    $$('[data-fcdue]').forEach(function (el) { el.textContent = fcDueTxt(); });
+  }
 
   /* ── 진행 중 주간(이번 주 게첨) 잔여석 접수 — 김재봉 님 지시 2026-11-23 ─────────
      "현재 진행 중인 주간에 잔여석 접수 열어주고 / 광고사에겐 직접설치 해야된다 메세지 /
@@ -13886,7 +13965,7 @@
     var fcDayTxt = dfmt(isThuHoliday() ? addDays(ROUND.firstComeDate, 1) : ROUND.firstComeDate);
     if (hol && d === 4) return { open: false, kind: 'holiday', badge: '목요일 공휴일 · 금요일로 변경',
       title: '목요일 공휴일 — 취소분 선착순은 금요일로 변경',
-      msg: '이번 주 목요일은 공휴일(' + thuHolidayLabel() + ')입니다. 취소분 선착순 접수는 금요일(09:00~18:00)에 진행하며, 선착순 당첨분 현수막 입고 마감은 금요일 14:00입니다.' };
+      msg: '이번 주 목요일은 공휴일(' + thuHolidayLabel() + ')입니다. 취소분 선착순 접수는 금요일(09:00~18:00)에 진행하며, 선착순 당첨분 현수막 입고 마감은 ' + fcDueTxt() + '입니다.' };
     if (d === 3) return { open: false, kind: 'wait', badge: '수 18:00 반려 후 공개',
       title: '수요일 · 18:00 미입고 반려 후 공개',
       msg: '오늘 18:00에 미입고분을 일괄 반려하고, ' + fcDayTxt + ' 09:00(일과시간 시작)부터 선착순 접수를 시작합니다.' };
@@ -13896,14 +13975,14 @@
       var open = (ui.daySim === simKey && ui.fcTimeSim !== 'after') || (!ui.daySim && firstComeOpenNow());
       if (open) return { open: true, kind: 'open', badge: dayName + ' 선착순 접수 중 (09:00~18:00)',
         title: dayName + ' · ' + (hol ? '취소분 선착순 접수 중 (목요일 공휴일 → 금요일)' : '잔여석 선착순 접수 중') + ' (일과시간 09:00~18:00)',
-        msg: dayName + ' 일과시간(09:00~18:00)에만 접수합니다. 누르는 즉시 확정되며, 수수료 입금과 현수막 실물은 ' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + '까지 입고해야 합니다. (미입고 시 자동 취소)' };
+        msg: dayName + ' 일과시간(09:00~18:00)에만 접수합니다. 누르는 즉시 확정되며, 수수료 입금과 현수막 실물은 ' + fcDueTxt() + '까지 입고해야 합니다. (미입고 시 자동 취소)' };
       return { open: false, kind: 'offhours', badge: dayName + ' · 일과시간 아님 (09:00~18:00)',
         title: dayName + ' · 일과시간(09:00~18:00)에만 접수합니다',
         msg: '잔여석 선착순 접수는 ' + dayName + ' 일과시간 09:00~18:00에만 가능합니다. 지금은 접수 시간이 아닙니다. (시연용으로 아래 [일과시간]을 눌러 접수 화면을 확인할 수 있습니다.)' };
     }
-    if (d === 5) return { open: false, kind: 'closed', badge: '금요일 · 접수 제한',
-      title: '금요일 · 잔여석 접수 제한',
-      msg: '현장 게첨 작업 준비로 인해 금요일은 잔여석 접수가 제한됩니다. 목요일 선착순 당첨분은 ' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + '까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다.' };
+    if (d === 5) return { open: false, kind: 'closed', badge: '금요일 · 취소분 선착순 접수 제한',
+      title: '금요일 · 취소분 선착순 접수 제한',
+      msg: '현장 게첨 작업 준비일이라 금요일에는 목요일 취소분 선착순 접수를 운영하지 않습니다. 미배정 잔여석은 <b>⚡ 미배정 상시접수</b>에서 요일·시간 제한 없이 계속 접수할 수 있습니다. 목요일 선착순 당첨분은 ' + fcDueTxt() + '까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다.' };
     return { open: false, kind: 'wait', badge: WEEK_DAYS[d] + '요일 · 접수 시간 아님',
       title: WEEK_DAYS[d] + '요일 · 접수 시간이 아닙니다',
       msg: '선착순 접수는 ' + fcDayTxt + ' 일과시간 <b>09:00 ~ 18:00</b>에만 운영합니다.' +
@@ -14324,6 +14403,7 @@
   function renderFirst() {
     if (!has('firstList')) return;
     if (!ui.fcStep) ui.fcStep = 1;
+    try { applyFcDueTexts(); } catch (e) { }   /* 입고 마감 날짜 표기 (r150) */
     var mx = fcMaxQty();
     if (!ui.fcQty || ui.fcQty < QTY_MIN) ui.fcQty = QTY_MIN;
     if (mx && ui.fcQty > mx) ui.fcQty = mx;
@@ -18692,7 +18772,9 @@
     var sel = ui.offSel || {};
     var qOff = String(ui.offQ || '').trim().toLowerCase();
     var offFold = offFoldState();
+    var offView = offViewNow();
     var offGroups = { normal: [], official: [], political: [] };
+    var offDongGroups = {};
     /* 공문접수도 일반 → 공문전용(저단) → 정치행정 순서 — 정치행정 2곳이 저단 사이에 끼지 않게 */
     sortByBoardKind(db.placements.filter(function (p) {
       if (p.broken) return false;
@@ -18702,24 +18784,41 @@
       var gk = boardKindOf(p) || 'normal';
       if (!offGroups[gk]) offGroups[gk] = [];
       offGroups[gk].push(p);
+      var dn = String(p.dong || '서산시');
+      if (!offDongGroups[dn]) offDongGroups[dn] = [];
+      offDongGroups[dn].push(p);
     });
     if (qOff) {
-      OFF_FOLD_DEFS.forEach(function (d) {
-        offGroups[d.k] = (offGroups[d.k] || []).filter(function (p) {
-          return ((p.name || '') + ' ' + (p.dong || '') + ' ' + (p.addr || '')).toLowerCase().indexOf(qOff) >= 0;
-        });
-      });
+      var offHit = function (p) {
+        return ((p.name || '') + ' ' + (p.dong || '') + ' ' + (p.addr || '')).toLowerCase().indexOf(qOff) >= 0;
+      };
+      OFF_FOLD_DEFS.forEach(function (d) { offGroups[d.k] = (offGroups[d.k] || []).filter(offHit); });
+      Object.keys(offDongGroups).forEach(function (dn) { offDongGroups[dn] = offDongGroups[dn].filter(offHit); });
     }
     /* 검색어가 바뀌면 결과가 있는 폴더를 펼치고, 담아 둔 게시대가 생기면 그 폴더를 펼친다 */
-    if (qOff && ui.offFoldQ !== qOff) {
-      OFF_FOLD_DEFS.forEach(function (d) { if (offGroups[d.k].length) offFold[d.k] = true; });
+    var foldQKey = qOff + '|' + offView;
+    if (qOff && ui.offFoldQ !== foldQKey) {
+      if (offView === 'dong') {
+        Object.keys(offDongGroups).forEach(function (dn) { if (offDongGroups[dn].length) offFold[offDongKey(dn)] = true; });
+      } else {
+        OFF_FOLD_DEFS.forEach(function (d) { if (offGroups[d.k].length) offFold[d.k] = true; });
+      }
     }
-    ui.offFoldQ = qOff;
+    ui.offFoldQ = foldQKey;
     var selKey = Object.keys(sel).filter(function (k) { return !!sel[k]; }).sort().join(',');
-    if (selKey && ui.offFoldSel !== selKey) {
-      OFF_FOLD_DEFS.forEach(function (d) {
-        if (offGroups[d.k].some(function (p) { return !!sel[p.id]; })) offFold[d.k] = true;
-      });
+    /* 보기를 바꾸면 그 보기에서도 담아 둔 게시대의 폴더를 열어 둔다 */
+    var foldViewChanged = ui.offFoldView !== offView;
+    ui.offFoldView = offView;
+    if (selKey && (ui.offFoldSel !== selKey || foldViewChanged)) {
+      if (offView === 'dong') {
+        Object.keys(offDongGroups).forEach(function (dn) {
+          if (offDongGroups[dn].some(function (p) { return !!sel[p.id]; })) offFold[offDongKey(dn)] = true;
+        });
+      } else {
+        OFF_FOLD_DEFS.forEach(function (d) {
+          if ((offGroups[d.k] || []).some(function (p) { return !!sel[p.id]; })) offFold[d.k] = true;
+        });
+      }
     }
     ui.offFoldSel = selKey;
     function offCardHTML(p) {
@@ -18756,15 +18855,43 @@
             ((!on && (full || adjB)) ? ' disabled' : '') + '>' + esc(btnLbl) + '</button>') +
       '</div>';
     }
-    /* 3종 접힘 폴더 — 결과가 0건인 폴더는 숨긴다 */
-    var foldsHTML = '', shownN = 0;
-    OFF_FOLD_DEFS.forEach(function (fd) {
-      var arr = offGroups[fd.k] || [];
-      if (!arr.length) return;
-      shownN += arr.length;
-      foldsHTML += offFoldHTML(fd, fd.k === 'normal' ? locCountOf(arr) : arr.length, !!offFold[fd.k],
-        '<div class="fc-list off-fc-list">' + arr.map(offCardHTML).join('') + '</div>');
-    });
+    /* 접힘 폴더 — 결과가 0건인 폴더는 숨긴다
+       · 📍 지역별(기본) = 읍면동마다 한 폴더 · 📋 구분별 = 일반·공문전용·정치행정 3폴더 */
+    var foldsHTML = '', shownN = 0, foldTotal = 0, foldOpen = 0;
+    function addFold(def, n, open, inner) {
+      foldTotal += 1;
+      if (open) foldOpen += 1;
+      foldsHTML += offFoldHTML(def, n, open, inner);
+    }
+    if (offView === 'dong') {
+      sortDongs(Object.keys(offDongGroups)).forEach(function (dn) {
+        var darr = offDongGroups[dn] || [];
+        if (!darr.length) return;
+        shownN += darr.length;
+        var dk = offDongKey(dn);
+        addFold({ k: dk, ico: '📍', label: dn }, locCountOf(darr), !!offFold[dk],
+          '<div class="fc-list off-fc-list">' + darr.map(offCardHTML).join('') + '</div>');
+      });
+    } else {
+      OFF_FOLD_DEFS.forEach(function (fd) {
+        var arr = offGroups[fd.k] || [];
+        if (!arr.length) return;
+        shownN += arr.length;
+        addFold(fd, fd.k === 'normal' ? locCountOf(arr) : arr.length, !!offFold[fd.k],
+          '<div class="fc-list off-fc-list">' + arr.map(offCardHTML).join('') + '</div>');
+      });
+    }
+    /* 보기 전환 — 실장님이 동네별로 바로 펼쳐 볼 수 있게 검색창 위에 둔다 (r150) */
+    if ($('#offViewBar')) {
+      var allOpen = foldTotal > 0 && foldOpen === foldTotal;
+      $('#offViewBar').innerHTML =
+        '<span class="ov-lab">보기</span>' +
+        '<button class="chip' + (offView === 'dong' ? ' active' : '') + '" data-offview="dong" type="button" title="게시대를 동네(읍면동)별로 펼쳐 봅니다">📍 지역(읍면동)별</button>' +
+        '<button class="chip' + (offView === 'kind' ? ' active' : '') + '" data-offview="kind" type="button" title="게시대를 일반·공문전용·정치행정 구분별로 봅니다">📋 구분별</button>' +
+        (foldTotal
+          ? '<button class="btn sm ghost ov-all" data-offfoldall="' + (allOpen ? 'close' : 'open') + '" type="button">' + (allOpen ? '▾ 전체 접기' : '📂 전체 펼치기') + '</button>'
+          : '');
+    }
     $('#offPlaces').innerHTML = shownN
       ? '<div class="bs-folds">' + foldsHTML + '</div>'
       : '<div class="empty">배정할 수 있는 게시대가 없습니다.</div>';
@@ -20705,7 +20832,7 @@
       title: '입고 마감 경과 일괄 취소(반려)',
       sub: '수 ' + dfmt(processRound().deliverBy) + ' 18:00 · 목 선착순 ' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + ' 마감 · 대상 ' + targets.length + '건',
       wide: true,
-      body: '<div class="callout warn">' + IC.alert + '<div>아래 당첨 건을 <b>자동 취소(반려)</b> 처리합니다. 수요일 추첨분은 <b>수 18:00</b>, 목요일 선착순 당첨분은 <b>금 10:00</b>까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다. 반려 사유는 <b>현수막 실물 미제출</b>로 기록되고, 해당 매는 <b>차순위 신청자</b>에게 즉시 배정하거나 <b>목요일 선착순 접수</b>로 공개됩니다.</div></div>' +
+      body: '<div class="callout warn">' + IC.alert + '<div>아래 당첨 건을 <b>자동 취소(반려)</b> 처리합니다. 수요일 추첨분은 <b>수 18:00</b>, 목요일 선착순 당첨분은 <b>' + fcDueTxt() + '</b>까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다. 반려 사유는 <b>현수막 실물 미제출</b>로 기록되고, 해당 매는 <b>차순위 신청자</b>에게 즉시 배정하거나 <b>목요일 선착순 접수</b>로 공개됩니다.</div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>접수번호</th><th>업체·단체</th><th>배정 게시대</th><th>입고 마감</th><th>입금</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
       foot: '<button class="btn ghost" data-close type="button">취소</button>' +
         '<button class="btn danger" id="btnMissedGo" type="button">' + targets.length + '건 취소(반려) 실행</button>',
@@ -20777,7 +20904,7 @@
       cancelled += 1;
       audit('미입고', a.id + ' ' + a.company + ' 미입고 자동 취소(반려) — 배정 ' + awardedOf(a) + '매 회수');
       /* 페널티 — 실제 광고주(사업자번호+연락처) 기준 차기 1개 주 회차 접수 제한 */
-      var pen = penaltyOnce(a, fc ? '금요일 10:00 미입고 자동 취소(반려)' : '수요일 18:00 미입고 자동 취소(반려)');
+      var pen = penaltyOnce(a, fc ? fcDueTxt() + ' 미입고 자동 취소(반려)' : '수요일 18:00 미입고 자동 취소(반려)');
       if (pen) penalized.push(pen.advertiser);
       var r = releaseSeatOf(a);
       r.promoted.forEach(function (c) { promoted.push(c.company); });
@@ -24410,7 +24537,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-fclive],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-fclive],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-stpick],[data-stclear],[data-stgo],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -24613,6 +24740,15 @@
     if (el.hasAttribute('data-offprev')) { goOffStep(el.getAttribute('data-offprev')); return; }
     if (el.hasAttribute('data-offstep')) { goOffStep(el.getAttribute('data-offstep')); return; }
     if (el.hasAttribute('data-offlow')) { ui.offLow = el.getAttribute('data-offlow') || ''; renderOffPanel(); return; }
+    if (el.hasAttribute('data-offview')) { ui.offView = el.getAttribute('data-offview') === 'kind' ? 'kind' : 'dong'; renderOffPanel(); return; }
+    /* 전체 펼치기/접기 — 지금 보이는 폴더를 모두 한 번에 (r150) */
+    if (el.hasAttribute('data-offfoldall')) {
+      var foldAllOpen = el.getAttribute('data-offfoldall') !== 'close';
+      var foldAllSt = offFoldState();
+      $$('#offPlaces .bs-fold').forEach(function (sec) { foldAllSt[sec.getAttribute('data-offfold')] = foldAllOpen; });
+      renderOffPanel();
+      return;
+    }
     if (el.hasAttribute('data-offday')) { ui.offDay = el.getAttribute('data-offday') || ''; renderOffPanel(); return; }
     if (el.hasAttribute('data-offnearok')) {
       /* 초인접 확인 모달 — [확인]을 눌러야만 선택한다 (2026-12-05 김재봉 님 지시) */
@@ -24717,7 +24853,7 @@
     if (el.hasAttribute('data-thuholy')) {
       var nextOn = !isThuHoliday();
       setThuHoliday(nextOn);
-      toast(nextOn ? '이번 주 목요일을 공휴일로 설정했습니다. 취소분 선착순은 금요일, 입고 마감은 금요일 14:00입니다.' : '목요일 공휴일 설정을 해제했습니다.');
+      toast(nextOn ? '이번 주 목요일을 공휴일로 설정했습니다. 취소분 선착순은 금요일, 입고 마감은 ' + fcDueTxt() + '입니다.' : '목요일 공휴일 설정을 해제했습니다.');
       return;
     }
     if (el.hasAttribute('data-democal')) { openDemoCal(); return; }
@@ -25081,10 +25217,21 @@
       }
       bookLive(el.getAttribute('data-livebook')); return;
     }
+    if (el.hasAttribute('data-stpick')) { toggleStBasket(el.getAttribute('data-stpick') || ''); return; }
+    if (el.hasAttribute('data-stclear')) { clearStBasket(); toast('담은 게시대를 모두 비웠습니다.'); return; }
+    if (el.hasAttribute('data-stgo')) {
+      var stHref = stBasketHref(el.getAttribute('data-stgo') || '');
+      if (!stHref) { toast('담은 게시대가 없습니다 — [+ 담기]로 먼저 담아 주세요.', true); return; }
+      closeModal();
+      goPage(stHref);
+      return;
+    }
     if (el.hasAttribute('data-fclive')) {
       var fcpId = el.getAttribute('data-fclive') || '';
-      /* 취소분 선착순 접수일(목요일 · 공휴일이면 금요일)에는 취소분 페이지로 바로 연결 */
-      goPage((fcIsOpenDay() ? 'first.html' : 'remain.html') + '?place=' + encodeURIComponent(fcpId));
+      /* 진행 주간 잔여석은 ⚡ 미배정 상시접수(remain.html)에서 담는다 (r150 버그 수정)
+         · first.html(취소분 선착순)은 '취소분(회수 면)'만 보므로 잔여석 링크로 넘기면
+           "지금은 잔여 면이 없어 3단계에 담지 못했습니다"로 실패했다 */
+      goPage('remain.html?place=' + encodeURIComponent(fcpId));
       return;
     }
   }
@@ -25865,6 +26012,25 @@
          이미 게첨이 끝난 지난 주차 링크만 무시한다. */
       if (ws >= weekStartOf(getNowISO())) { ui.applyWeek = ws; ui.calMonth.apply = ws.slice(0, 7); }
     }
+    /* ── 게시대 현황의 [담은 게시대 N개소 · 추첨 접수하기] → apply.html?places=P01,P02&week=…
+       여러 곳을 한 번에 1지망으로 담고 신청 수량도 N매로 맞춘다 (r150 · 2026-12-11) */
+    var multi = String(paramOf('places') || '').trim();
+    if (multi) {
+      var mIds = multi.split(',').map(function (s2) { return s2.trim(); }).filter(function (id2) {
+        var p2 = placementById(id2);
+        return !!p2 && !p2.broken && boardKindOf(p2) === 'normal';
+      });
+      if (mIds.length) {
+        ui.ranks = { 1: mIds.slice(), 2: [], 3: [] };
+        ui.rank = 1;
+        ui.step = 1;
+        ui.designatedOnly = false;
+        var mQty = Math.max(QTY_MIN, Math.min(QTY_MAX, Math.min(qtyCapNow() || QTY_MAX, mIds.length)));
+        if ($('#applyQty')) $('#applyQty').value = String(mQty);
+        toast('게시대 현황에서 담은 ' + mIds.length + '개소를 1지망으로 담아 두었습니다 — 신청 수량을 ' + mQty + '매로 맞춰 두었습니다.');
+        return true;
+      }
+    }
     var pid = String(paramOf('place') || '').trim();
     if (!pid) return false;
     var p = placementById(pid);
@@ -26160,16 +26326,29 @@
       /* 부족 당첨 → 부족분 채우기로 넘어온 경우 (remain.html?shortage=N&fromApp=…) */
       try { initShortageFromUrl(); } catch (e) { }
       if (currentMember() || ui.guestAck) maybeShowApplyWarning(false);
-      var livePlaceParam = paramOf('place');
-      if (livePlaceParam && (PAGE === 'remain' || PAGE === 'first') && placementById(livePlaceParam)) {
-        var lp = placementById(livePlaceParam);
-        if (fcLeftOf(lp) > 0) {
-          ui.fcQty = QTY_MIN;
-          ui.fcPicks = [lp.id];
+      var livePlaceParam = String(paramOf('places') || paramOf('place') || '').trim();
+      if (livePlaceParam && (PAGE === 'remain' || PAGE === 'first')) {
+        var wantIds = livePlaceParam.split(',').map(function (s2) { return s2.trim(); }).filter(Boolean);
+        /* 미배정 상시접수는 '진행 주간 잔여 면'을 보는 창구 — 넘어온 게시대가 그 주에 있으면 그 주로 맞춘다
+           (r150 — 게시대 현황 [잔여석 접수]가 first.html로 가서 실패하던 문제 수정) */
+        if (PAGE === 'remain' && wantIds.length) { ui.fcWeek = weekStartOf(CUR.start); renderFirst(); }
+        var gotPicks = [], missNames = [];
+        wantIds.forEach(function (id2) {
+          var lp2 = placementById(id2);
+          if (!lp2) return;
+          if (fcLeftOf(lp2) > 0) gotPicks.push(lp2.id);
+          else missNames.push(lp2.name);
+        });
+        if (gotPicks.length) {
+          ui.fcQty = Math.max(QTY_MIN, Math.min(QTY_MAX, gotPicks.length));
+          ui.fcPicks = gotPicks.slice();
           renderFirst();
-          toast(lp.name + ' — 3단계에 미리 담아 두었습니다. 1단계부터 접수해 주세요.');
-        } else {
-          toast(lp.name + ' — 지금은 잔여 면이 없어 3단계에 담지 못했습니다.', true);
+          toast(gotPicks.length > 1
+            ? '게시대 ' + gotPicks.length + '개소를 3단계에 미리 담아 두었습니다 — 신청 수량도 ' + gotPicks.length + '매로 맞췄습니다. 1단계부터 접수해 주세요.'
+            : (placementById(gotPicks[0]).name + ' — 3단계에 미리 담아 두었습니다. 1단계부터 접수해 주세요.'));
+          if (missNames.length) toast(missNames.slice(0, 2).join('·') + ' — 지금은 잔여 면이 없어 담지 못했습니다.', true);
+        } else if (missNames.length) {
+          toast(missNames[0] + ' — 지금은 잔여 면이 없어 3단계에 담지 못했습니다.', true);
         }
       }
     } else if (PAGE === 'mypage') {
@@ -26198,6 +26377,8 @@
     try { setTimeout(maybeShowApprovalPopup, 600); } catch (e) { }
     /* 한 주 쉬어가기(2회 연속 불가) 공지 — 정책 OFF면 감춘다 */
     try { applySkipWeekNotices(); } catch (e) { }
+    /* 취소분 선착순 입고 마감 — 정적 안내문에 "12.11(금) 10:00" 처럼 날짜를 채운다 (r150) */
+    try { applyFcDueTexts(); } catch (e) { }
     save();
   }
 

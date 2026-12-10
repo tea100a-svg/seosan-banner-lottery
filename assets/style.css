@@ -2392,6 +2392,26 @@ body[data-page="apply"] .plrow .pl-tag,.fc-item .tag{font-size:10px;padding:1px 
 #offPlaces.off-folds{max-height:620px;overflow:auto;padding:2px}
 #offPlaces.off-folds .bs-folds{gap:8px}
 #offPlaces .off-fc-list{max-height:none;border:0;background:transparent;padding:0}
+/* r150 — 공문 접수 게시대 선택: 📍 지역(읍면동)별 ↔ 📋 구분별 보기 전환 + 전체 펼치기
+   (2026-12-11 김재봉 님 지시 — 10년 만에 복귀한 공문접수실무자용) */.off-view-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.off-view-bar .ov-lab{font-size:12px;font-weight:800;color:var(--muted);margin-right:1px}
+.off-view-bar .chip{padding:6px 12px;font-size:12.5px}
+.off-view-bar .ov-all{margin-left:auto;height:28px;min-height:28px;padding:4px 11px;font-size:11.5px;border-radius:8px}
+#offPlaces .bs-fold[data-offfold^="d-"] .bs-fold-head{background:linear-gradient(180deg,#f8fcff,#eaf4fe)}
+#offPlaces .bs-fold[data-offfold^="d-"].open .bs-fold-head{background:linear-gradient(180deg,#eef7ff,#dcecfd)}
+@media (max-width:720px){.off-view-bar .ov-all{margin-left:0}}
+/* r150 — 게시대 현황(status.html) 여러 게시대 담기 바 — 목록을 내려도 화면 아래에 붙어 있다 */
+.st-basket{position:sticky;bottom:10px;z-index:30;margin:14px 0 0}
+.st-basket[hidden]{display:none}
+.st-basket .stb-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(180deg,#0f2f63,#0b2550);color:#fff;border-radius:14px;padding:11px 14px;box-shadow:0 10px 26px rgba(10,28,51,.28)}
+.st-basket .stb-ico{font-size:18px;line-height:1}
+.st-basket .stb-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.st-basket .stb-txt b{font-size:14px;font-weight:800;color:#fff}
+.st-basket .stb-txt small{font-size:11.5px;color:#b7cbe8}
+.st-basket .stb-sp{flex:1 1 auto}
+.st-basket .btn.ghost{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);color:#e8f1ff}
+.st-basket .btn.primary{background:#f2c14e;border-color:#f2c14e;color:#3a2a00;font-weight:800}
+@media (max-width:640px){.st-basket .stb-sp{display:none}.st-basket .stb-in{gap:8px}.st-basket .btn.sm{padding:6px 10px;font-size:11.5px}}
 
 /* 게시대 상세 모달 — 1주 / 4주 게시현황 · 날짜 선택 (2026-11-26) */
 .pd-sched-box{border:1px solid var(--line);border-radius:12px;background:#fbfcfe;padding:12px 13px;margin:12px 0 14px}
