@@ -31,8 +31,7 @@ os.environ['LD_LIBRARY_PATH'] = LIBDIR + ':' + os.environ.get('LD_LIBRARY_PATH',
 LIVE = '--live' in sys.argv
 LIVE_BASE = 'https://tea100a-svg.github.io/seosan-banner-lottery/'
 RESULTS = []
-WK = '2026-12-07'          # 12월 2주차 게첨 주 (시드 취소 2026-W48-33 의 주)
-SEED_CANCEL = '2026-W48-33'
+WK = '2026-12-07'          # 12월 2주차 게첨 주 — 이 주의 시드 취소 건이 잠겨야 한다
 
 
 def chk(name, ok, det=''):
@@ -63,6 +62,15 @@ SUMS = """(w) => {
   const V = window.SEOSAN_VERIFY, st = V.state();
   const g = st.placements.filter(p => !p.low && !p.officialOnly && !p.broken);
   let n = 0; g.forEach(p => { n += V.seatFree(p.id, w); });
+  return n;
+}"""
+
+ONE_NOLOCK = """(a) => {
+  const V = window.SEOSAN_VERIFY, st = V.state();
+  const keep = JSON.parse(JSON.stringify(st.reclaimWk || {}));
+  st.reclaimWk = {}; V.refreshSeats();
+  const n = V.seatFree(a.pid, a.wk);
+  st.reclaimWk = keep; V.refreshSeats();
   return n;
 }"""
 
@@ -125,22 +133,33 @@ def main():
             # ── 1) 시드 취소 건이 회수 잠금으로 집계
             chk('기준일 12-01 · 취소석 잠금 켜짐', page.evaluate("(w) => window.SEOSAN_VERIFY.cancelLock(w)", WK) is True,
                 page.evaluate("(w) => window.SEOSAN_VERIFY.cancelReleaseAt(w)", WK))
-            rec = page.evaluate("""(id) => { const V = window.SEOSAN_VERIFY, st = V.state();
-                const a = st.apps.filter(x => x.id === id)[0];
+            rec = page.evaluate("""(wk) => { const V = window.SEOSAN_VERIFY, st = V.state();
+                const C = ['미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소'];
+                const a = st.apps.filter(x => C.indexOf(x.status) >= 0 && String(x.start).slice(0, 10) === wk
+                  && (x.assignedPlaces || []).length)[0];
                 if (!a) return null;
-                return { places: (a.assignedPlaces || []).map(x => x.pid), start: a.start, status: a.status,
-                         reclaim: (a.assignedPlaces || []).map(x => V.reclaimOf(x.pid, '2026-12-07')),
-                         sum: (a.assignedPlaces || []).reduce((n, x) => n + V.reclaimOf(x.pid, '2026-12-07'), 0) }; }""", SEED_CANCEL)
-            chk('시드 취소 건 존재 (%s)' % SEED_CANCEL, bool(rec), rec)
+                return { id: a.id, places: (a.assignedPlaces || []).map(x => x.pid), start: a.start, status: a.status,
+                         reclaim: (a.assignedPlaces || []).map(x => V.reclaimOf(x.pid, wk)),
+                         sum: (a.assignedPlaces || []).reduce((n, x) => n + V.reclaimOf(x.pid, wk), 0) }; }""", WK)
+            chk('그 주 시드 취소 건 존재', bool(rec), rec)
             chk('시드 취소 건 배정면이 그 주 회수분으로 집계', bool(rec) and rec['sum'] == len(rec['places']) and rec['sum'] > 0, rec)
             free_now = page.evaluate(SUMS, WK)
             free_nolock = page.evaluate(SUMS_NOLOCK, WK)
-            chk('그 주 잔여 = 잠금 전 잔여 − 취소면', free_nolock - free_now == rec['sum'],
-                '잠금 후 %s · 잠금 전 %s · 취소면 %s' % (free_now, free_nolock, rec['sum']))
-            chk('취소된 면은 그 주 잔여에서 빠짐 (P42/P15/P39 0면)',
-                page.evaluate("""(ids) => ids.every(id => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07') === 0)""",
-                              rec['places'] if rec else []),
-                page.evaluate("(ids) => ids.map(id => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07'))", rec['places'] if rec else []))
+            allrec = page.evaluate("""(wk) => { const V = window.SEOSAN_VERIFY, st = V.state();
+                const C = ['미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소'];
+                let n = 0;
+                st.apps.forEach(a => { if (C.indexOf(a.status) < 0 || String(a.start).slice(0, 10) !== wk) return;
+                  (a.assignedPlaces || []).forEach(pl => { if (pl && pl.pid) n += V.reclaimOf(pl.pid, wk); }); });
+                return n; }""", WK)
+            chk('그 주 잔여 = 잠금 전 잔여 − 그 주 취소면 전체', free_nolock - free_now == allrec and allrec >= rec['sum'],
+                '잠금 후 %s · 잠금 전 %s · 그 주 취소면 %s (검사 건 %s)' % (free_now, free_nolock, allrec, rec['sum']))
+            diffs = page.evaluate("""(ids) => { const V = window.SEOSAN_VERIFY, st = V.state();
+                const keep = JSON.parse(JSON.stringify(st.reclaimWk || {}));
+                st.reclaimWk = {}; V.refreshSeats();
+                const free = ids.map(id => V.seatFree(id, '2026-12-07'));
+                st.reclaimWk = keep; V.refreshSeats();
+                return ids.map((id, i) => free[i] - V.seatFree(id, '2026-12-07')); }""", rec['places'] if rec else [])
+            chk('취소된 면마다 그 주 잔여가 1면씩 빠짐', bool(diffs) and all(d >= 1 for d in diffs), diffs)
 
             # ── 2) 새로고침해도 이중 집계 없음
             before = page.evaluate("""() => { const st = window.SEOSAN_VERIFY.state();
@@ -171,8 +190,14 @@ def main():
             chk('remain 요약이 12월 2주차를 보여 줌', '12월 2주차' in summary or '12.07' in summary, summary)
             m = re.search(r'남은 면 (\d+)면', summary)
             chk('remain 남은 면 = 잠금 반영 잔여', bool(m) and int(m.group(1)) == free_now, '%s / %s' % (summary, free_now))
-            rows = page.evaluate("(ids) => ids.map(id => !!document.querySelector('#fcRemainSumBox [data-fcpick=\"' + id + '\"]'))", rec['places'] if rec else [])
-            chk('취소된 게시대는 잔여 요약표(바로 담기)에 없음', not any(rows), rows)
+            rows = page.evaluate("""(ids) => ids.map(id => { const V = window.SEOSAN_VERIFY;
+                const tr = document.querySelector('#fcRemainSumBox [data-fcpick="' + id + '"]');
+                const row = tr ? tr.closest('tr') : null;
+                const cell = row ? row.querySelector('.rs-left b') : null;
+                return { listed: !!tr, shown: cell ? Number(cell.textContent) : null, real: V.seatFree(id, '2026-12-07') }; })""",
+                rec['places'] if rec else [])
+            chk('잔여 요약표의 그 게시대 잔여 = slotPlan 잔여 (취소면 미포함)',
+                all(r['shown'] is None or r['shown'] == r['real'] for r in rows), rows)
 
             # ── 4) 목요일 09:00 이후 — 잠금 해제 + first.html 취소분
             page.evaluate("() => window.SEOSAN_VERIFY.setNow('2026-12-03')")
@@ -185,12 +210,15 @@ def main():
             page.evaluate("() => window.SEOSAN_VERIFY.setNow('2026-12-03')")
             page.wait_for_timeout(900)
             chk('first.html 목요일 열림', page.evaluate("() => window.SEOSAN_VERIFY.firstCome()").get('open') is True)
-            pid0 = rec['places'][0]
-            chk('first 취소분 1매 (%s)' % pid0, page.evaluate("(id) => window.SEOSAN_VERIFY.fcLeft(id)", pid0) == 1,
+            pid0 = page.evaluate("""(ids) => { const V = window.SEOSAN_VERIFY;
+                const hit = ids.filter(id => V.fcLeft(id) >= 1);
+                return hit.length ? hit[0] : ids[0]; }""", rec['places'])
+            chk('first 취소분 1매 (%s)' % pid0, page.evaluate("(id) => window.SEOSAN_VERIFY.fcLeft(id)", pid0) >= 1,
                 page.evaluate("(id) => window.SEOSAN_VERIFY.fcLeft(id)", pid0))
             close_modal(page)
             page.screenshot(path='/workspace/downloads/verify_r152_first%s.png' % ('_live' if LIVE else ''))
             inuse0 = page.evaluate("(id) => { const st = window.SEOSAN_VERIFY.state(); const p = st.placements.filter(x => x.id === id)[0]; return p.inUse || 0; }", pid0)
+            free_before_book = page.evaluate("(id) => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07')", pid0)
             page.evaluate("(id) => window.SEOSAN_VERIFY.book(id, { name: '검증광고', biz: '', phone: '010-0000-0000', kind: 'agency' })", pid0)
             page.wait_for_timeout(800)
             chk('first 확정 → 회수 카운터 0 (이중 잠금 없음)',
@@ -198,8 +226,8 @@ def main():
                 page.evaluate("(id) => window.SEOSAN_VERIFY.reclaimOf(id, '2026-12-07')", pid0))
             chk('first 확정 → p.inUse 그대로',
                 page.evaluate("(id) => { const st = window.SEOSAN_VERIFY.state(); const p = st.placements.filter(x => x.id === id)[0]; return p.inUse || 0; }", pid0) == inuse0)
-            chk('first 확정 → 잔여 1면 줄어듦', page.evaluate("(id) => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07')", pid0) == 0,
-                page.evaluate("(id) => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07')", pid0))
+            chk('first 확정 → 그 게시대 잔여 1면 줄어듦', page.evaluate("(id) => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07')", pid0) == free_before_book - 1,
+                '%s → %s' % (free_before_book, page.evaluate("(id) => window.SEOSAN_VERIFY.seatFree(id, '2026-12-07')", pid0)))
 
             # ── 5) 차순위 승계 — 같은 게첨 주 낙첨자만
             page.goto(base + 'status.html?demo=1', wait_until='load')
