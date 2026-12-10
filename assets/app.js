@@ -4439,10 +4439,9 @@
   }
   function weekFreeOnPlaces(start) {
     var s = weekStartOf(start), n = 0;
-    db.placements.forEach(function (p) {
-      if (p.broken) return;
-      n += Math.max(0, p.cap - weekAssignedSeatsOf(p.id, s) - slotBlockCount(p));
-    });
+    /* r151 — 정원·배정에서 다시 더하지 않고, 화면 카드와 같은 slotPlan(그 주).free 를 센다
+       (취소 회수분이 목요일 전에 잠기는지·목요일 뒤 풀리는지가 합계에도 그대로 반영된다) */
+    db.placements.forEach(function (p) { n += weekFreeSeats(p.id, s); });
     return n;
   }
   /* 그 주 전체 요약 — 접수 건수 · 신청 매수 · 배정 매수 · 공문 배정 · 잔여 */
@@ -4600,6 +4599,7 @@
       if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) localStorage.setItem(DEMO_NOW_KEY, iso);
       else localStorage.removeItem(DEMO_NOW_KEY);
     } catch (e) { }
+    seatCacheClear();   /* 시연 기준일이 바뀌면 회수분 잠금(목요일 09:00)도 달라진다 (r151) */
     /* r146 — 시연 기준일을 바꾸면 게시 중인 주·접수 회차·기본 주차가 그 날짜로 함께 바뀐다 */
     try { realignCalendar(); } catch (e) { }
     renderDemoNowBar();
@@ -5704,12 +5704,19 @@
     }
     return '';
   }
+  /* ── 슬롯 계산 캐시 (r151) — 잔여석을 한 기준(slotPlan)으로 보여 주면서 화면마다 다시 세지 않게
+     · save()(데이터 변경)·시연 기준일 변경 때 비운다. */
+  var SEAT_PLAN_CACHE = {};
+  function seatCacheClear() { SEAT_PLAN_CACHE = {}; }
   /* 슬롯 한 칸의 현재 상태 — 현황 격자·미니 피커·검증이 함께 씁니다 */
   function slotPlan(pid, week) {
+    var wk0 = weekStartOf(week || activeWeekStart());
+    var ck = String(pid) + '|' + wk0;
+    if (SEAT_PLAN_CACHE[ck]) return SEAT_PLAN_CACHE[ck];
     var p = boardById(pid);
-    var wk = weekStartOf(week || activeWeekStart());
+    var wk = wk0;
     var codes = slotCodeListOf(p);
-    var o = { p: p, week: wk, codes: codes, post: {}, remove: {}, free: [], count: { official: 0, app: 0 } };
+    var o = { p: p, week: wk, codes: codes, post: {}, remove: {}, free: [], count: { official: 0, app: 0, lock: 0 } };
     if (!p) return o;
     /* 고장·설치불가 단수만 빈 자리에서 제외 — 풀가림은 '확인 후 선택' 가능한 자리로 남긴다 */
     var order = slotOrderOf(p);
@@ -5753,6 +5760,18 @@
         o.count.app += 1;
       });
     });
+    /* 2-b) 취소·회수분 잠금 (r151) — 그 주 회수분은 목요일 09:00 선착순 창구가 열리기 전까지
+          '점유'로 잡아 두어 미배정 상시접수(remain)·현황 잔여로 새지 않게 한다.
+          창구가 열린 뒤에는 잔여로 풀리고, 실제 판매(선착순확정)만 자리를 채운다. */
+    if (cancelLockOn(wk)) {
+      var lockN = reclaimCountOf(pid, wk);
+      while (lockN > 0 && free.length) {
+        var lc = free[0]; take(lc);
+        o.post[lc] = { kind: 'lock', slot: lc };
+        o.count.lock += 1;
+        lockN -= 1;
+      }
+    }
     /* 3) 지난 회차 게시분(회수 대상) — 같은 자리(단)끼리 짝이 되도록 따로 채웁니다 */
     var remFree = codes.slice();
     db.apps.forEach(function (a) {
@@ -5766,6 +5785,7 @@
       });
     });
     o.free = free.slice();
+    SEAT_PLAN_CACHE[ck] = o;
     return o;
   }
   /* 슬롯 한 칸의 지금 상태 — 현황 격자·미니 피커·검증이 함께 씁니다
@@ -5833,6 +5853,7 @@
       }
       if (it && it.kind === 'official') { map[s.code] = { k: 'official', label: '공문 우선배정', off: true, item: it,
         copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return; }
+      if (it && it.kind === 'lock') { map[s.code] = { k: 'locked', label: '취소 회수 · 목요일 09:00 공개', off: true, item: it }; return; }
       if (it && it.kind === 'app') { map[s.code] = { k: 'confirmed', label: '이번 회차 확정', off: true, item: it,
         copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return; }
       if (usable > 0) { usable -= 1; map[s.code] = { k: 'free', label: '빈 칸 (가능)', off: false, rivals: rivalCount(p.id, s.code, wk) }; return; }
@@ -7940,6 +7961,7 @@
 
   function save() {
     weekAggReset();
+    seatCacheClear();   /* r151 — 잔여석(slotPlan) 계산 캐시도 함께 비운다 */
     try {
       var copy = JSON.parse(JSON.stringify(db));
       /* 시안 저장 (r134) — 원본 dataURL(preview)은 localStorage 에 넣지 않는다(전용 저장 공간에 보관).
@@ -8230,8 +8252,62 @@
      6. 게시대 현황
      --------------------------------------------------------------- */
   function remainOf(p) { return Math.max(0, p.cap - (p.inUse || 0) - officialSeatsOf(p.id)); }
-  function reclaimedOf(p) { return (db.reclaimed && db.reclaimed[p.id]) || 0; }
+  /* ── 회수(취소)분 · 주차별 관리 (r151 · 2026-12-11 애플파이 보고) ──────────────────
+     · 예전에는 db.reclaimed[pid] 한 칸뿐이라 **지난 주 회수분이 다음 주 목요일 창구에 얹혔다**.
+     · 이제 db.reclaimWk['게첨주'][pid] 로 주차를 나눠 센다 — 지난 주 회수분은 그 주에만 남는다.
+     · 그 주 회수분은 목요일 09:00 선착순 창구가 열리기 전까지 slotPlan 점유로 잡혀
+       미배정 상시접수(remain)·현황 잔여로 새지 않는다. */
+  var CANCELED_SEAT_STATUS = ['미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소'];
+  function stampNow() {
+    var d = getNow();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function reclaimStore() { if (!db.reclaimWk || typeof db.reclaimWk !== 'object') db.reclaimWk = {}; return db.reclaimWk; }
+  function reclaimCountOf(pid, week) {
+    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), m = store[wk] || {};
+    return Math.max(0, Number(m[pid]) || 0);
+  }
+  function reclaimAdd(pid, week, n) {
+    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), add = Number(n) || 1;
+    if (!store[wk]) store[wk] = {};
+    store[wk][pid] = Math.max(0, (Number(store[wk][pid]) || 0) + add);
+  }
+  function reclaimAll(pid) {
+    var store = reclaimStore(), n = 0;
+    Object.keys(store).forEach(function (w) { n += Math.max(0, Number((store[w] || {})[pid]) || 0); });
+    return n;
+  }
+  function reclaimTake(pid, week, n) {
+    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), take = Number(n) || 1;
+    if (store[wk] && store[wk][pid]) store[wk][pid] = Math.max(0, Number(store[wk][pid]) - take);
+  }
+  /* 예전 저장분 호환 (r151) — db.reclaimed[pid] 한 칸짜리 카운터를 이번 회차(게첨 주) 회수분으로 옮긴다.
+     · 한 번만 옮긴다(db.reclaimMigrated). 이후 회수·소진은 db.reclaimWk 에서만 센다. */
+  function migrateReclaimWeeks() {
+    if (!db.reclaimWk || typeof db.reclaimWk !== 'object') db.reclaimWk = {};
+    if (db.reclaimMigrated) return false;
+    var wk = processWeek();
+    var src = (db.reclaimed && typeof db.reclaimed === 'object') ? db.reclaimed : {};
+    Object.keys(src).forEach(function (pid) {
+      var n = Number(src[pid]) || 0;
+      if (!(n > 0) || !boardById(pid)) return;
+      if (!db.reclaimWk[wk]) db.reclaimWk[wk] = {};
+      db.reclaimWk[wk][pid] = Math.max(Number(db.reclaimWk[wk][pid]) || 0, n);
+    });
+    db.reclaimMigrated = 1;
+    return true;
+  }
+  /* 회수분이 풀리는 순간 — 게첨 주 월요일 4일 전(목) 09:00 = 그 회차 firstComeDate */
+  function cancelReleaseAt(week) { return addDays(weekStartOf(week || processWeek()), -4) + ' 09:00'; }
+  function cancelLockOn(week) { return stampNow() < cancelReleaseAt(week); }
+  function reclaimedOf(p) { return reclaimCountOf(p && p.id, processWeek()); }
   function freeOf(p) { return remainOf(p) + reclaimedOf(p); }
+  /* 그 게첨 주의 실제 빈 자리 — 현황 카드·합계·미배정 상시접수·취소분 선착순이 **같은 값**을 쓴다 (r151) */
+  function weekFreeSeats(pid, week) {
+    var p = boardById(pid);
+    if (!p || p.broken) return 0;
+    return slotPlan(p.id, weekStartOf(week || activeWeekStart())).free.length;
+  }
   /* 가용 면 — 고장(수리중) 게시대는 0 (접수·선착순·추첨 모두 제외) */
   /* 가용 면의 바탕 — 고장·설치불가 단수만 뺀 수 */
   function availCoreOf(p) {
@@ -9092,10 +9168,13 @@
     syncWeekSelectEl($('#statusWeekSelect'), $('#statusWeekBadge'), $('#btnStatusWeekNow'), wk);
     var ws = weekStatsOf(wk);
     var caps = 0, left = 0, capAvail = 0;
+    /* r151 — 화면 잔여석을 한 기준으로: 그 주 실제 빈 자리(slotPlan.free)를 그대로 쓴다
+       (카드·미배정 상시접수·취소분 선착순·합계가 같은 숫자를 보도록) */
     db.placements.forEach(function (p) {
       caps += p.cap;
-      if (!p.broken) capAvail += Math.max(0, p.cap - slotDownCount(p));   /* 단수 고장·풀가림 면 제외 */
-      left += availOf(p);
+      var fr = weekFreeSeats(p.id, wk);
+      if (!p.broken) capAvail += fr;
+      left += fr;
     });
     var bkN = brokenCount();
     var appsR = ws.apps;
@@ -13925,10 +14004,10 @@
   function applicantKind() { var m = currentMember(); return (m && m.type === 'agency') ? 'agency' : 'general'; }
   function liveWeekOpenNow() { return todayISO() <= CUR.end; }
   /* 진행 중 주간 잔여 면 — 그 주(11.23~11.29) 확정·공문 배정을 뺀 실제 빈 칸 수 */
+  /* 진행 중 주간 잔여 면 — 그 주 실제 빈 칸(slotPlan) 수 */
   function liveAvailOf(p) {
     if (!p || p.broken) return 0;
-    var plan = slotPlan(p.id, CUR.start);
-    return Math.max(0, plan.free.length);
+    return weekFreeSeats(p.id, CUR.start);
   }
   function liveLeftTotal() {
     /* 카드·요약·안내문이 같은 수치를 쓰도록 주간 요약에서 가져온다 (r131 H1) */
@@ -14111,8 +14190,9 @@
   /* 지금 창구(진행 중 주간 / 목요일 선착순)에서 이 게시대에 남은 면 */
   function fcLeftOf(p) {
     if (!p || p.broken || slotAllDown(p) || !fcBoardOk(p)) return 0;
-    if (fcPageRemain()) return slotPlan(p.id, fcWeek()).free.length;   /* 선택한 게첨 주의 미배정 잔여 면 */
-    return Math.min(fcCancelSeatsOf(p), fcAvailOf(p));         /* 취소분(회수·취소 배정)만 */
+    if (fcPageRemain()) return weekFreeSeats(p.id, fcWeek());   /* 선택한 게첨 주의 미배정 잔여 면 */
+    /* 취소분 선착순 — 그 회차 회수분 중 실제로 비어 있는 자리만 */
+    return Math.min(fcCancelSeatsOf(p), weekFreeSeats(p.id, processWeek()));
   }
   /* ── remain.html — 1단계 게첨 희망 날짜(주차) 선택 (2026-11-23 김재봉 님 지시) ──
      "미배정 접수는 날짜선택이 첫 페이지에 만들어줘." — 이번 주 진행 중 주간 / 다음 주 이후 잔여석 */
@@ -14191,6 +14271,9 @@
       if (it && it.kind === 'official') {
         map[c] = { k: 'official', label: '공문 우선배정', off: true, item: it, copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return;
       }
+      if (it && it.kind === 'lock') {
+        map[c] = { k: 'locked', label: '취소 회수 · 목요일 09:00 공개', off: true, item: it }; return;
+      }
       if (it && it.kind === 'app') {
         map[c] = { k: 'confirmed', label: '이번 회차 확정', off: true, item: it, copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return;
       }
@@ -14246,10 +14329,11 @@
   }
   function fcPickedSlotOf(pid) { return (ui.fcSlots && ui.fcSlots[pid]) || ''; }
   function fcCancelSeatsOf(p) {
-    var n = reclaimedOf(p);
+    /* r151 — 그 회차(게첨 주) 회수분만 센다 (예전에는 주차 없는 카운터라 지난 주 회수분까지 얹혔다) */
     var wk = processWeek();
+    var n = reclaimCountOf(p.id, wk);
     db.apps.forEach(function (a) {
-      if (!a || ['미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소'].indexOf(a.status) < 0) return;
+      if (!a || CANCELED_SEAT_STATUS.indexOf(a.status) < 0) return;
       if (weekStartOf(a.start || ROUND.postStart) !== wk) return;
       awardedPlacesOf(a).forEach(function (pl) { if (pl && pl.pid === p.id) n += 1; });
     });
@@ -15107,11 +15191,9 @@
       var p = placementById(pid);
       if (!p) return;
       if (ui.fcCover && ui.fcCover[pid]) delete ui.fcCover[pid];
-      /* 목요일 선착순분은 잔여 면(inUse)을 직접 차감하고, 진행 중 주간은 그 주 슬롯 계산에 그대로 반영된다 */
-      if (!live) {
-        if (reclaimedOf(p) > 0) db.reclaimed[p.id] = reclaimedOf(p) - 1;
-        else p.inUse = Math.min(p.cap, p.inUse + 1);
-      }
+      /* r151 — 자리 점유는 위 apps 기록(선착순확정)에서 자동으로 잡힌다.
+         회수분을 팔았으면 그 회차 회수 카운터만 줄이고, p.inUse(이번 주 점유)는 건드리지 않는다. */
+      if (!live) reclaimTake(p.id, wkStart, 1);
     });
     audit(live ? '진행주간' : '선착순', id + ' ' + placeNamesTxt(picks, 3) + ' ' + v.qty + '매 접수 확정 (광고주 ' + v.advertiser + ' · ' +
       (live ? '진행 중 주간 ' + dstr(wkStart) + '~' + dstr(addDays(wkStart, 6)) + ' · ' + (v.kind === 'agency' ? '광고사 직접 설치' : '광고사 의뢰 · 일반인 직접설치 금지')
@@ -15311,7 +15393,7 @@
   function doBookFirst(id, adv) {
     var p = placementById(id);
     var st = firstComeState();
-    if (placeBlocked(p) || !st.open || fcAvailOf(p) <= 0) { toast('지금은 잔여석 접수 시간이 아니거나 고장·풀가림 게시대입니다.', true); return null; }
+    if (placeBlocked(p) || !st.open || fcLeftOf(p) <= 0) { toast('지금은 잔여석 접수 시간이 아니거나 고장·풀가림 게시대입니다.', true); return null; }
     adv = adv || { name: '재봉기획', biz: '', phone: '010-0000-0000' };
     var pen = activePenaltyFor(adv);
     if (pen) {
@@ -15325,8 +15407,11 @@
       toast('택1 제한 — 이번 회차에 ' + adjBlk.name + josa(adjBlk.name, '이가') + ' 확정되어 ' + adjBlk.no + ' 구역의 두 게시대를 함께 신청할 수 없습니다. ' + p.name + josa(p.name, '은는') + ' 예약할 수 없습니다.', true);
       return null;
     }
+    /* r151 — 취소분 선착순은 **이번 주 추첨·입고 주간이 만든 다음 주 게시분**(processWeek)을 판다.
+       예전에는 ROUND.postStart(접수 중인 2주 뒤 회차)로 기록되어, 다음 주 자리를 팔고 엉뚞한 주 잔여가 줄었다. */
+    var wkFirst = processWeek();
     var app = {
-      id: nextAppNo(ROUND.id), round: ROUND.id, company: '재봉기획',
+      id: nextAppNo(weekRoundId(wkFirst)), round: weekRoundId(wkFirst), week: wkFirst, company: '재봉기획',
       owner: '김재봉', phone: '010-0000-0000',
       appType: 'agency', advertiser: adv.name, advertiserBiz: adv.biz || '', advertiserPhone: adv.phone || '010-0000-0000',
       license: adv.license || '', licenseNo: adv.licenseNo || '',
@@ -15334,7 +15419,7 @@
       priority1: [p.id], priority2: [], priority3: [], designatedOnly: false,
       p1: p.id, p2: '', p3: '',
       eco: true, status: '선착순확정', text: '선착순 예약 (문구는 사무국 확인)',
-      appliedAt: nowStamp(), start: ROUND.postStart, days: 7,
+      appliedAt: nowStamp(), start: wkFirst, days: 7,
       file: null, preview: null, mine: true, paid: false, firstCome: true,
       delivered: false, deliveryDue: FC_DELIVER.date + ' ' + FC_DELIVER.time,
       assignedTo: p.id, rank: null, reject: null, drawId: null
@@ -15342,8 +15427,8 @@
     db.seq += 1;
     db.apps.push(app);
     if (ui.fcCover && ui.fcCover[p.id]) delete ui.fcCover[p.id];
-    if (reclaimedOf(p) > 0) db.reclaimed[p.id] = reclaimedOf(p) - 1;
-    else p.inUse = Math.min(p.cap, p.inUse + 1);
+    /* r151 — 회수분을 팔았으면 그 회차 회수 카운터만 줄인다 (p.inUse 조작 없음) */
+    reclaimTake(p.id, processWeek(), 1);
     audit('선착순', app.id + ' ' + p.name + ' 1매 예약 확정 (광고주 ' + adv.name + ' · 목요일 선착순 접수)');
     save();
     renderFirst(); renderStatus(); renderMypage();
@@ -20865,11 +20950,13 @@
     var res = { promoted: [], toFirst: [] };
     if (!a) return res;
     if (a.delivered) return res;
+    /* 회수분은 **그 게첨 주**에만 쌓는다 (r151) — 지난 주 회수분이 다음 주 창구에 얹히지 않게 */
+    var wk = weekStartOf(a.start || ROUND.postStart);
     awardedPlacesOf(a).forEach(function (pl) {
       var pid = pl.pid;
       if (!pid || !placementById(pid)) return;
       if (placementById(pid).broken) {
-        db.reclaimed[pid] = reclaimedOf(placementById(pid)) + 1;
+        reclaimAdd(pid, wk, 1);
         a.releasedTo = '선착순';
         audit('미배정', placementName(pid) + ' 1매 — 고장(수리중)으로 차순위 임계 없이 회수 (복구 후 선착순 공개)');
         res.toFirst.push(pid);
@@ -20881,9 +20968,9 @@
         a.releasedTo = cand.id;
         res.promoted.push(cand);
       } else {
-        db.reclaimed[pid] = reclaimedOf(placementById(pid)) + 1;
+        reclaimAdd(pid, wk, 1);
         a.releasedTo = '선착순';
-        audit('미배정', placementName(pid) + ' 1매 목요일 선착순 접수로 공개 (미입고·취소 회수)');
+        audit('미배정', placementName(pid) + ' 1매 목요일 선착순 접수로 공개 (미입고·취소 회수 · ' + wk + ' 게첨분)');
         res.toFirst.push(pid);
       }
     });
@@ -26174,6 +26261,9 @@
       applyDeletedMembers(db);
     }
     ensureDemoData();
+    /* r151 — 회수분 주차 분리: 시연 데이터로 보강된 뒤 옛 카운터(db.reclaimed)를 이번 회차 회수분으로 한 번 옮긴다 */
+    migrateReclaimWeeks();
+    seatCacheClear();
     normalizeWaitNos();               /* r135 — 저장된 추첨 전 번호를 대기번호(W-)로 맞춘다 */
     /* 현장 게첨사진 — 저장 데이터에 photos 가 없으면 시연 샘플을 만든다 (2026-11-23) */
     if (!Array.isArray(db.photos)) db.photos = photoSampleSeed(db.apps);
@@ -27292,6 +27382,16 @@
     penaltyList: function () { return penaltyList().slice(); },
     nowDow: function () { return getNow().getDay(); },
     setNow: function (iso) { return setDemoNow(iso || ''); },
+    /* r151 — 잔여석·회수분 주차 검증용 */
+    seatFree: function (pid, week) { return weekFreeSeats(pid, week); },
+    refreshSeats: function () { seatCacheClear(); return true; },
+    reclaimOf: function (pid, week) { return reclaimCountOf(pid, week); },
+    reclaimWeek: function (week) { return JSON.parse(JSON.stringify(reclaimStore()[weekStartOf(week || processWeek())] || {})); },
+    cancelLock: function (week) { return cancelLockOn(week); },
+    cancelReleaseAt: function (week) { return cancelReleaseAt(week); },
+    weekFree: function (start) { return weekFreeOnPlaces(start); },
+    fcLeftOf: function (pid) { return fcLeftOf(placementById(pid)); },
+    liveLeft: function (pid) { return liveAvailOf(placementById(pid)); },
     setNowDay: function (d) { return demoNowWeekday(d); },
     firstNav: function () { return { allowed: firstNavAllowed(), hidden: !!document.querySelector('nav.site-nav a[href="first.html"].hidden') }; },
     holiday: function () { return { on: isThuHoliday(), label: thuHolidayLabel(), openDow: fcOpenDow(),
