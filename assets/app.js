@@ -8445,17 +8445,19 @@
     };
     trySrc(0);
   }
-  /* 핀 — 구분 색(일반 파랑·공문전용 초록·정치행정 보라)에 상태 테두리(주황 마감 임박·빨강 마감)를 더한다 (r148) */
+  /* 핀 — 구분 색(일반 파랑·공문전용 초록·정치행정 보라)은 그대로 두고,
+     핀 위 작은 점으로 상태(주황 마감 임박·빨강 마감)를 더한다 (r148) */
   function mapPinIcon(kind, letter, state) {
     var color = MAPPIN[kind] || MAPPIN.normal;
-    var st = (state === 'full') ? ' is-full' : (state === 'hot' ? ' is-hot' : '');
+    var st = (state === 'full') ? ' full' : (state === 'hot' ? ' hot' : '');
     return L.divIcon({
       className: 'sbl-pin-wrap',
       iconSize: [24, 34], iconAnchor: [12, 34], popupAnchor: [0, -31],
-      html: '<span class="sbl-pin' + st + '" style="--pin:' + color + '">' +
+      html: '<span class="sbl-pin" style="--pin:' + color + '">' +
         '<svg viewBox="0 0 24 34" width="24" height="34" aria-hidden="true">' +
         '<path d="M12 1C5.9 1 1 5.9 1 12c0 8.6 11 21 11 21s11-12.4 11-21C24 5.9 19.1 1 12 1z" fill="' + color + '" stroke="#fff" stroke-width="2"/>' +
         '<circle cx="12" cy="12" r="4" fill="#fff"/></svg>' +
+        (st ? '<i class="sbl-pin-st' + st + '" aria-hidden="true"></i>' : '') +
         (letter ? '<b class="sbl-pin-l">' + esc(letter) + '</b>' : '') + '</span>'
     });
   }
