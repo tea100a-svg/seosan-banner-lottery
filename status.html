@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>서산시 지정게시대 현황 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="서산시 지정게시대 109개소 현황 · 회차별 접수 건수 · 전체 지도 · 읍면동 필터">
-<link rel="stylesheet" href="assets/style.css?v=20261210r147">
+<link rel="stylesheet" href="assets/style.css?v=20261210r148">
 </head>
 <body data-page="status">
 <header class="site-header">
@@ -36,8 +36,8 @@
       <div class="chip-round">
         <span class="dot"></span>
         <div>
-          <b id="roundName">2026년 12월 3주차 주간 추첨</b>
-          <small id="roundDue">입고 마감 수 18:00</small>
+          <b id="roundName">2026년 12월 2주차 게시 중</b>
+          <small id="roundDue">게첨 12.07~12.13 · 다음 회차 12월 4주차 접수 중</small>
         </div>
       </div>
     </div>
@@ -89,7 +89,7 @@
   <div class="hx-sec hx-sec-status" id="statusAnchor">
     <div>
       <h2><span class="hx-bar" aria-hidden="true"></span>서산시 지정게시대 현황</h2>
-      <p>서산시가 고시한 현수막 게시 장소입니다. 일반게시대 77개소는 누구나 접수할 수 있습니다.</p>
+      <p>서산시가 고시한 현수막 게시 장소입니다. 일반게시대 77개소(81장·575면)는 누구나 접수할 수 있고, 공문전용 30개소(30면)·정치행정 2개소(2면)를 더해 <b>전체 109개소(113장·607면)</b>입니다.</p>
     </div>
     <div class="hx-sec-acts">
     <a class="btn ghost sm" href="index.html">← 첫 화면</a>
@@ -118,7 +118,11 @@
       <input type="search" id="statusSearch" class="ko-ime" lang="ko" placeholder="게시대 · 읍면동을 입력하세요 (예: 해미, 의료원)" aria-label="게시대 검색">
     </div>
   </div>
-  <div class="kind-filter" id="statusFilterBar" hidden>
+  <div class="kind-filter" id="statusFilterBar">
+    <div class="toolbar" style="margin-bottom:10px">
+      <div class="chips" id="statusKindChips" aria-label="게시대 구분"></div>
+      <span class="hint-txt" style="margin:0" id="statusKindInfo"></span>
+    </div>
     <div class="toolbar" style="margin-bottom:10px">
       <div class="chips" id="statusThemeChips"></div>
       <span class="hint-txt" style="margin:0" id="statusThemeInfo"></span>
@@ -131,21 +135,23 @@
       </div>
     </div>
   </div>
-  <div class="map-panel" id="statusMapPanel">
-    <div class="map-bar">
-      <button class="btn-map-cta" id="btnStatusMap" type="button" aria-expanded="false" aria-controls="statusMapBox"><span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">전체 지도 보기</span><span class="mb-badge">120개소 위치 한눈에</span></button>
-      <span class="sm map-bar-hint" id="statusMapHint">서산시 지정게시대 109개소(분리 게시대 A·B동 포함 120개 위치)를 지도에서 한눈에 봅니다</span>
-    </div>
-    <div class="map-box" id="statusMapBox" hidden>
-      <div class="map-top">
-        <select class="input map-dong" id="statusMapDong" aria-label="지도 읍면동 선택"></select>
-        <div class="chips" id="statusMapChips" aria-label="지도 게시대 구분"></div>
-        <span class="sm" id="statusMapCount"></span>
+  <!-- r148 — 지도 중심 현황: 필터 바로 아래 인라인 지도(기본 펼침). 필터는 지도 핀과 아래 목록에 함께 적용 -->
+  <section class="map-panel map-inline" id="statusMapPanel" aria-label="서산시 전체 게시대 지도">
+    <div class="map-head">
+      <div class="map-head-t">
+        <b>🗺️ 서산시 전체 게시대 지도</b>
+        <span class="sm" id="statusMapHint">서산시 지정게시대 109개소(분리 게시대 A·B동 포함 120개 위치)</span>
       </div>
-      <div class="status-map" id="statusMapCanvas" role="application" aria-label="서산시 지정게시대 전체 지도"></div>
-      <div class="hint-txt map-legend">📍 핀 색 — <b class="mleg mleg-normal">일반</b> <b class="mleg mleg-official">공문전용</b> <b class="mleg mleg-political">정치행정</b> · 핀을 누르면 게시대명·이번 주 신청 현황과 [🗺️ 카카오맵][📷 로드뷰][상세][접수] 버튼이 뜹니다. 지도 위 <b>읍면동</b>을 고르면 그 지역 마커만 남고 지도가 그 지역으로 맞춰지며(동지역 먼저), 지도 안 선택은 지도에만 적용됩니다. 검색어·테마·요일은 목록과 지도에 함께 적용됩니다.</div>
+      <div class="map-head-r">
+        <span class="sm" id="statusMapCount"></span>
+        <button class="btn ghost sm" id="btnStatusMap" type="button" aria-expanded="true" aria-controls="statusMapBox" aria-label="지도 접기 (지금 펼쳐져 있음)"><span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">지도 접기</span></button>
+      </div>
     </div>
-  </div>
+    <div class="map-box" id="statusMapBox">
+      <div class="status-map" id="statusMapCanvas" role="application" aria-label="서산시 지정게시대 전체 지도"></div>
+      <div class="hint-txt map-legend">📍 핀 색 — <b class="mleg mleg-normal">일반</b> <b class="mleg mleg-official">공문전용</b> <b class="mleg mleg-political">정치행정</b> · 핀 테두리 — <b class="mleg mleg-hot">주황 마감 임박</b> <b class="mleg mleg-full">빨강 마감</b> · 핀을 누르면 게시대명·총 면수·신청 경쟁률과 [📷 로드뷰][상세 보기] 버튼이 바로 뜹니다. 지도는 필터·검색과 같은 결과를 보여 줍니다.</div>
+    </div>
+  </section>
   <div class="kind-sections" id="statusKindSections">
     <section class="kind-sec" data-kind="normal">
       <button class="kind-sec-head" id="btnKind-normal" data-ksec="normal" type="button" aria-expanded="false" aria-controls="kindBody-normal">
@@ -222,7 +228,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소 + 공문전용·정치행정 32개소 = 전체 109개소</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -248,7 +254,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261210r147"></script>
-  <script src="assets/app.js?v=20261210r147"></script>
+<script src="assets/data-excel-seed.js?v=20261210r148"></script>
+  <script src="assets/app.js?v=20261210r148"></script>
 </body>
 </html>

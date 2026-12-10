@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>행사 우선접수 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261210r147">
+<link rel="stylesheet" href="assets/style.css?v=20261210r148">
 </head>
 <body data-page="apply-event">
 <header class="site-header">
@@ -36,7 +36,7 @@
       <div class="chip-round">
         <span class="dot"></span>
         <div>
-          <b id="roundName">2026년 12월 3주차 주간 추첨</b>
+          <b id="roundName">2026년 12월 4주차 주간 추첨</b>
           <small id="roundDue">입고 마감 수 18:00</small>
         </div>
       </div>
@@ -87,7 +87,7 @@
     <div class="view-head">
       <div>
         <h2>🎪 행사 우선접수 (심사 신청)</h2>
-        <p id="applyRoundLine">2026년 12월 3주차(게첨 12.14~12.20) · 접수 상시 · 매주 월요일 10:00 추첨 → 다음 주 월요일부터 게첨 · 당첨 현수막은 수요일 18:00까지 협회 입고</p>
+        <p id="applyRoundLine">2026년 12월 4주차(12.21 ~ 12.27 게첨) · 접수 중 — 12.13(일) 24:00 마감 · 1회 최대 50매 · 매주 월요일 10:00 전산 추첨 · 당첨 현수막 12.16(수) 18:00까지 협회 입고</p>
       </div>
       <span class="badge b-amber" id="applyRoundBadge"><i></i>접수 진행 중</span>
     </div>
@@ -137,7 +137,7 @@
         </div>
         <div class="callout warn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17H6Z"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg>
-          <div><b>입고·수수료</b> — 당첨된 현수막은 <b>수요일 18:00까지 본인 또는 대리인이 협회에 직접 입고</b>합니다. (<b>택배·광고도매상 입고 금지</b>) 수수료는 <b>1매 10,700원</b>(탈부착·관리 7,700원 + 시청 인지대 3,000원)이며 <b>배정된 매수만</b> 냅니다.</div>
+          <div><b>입고·수수료</b> — 당첨된 현수막은 <b>수요일 18:00까지 본인 또는 대리인이 협회에 직접 입고</b>합니다. (<b>택배·광고도매상 입고 금지</b>) 수수료는 <b>1매 10,700원</b>(탈부착·관리비 7,000원 + 부가세 700원 + 시청 인지대 3,000원)이며 <b>배정된 매수만</b> 냅니다.</div>
         </div>
         <div class="term-gloss">
           <b>용어 풀이</b>
@@ -224,7 +224,7 @@
           <div class="panel-head" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
             <h3 style="margin:0;font-size:15px;display:flex;align-items:center;gap:6px">🗓️ 게첨 희망 주 <span class="sub" style="font-size:11px;color:var(--muted)">— 추첨 다음 주부터 게첨 · 사전 접수 가능</span></h3>
             <span class="spacer" style="flex:1"></span>
-            <span class="week-now" id="applyWeekNow">📅 2026.11.30 ~ 12.06 게첨 주</span>
+            <span class="week-now" id="applyWeekNow">📅 12.21 ~ 12.27 게첨 주</span>
             <button class="btn ghost sm" id="btnApplyWeekCal" type="button" data-caltoggle="apply" aria-expanded="false" aria-controls="applyWeekCal">📅 달력보기</button>
           </div>
           <div class="hint-txt" id="applyWeekHint" style="margin:0 0 4px">주를 바꾸려면 <b>📅 달력보기</b>를 눌러 <b>게첨을 시작할 월요일이 포함된 주</b>를 고르세요. (월~일 7일 단위 · 이번 회차 게첨 주 이후만 선택)</div>
@@ -448,7 +448,7 @@
             <div class="sect-label" style="margin:0 0 4px">행사 우선접수 심사 정보 <span>행사명·기간은 위쪽에서 적습니다 · 사유·증빙을 협회에서 확인합니다</span></div>
             <div class="callout info" style="margin-top:8px">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-              <div><b>배정 순서</b>는 ① 시청 공문 우선접수 → ② 행사 우선접수(승인 완료) → ③ 일반 추첨입니다. 승인되면 이번 주 일반 접수보다 먼저 자리를 잡습니다. <b>미승인되면 일반 추첨으로 자동 전환</b>되므로, 3단계에서 <b>1·2·3지망을 미리 함께 입력</b>해 주세요(그 지망이 그대로 쓰입니다). 수수료는 일반과 같습니다 — 1매 <b>10,700원</b>(탈부착·관리 7,000 + 부가세 700 + 시청 인지대 3,000 · 1주 7일).</div>
+              <div><b>배정 순서</b>는 ① 시청 공문 우선접수 → ② 행사 우선접수(승인 완료) → ③ 일반 추첨입니다. 승인되면 이번 주 일반 접수보다 먼저 자리를 잡습니다. <b>미승인되면 일반 추첨으로 자동 전환</b>되므로, 3단계에서 <b>1·2·3지망을 미리 함께 입력</b>해 주세요(그 지망이 그대로 쓰입니다). 수수료는 일반과 같습니다 — 1매 <b>10,700원</b>(탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000 · 1주 7일).</div>
             </div>
             <div class="field" id="fEventArgsDoc">
               <label for="applyEventDoc">공문 · 행사계획서 · 포스터 등 증빙 파일<span class="req">*</span></label>
@@ -469,7 +469,7 @@
             </div>
             <div class="callout warn" id="eventPolNote">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-              <div><b>공문 전용 저단게시대(32개소)는 행사 우선접수에서 선택·배정이 불가</b>합니다 — 3단계 목록에서 제외됩니다.</div>
+              <div><b>공문전용·정치행정 게시대(32개소)는 행사 우선접수에서 선택·배정이 불가</b>합니다 — 3단계 목록에서 제외됩니다.</div>
             </div>
             <div class="callout warn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
@@ -558,7 +558,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소 + 공문전용·정치행정 32개소 = 전체 109개소</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -584,7 +584,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261210r147"></script>
-  <script src="assets/app.js?v=20261210r147"></script>
+<script src="assets/data-excel-seed.js?v=20261210r148"></script>
+  <script src="assets/app.js?v=20261210r148"></script>
 </body>
 </html>

@@ -61,7 +61,7 @@
   };
   /* 게시 수수료 — 서산시지부 확정 단가 (김재봉 님 확인 2026-11-21 16:12)
      1매 = 탈부착·관리비 7,000원 + 부가세 700원 + 시청 인지대 3,000원 = 10,700원
-     ※ 시청 공문 우선 접수분은 **시청 인지대 면제(0원)** → 1매 7,700원(탈부착·관리 7,000 + 부가세 700) 또는 공문 별도정산 */
+     ※ 시청 공문 우선 접수분은 **시청 인지대 면제(0원)** → 1매 7,700원(탈부착·관리비 7,000 + 부가세 700) 또는 공문 별도정산 */
   var FEE = { total: 10700, work: 7000, city: 3000, vat: 700, official: 7700, officialCity: 0 };
   var QTY_MIN = 1, QTY_MAX = 50;          // 1회 최대 접수 수량 50매
   var ROUND_NEXT = {                      // 페널티 해제(다음) 회차 안내용 — 추첨 완료 시 함께 넘어간다
@@ -842,7 +842,7 @@
     return 9999;
   }
 
-  /* ── 공문 전용 저단 게시대 32개소 (관리자 전용 · 2026-11-21 김재봉 님 PDF) ─────
+  /* ── 공문전용·정치행정 게시대 32개소(공문전용 저단 30 + 정치행정 2) (관리자 전용 · 2026-11-21 김재봉 님 PDF) ─────
      · 시청 공문 현수막만 배정하는 저단 게시대입니다.
      · 일반 화면(게시대 현황·주간 추첨 접수·목요일 선착순·통계 77개소)에는 절대 노출하지 않고,
        관리자 모드의 ‘시청 공문 현수막 우선 접수’·‘현장 게첨 작업지시서’에서만 보입니다. */
@@ -959,7 +959,7 @@
     n.all = n.normal + n.official + n.political;
     return n;
   }
-  /* 게시대(일반 77개소) + 공문 전용 저단(32개소) — 관리자 공문 배정·작업지시서 전용 */
+  /* 게시대(일반 77개소) + 공문전용·정치행정(32개소 = 공문전용 저단 30 + 정치행정 2) — 관리자 공문 배정·작업지시서 전용 */
   function boardById(id) {
     return placementById(id) || lowBoardById(id);
   }
@@ -2354,7 +2354,7 @@
      · 5명 중 3명 이상 찬성 → '행사 우선 승인' 확정 (일반 추첨보다 먼저 배정)
      · 3명 이상 반려·기권 또는 5명 투표 후 과반수(3명) 미달 → '미승인' → 일반 추첨으로 자동 전환
        (신청할 때 미리 받아 둔 1·2·3지망을 그대로 사용합니다)
-     · 수수료는 일반 접수와 같습니다 — 1매 10,700원(탈부착·관리 7,000 + 부가세 700 + 시청 인지대 3,000, 1주 7일) */
+     · 수수료는 일반 접수와 같습니다 — 1매 10,700원(탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000, 1주 7일) */
   /* ── 3개 승인팀 정원 · 승인 필요 인원(총괄 설정 수치) ─────────────────────
      기존 직책(지부장·수석·국장·실무원·감사)을 모두 폐지하고
      ① 행사승인팀 ② 2주공문승인팀 ③ 정치행정승인팀 3개 팀으로 일원화.
@@ -4059,7 +4059,7 @@
     submitting: false, modalNoBackdrop: false, noticeForced: false, noticeEditId: '',
     suLicName: '', suLicData: '', suLicMime: '', licFromMember: false,
     adminSub: 'draw', guideSub: 'file', sort: 'default', pSort: 'default', calOpen: false, statusPage: 0, pickPage: 0, statusAll: true, pickAll: false,
-    boardKind: 'normal', kindOpen: {}, bsKind: '',
+    boardKind: 'normal', kindOpen: {}, bsKind: '', mapOpen: true,   /* r148 — 게시대 현황 지도는 들어오자마자 펼친 상태 */
     /* 게시대현황은 **지금 게시 중인 주**(2026-11-30 ~ 12-06 · 12월 1주차)로 처음 연다 —
        접수·공문·추첨 화면은 이번 회차(게첨 12-07 · 12월 2주차) 기준 (2026-11-30 기준일 동기화) */
     statusWeek: CUR.start, applyWeek: ROUND.postStart, offWeek: ROUND.postStart, drawWeek: ROUND.postStart, locWeek: ROUND.postStart, calMonth: {}, offSlots: {},
@@ -6362,9 +6362,9 @@
   function feeText(f) {
     return won(f.unit) + ' × ' + f.qty + '매' + (f.mult > 1 ? ' × ' + f.mult + ' (' + f.days + '일)' : '') + ' = ' + won(f.total);
   }
-  /* 1매 단가 구성 — 탈부착·관리 7,000 + 부가세 700 + 시청 인지대 3,000 = 10,700원 */
+  /* 1매 단가 구성 — 탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000 = 10,700원 */
   function feeUnitText() {
-    return '탈부착·관리 ' + fmtInt(FEE.work) + ' + 부가세 ' + fmtInt(FEE.vat) + ' + 시청 인지대 ' + fmtInt(FEE.city) + ' = 1매 단가 ' + won(FEE.total);
+    return '탈부착·관리비 ' + fmtInt(FEE.work) + ' + 부가세 ' + fmtInt(FEE.vat) + ' + 시청 인지대 ' + fmtInt(FEE.city) + ' = 1매 단가 ' + won(FEE.total);
   }
 
   /* ---------------------------------------------------------------
@@ -8406,9 +8406,10 @@
       return '<option value="' + esc(d) + '"' + (cur === d ? ' selected' : '') + '>' + esc(d) + '</option>';
     }).join('');
   }
-  /* 검색어·읍면동·테마·요일 + 구분 칩으로 걸러진 점 */
+  /* 검색어·읍면동·테마·요일 + 구분 칩으로 걸러진 점 — r148: 위 필터 바의 구분·읍면동을 그대로 받아
+     지도와 아래 목록이 같은 결과를 보여 준다 (지도 안 별도 필터는 없애고 하나로 통합). */
   function mapFilteredPoints() {
-    var q = String(ui.q || '').trim(), kk = ui.mapKind || '', md = ui.mapDong || '';
+    var q = String(ui.q || '').trim(), kk = ui.mapKind || '', md = ui.mapDong || ui.dong || '';
     return mapPointsOf().filter(function (pt) {
       if (kk && pt.kind !== kk) return false;
       if (md && pt.p.dong !== md) return false;
@@ -8444,12 +8445,14 @@
     };
     trySrc(0);
   }
-  function mapPinIcon(kind, letter) {
+  /* 핀 — 구분 색(일반 파랑·공문전용 초록·정치행정 보라)에 상태 테두리(주황 마감 임박·빨강 마감)를 더한다 (r148) */
+  function mapPinIcon(kind, letter, state) {
     var color = MAPPIN[kind] || MAPPIN.normal;
+    var st = (state === 'full') ? ' is-full' : (state === 'hot' ? ' is-hot' : '');
     return L.divIcon({
       className: 'sbl-pin-wrap',
       iconSize: [24, 34], iconAnchor: [12, 34], popupAnchor: [0, -31],
-      html: '<span class="sbl-pin" style="--pin:' + color + '">' +
+      html: '<span class="sbl-pin' + st + '" style="--pin:' + color + '">' +
         '<svg viewBox="0 0 24 34" width="24" height="34" aria-hidden="true">' +
         '<path d="M12 1C5.9 1 1 5.9 1 12c0 8.6 11 21 11 21s11-12.4 11-21C24 5.9 19.1 1 12 1z" fill="' + color + '" stroke="#fff" stroke-width="2"/>' +
         '<circle cx="12" cy="12" r="4" fill="#fff"/></svg>' +
@@ -8459,19 +8462,25 @@
   function mapPopupHTML(pt) {
     var p = pt.p, kind = pt.kind, special = (kind !== 'normal');
     var wk = weekStartOf(ui.statusWeek || ROUND.postStart);
+    var cap = Math.max(1, Number(p.cap) || 1);
+    var assigned = weekAssignedSeatsOf(p.id, wk) || 0;
+    /* r148 — 핀 팝업에 총 면수·신청 경쟁률 배지를 한 줄로. 공문전용·정치행정은 배정 면수를 보여 준다. */
+    var badge = special
+      ? '<span class="comp-badge">총 ' + cap + '면 · 배정 ' + assigned + '면</span>'
+      : compBadgeHTML(p, wk);
     var cnt = special
-      ? '배정 <b>' + (weekAssignedSeatsOf(p.id, wk) || 0) + '</b>/' + p.cap + '면'
-      : '이번 주 <b>' + weekRequestCountOf(p.id, wk) + '</b>건 접수중 · 정원 <b>' + p.cap + '</b>면';
+      ? '공문·정치행정 현수막만 배정'
+      : ('배정 <b>' + assigned + '</b>면 · 잔여 <b>' + availOf(p) + '</b>면');
     return '<div class="map-pop">' +
       '<div class="map-pop-name">' + esc(pt.label) + '</div>' +
       '<div class="map-pop-meta">' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치 · ' +
         '<span class="map-pop-badge" style="--pin:' + (MAPPIN[kind] || MAPPIN.normal) + '">' + (MAPKIND[kind] || '게시대') + '</span></div>' +
-      '<div class="map-pop-cnt">' + cnt + '</div>' +
+      '<div class="map-pop-cnt">' + badge + '<br>' + cnt + '</div>' +
       '<div class="map-pop-btns">' +
-        '<button type="button" class="btn sm ghost" data-mappop="kakao" data-mp="' + esc(p.id) + '" data-ml="' + esc(pt.letter) + '">🗺️ 카카오맵</button>' +
         '<button type="button" class="btn sm ghost" data-mappop="road" data-mp="' + esc(p.id) + '" data-ml="' + esc(pt.letter) + '">📷 로드뷰</button>' +
-        '<button type="button" class="btn sm ghost" data-mappop="detail" data-mp="' + esc(p.id) + '">상세</button>' +
+        '<button type="button" class="btn sm ghost" data-mappop="detail" data-mp="' + esc(p.id) + '">상세 보기</button>' +
         (special ? '' : '<button type="button" class="btn sm primary" data-mappop="apply" data-mp="' + esc(p.id) + '">접수</button>') +
+        '<button type="button" class="btn sm ghost" data-mappop="kakao" data-mp="' + esc(p.id) + '" data-ml="' + esc(pt.letter) + '">🗺️ 카카오맵</button>' +
       '</div></div>';
   }
   /* 팝업 버튼 — Leaflet 이 팝업 안 클릭을 막으므로(disableClickPropagation) 직접 연결한다 */
@@ -8525,9 +8534,15 @@
       }
       try { LEAFLET.map.invalidateSize(); } catch (e) { }
       LEAFLET.layer.clearLayers();
-      var pts = mapFilteredPoints(), bounds = [];
+      var pts = mapFilteredPoints(), bounds = [], wkM = weekStartOf(ui.statusWeek || ROUND.postStart);
       pts.forEach(function (pt) {
-        var mk = L.marker(pt.ll, { icon: mapPinIcon(pt.kind, pt.letter), title: pt.label, riseOnHover: true, keyboard: true });
+        /* 상태 테두리 — 일반 게시대만 (신청 M건 ÷ 정원 N면): 100% 이상 마감 · 80% 이상 마감 임박 (r148) */
+        var st = '';
+        if (pt.kind === 'normal') {
+          var capM = Math.max(1, Number(pt.p.cap) || 1), reqM = weekRequestCountOf(pt.p.id, wkM);
+          st = (reqM >= capM) ? 'full' : ((reqM / capM) >= 0.8 ? 'hot' : '');
+        }
+        var mk = L.marker(pt.ll, { icon: mapPinIcon(pt.kind, pt.letter, st), title: pt.label, riseOnHover: true, keyboard: true });
         mk.bindPopup(mapPopupHTML(pt), { maxWidth: 360, minWidth: 268, autoPanPadding: [24, 24] });
         mk.on('popupopen', function (e) { bindMapPopup(e.popup.getElement(), pt); });
         mk.addTo(LEAFLET.layer);
@@ -8536,9 +8551,9 @@
       if (bounds.length) {
         try { LEAFLET.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 }); } catch (e) { }
       }
-      if ($('#statusMapCount')) $('#statusMapCount').textContent = pts.length + '개 위치 표시 / 전체 ' + mapPointsOf().length + '개';
+      if ($('#statusMapCount')) $('#statusMapCount').textContent = pts.length + '개 위치 표시 / 전체 ' + mapPointsOf().length + '개 위치';
     }, function () {
-      if ($('#statusMapCount')) $('#statusMapCount').textContent = '지도를 불러오지 못했습니다 — 인터넷 연결을 확인하고 [🗺️ 전체 지도 보기]를 다시 눌러 주세요.';
+      if ($('#statusMapCount')) $('#statusMapCount').textContent = '지도를 불러오지 못했습니다 — 인터넷 연결을 확인하고 [🔄 새로고침]을 눌러 주세요.';
     });
   }
   function toggleStatusMap(force) {
@@ -8549,14 +8564,13 @@
     box.hidden = !on;
     if (btn) {
       btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-      btn.setAttribute('aria-label', on ? '전체 지도 접기 (지금 펼쳐져 있음)' : '전체 지도 보기 — 120개소 위치를 한눈에');
+      btn.setAttribute('aria-label', on ? '지도 접기 (지금 펼쳐져 있음)' : '지도 펼치기 — 서산시 지정게시대 120개 위치를 한눈에');
       btn.innerHTML = on
-        ? '<span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">전체 지도 접기</span><span class="mb-badge">지도 펼침</span>'
-        : '<span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">전체 지도 보기</span><span class="mb-badge">120개소 위치 한눈에</span>';
+        ? '<span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">지도 접기</span>'
+        : '<span class="mb-ico" aria-hidden="true">🗺️</span><span class="mb-label">지도 펼치기</span>';
     }
-    /* 지도를 열 때는 위 게시대 목록의 읍면동 필터를 그대로 이어받는다 (지도 안에서만 바꿀 수 있다) */
-    if (on) ui.mapDong = ui.dong || '';
-    if (on) renderStatusMap();
+    /* 지도는 위 필터 바의 읍면동을 그대로 이어받는다 (r148 — 필터 하나로 지도·목록 동시 적용) */
+    if (on) { ui.mapDong = ui.dong || ''; renderStatusMap(); }
     else if (LEAFLET.map) { try { LEAFLET.map.invalidateSize(); } catch (e) { } }
   }
   /* ── 게시대별 실시간 신청 경쟁률 배지 (r147 · 2026-12-10) ────────────────
@@ -8573,6 +8587,19 @@
     var cls = reqN >= cap ? ' full' : (pct >= 80 ? ' hot' : '');
     var tip = p.name + ' — 이번 회차 정원 ' + cap + '면 · 신청 ' + reqN + '건 (' + pct + '%)';
     return '<span class="comp-badge' + cls + '" title="' + esc(tip) + '">총 ' + cap + '면 · 신청 ' + reqN + '건' + (reqN >= cap ? ' · 마감' : '') + '</span>';
+  }
+
+  /* r148 — 게시대현황 필터 바의 구분 칩(전체·일반·공문전용·정치행정).
+     지도 핀과 아래 목록에 **함께** 적용된다(지도 안 별도 구분 칩은 없앰). */
+  function statusKindChipsHTML() {
+    var kN = boardLocCounts();
+    var opts = [['', '전체', kN.all], ['normal', '📋 일반', kN.normal],
+                ['official', '🏛️ 공문전용', kN.official], ['political', '⚖️ 정치행정', kN.political]];
+    return opts.map(function (o) {
+      var on = (ui.mapKind || '') === o[0];
+      return '<button class="chip' + (on ? ' active' : '') + '" type="button" data-mapkind="' + o[0] + '">' +
+        o[1] + ' <span class="tc">' + (o[2] || 0) + '</span></button>';
+    }).join('');
   }
 
   function placementRow(p, opts) {
@@ -8749,6 +8776,7 @@
     var k = kind || ui.boardKind || 'normal';
     var list = allBoardList().filter(function (p) {
       if (boardKindOf(p) !== k) return false;
+      if (ui.mapKind && k !== ui.mapKind) return false;   /* r148 — 구분 필터는 지도·목록 공통 */
       if (ui.theme && (p.themes || []).indexOf(ui.theme) < 0) return false;
       if (ui.day && p.day !== ui.day) return false;
       if (ui.dong && p.dong !== ui.dong) return false;
@@ -8837,9 +8865,13 @@
     if (open === true || open === false) {
       KIND_SECS.forEach(function (s) { ui.kindOpen[s.k] = !!open; });
     }
+    var kf = ui.mapKind || '';
     KIND_SECS.forEach(function (s) {
       var on = !!ui.kindOpen[s.k];
       var body = $('#kindBody-' + s.k), head = $('#btnKind-' + s.k);
+      var sec = head ? head.parentNode : null;
+      /* r148 — 구분 필터를 고르면 그 구분 섹션만 남기고 나머지는 접어 숨긴다 */
+      if (sec && sec.classList) sec.classList.toggle('kind-sec-hidden', !!kf && kf !== s.k);
       if (body) body.hidden = !on;
       if (head) {
         head.setAttribute('aria-expanded', on ? 'true' : 'false');
@@ -8848,8 +8880,9 @@
       }
     });
     ui.placeFold = anyKindOpen();
+    /* r148 — 필터 바는 지도·목록을 함께 거르는 공통 도구라 항상 보인다 */
     var bar = $('#statusFilterBar');
-    if (bar) bar.hidden = !ui.placeFold;
+    if (bar) bar.hidden = false;
   }
   /* 검색어를 입력하면 접혀 있던 3개 섹션을 모두 펼친다 (2026-11-23 김재봉 님 지시) */
   function expandPlacesForSearch(q) {
@@ -9033,7 +9066,7 @@
     var stats = [
       { label: '지정게시대', val: kN.all, unit: '개소', ic: IC.grid, sub: '총 ' + (caps + lowCapSum) + '면 · 일반 ' + kN.normal + ' + 공문전용·정치행정 ' + kN.low + ' · 고장 ' + bkN + '개소(가용 제외)', accent: false },
       { label: weekKpiLabel(wk) + ' 접수 현황', val: appsR.length, unit: '건', ic: IC.doc, sub: '신청 ' + qtyR + '매 · 배정 ' + ws.awarded + '매 · 공문 ' + ws.official + '면', accent: true },
-      { label: '추첨 경쟁률', val: (capAvail ? (qtyR / capAvail * 100).toFixed(0) : '0'), unit: '%', ic: IC.check, sub: '신청 ' + qtyR + '매 / 가용 ' + capAvail + '면 · ' + weekRangeTxt(wk), accent: false },
+      { label: '추첨 경쟁률', val: (capAvail ? (qtyR / capAvail * 100).toFixed(0) : '0'), unit: '%', ic: IC.check, sub: '신청 ' + qtyR + '매 / 일반 가용 ' + capAvail + '면 · ' + weekRangeTxt(wk), accent: false },
       { label: '해당 주 추첨', val: (dd > 0 ? 'D-' + dd : (dd === 0 ? '오늘' : '완료')), unit: '', ic: IC.clock, sub: dfmt(w.drawDate) + ' ' + w.drawTime + ' · 월요일 전산 추첨', accent: false }
     ];
     $('#statusStats').innerHTML = stats.map(function (s) {
@@ -9101,6 +9134,10 @@
       var ce = $('#kindCount-' + s.k);
       if (ce) ce.textContent = kN[s.k] || 0;
     });
+    if ($('#statusKindChips')) $('#statusKindChips').innerHTML = statusKindChipsHTML();
+    if ($('#statusKindInfo')) $('#statusKindInfo').textContent = ui.mapKind
+      ? ((MAPKIND[ui.mapKind] || '게시대') + ' ' + (kN[ui.mapKind] || 0) + '개소만 보고 있습니다 — 지도 핀과 아래 목록에 함께 적용됩니다.')
+      : '구분·요일·읍면동·검색어를 바꾸면 지도 핀과 아래 목록이 함께 걸러집니다.';
     $('#statusThemeChips').innerHTML = themeChipsHTML(ui.theme, 'theme');
     $('#statusThemeInfo').textContent = ui.theme
       ? themeMeta(ui.theme).label + ' 코스 ' + themeCount(ui.theme) + '개소를 보고 있습니다.'
@@ -10989,7 +11026,7 @@
       makerBlockNotice();
       return;
     }
-    /* 행사 우선접수는 공문 전용 저단게시대(32개소)를 사용할 수 없습니다 (김재봉 님 지시 2026-11-22) */
+    /* 행사 우선접수는 공문전용·정치행정 게시대(32개소)를 사용할 수 없습니다 (김재봉 님 지시 2026-11-22) */
     if (eventFormOn() && p && (isLowBoard(p))) {
       toast('행사 우선접수는 공문 전용 저단게시대를 사용할 수 없습니다 — ' + p.name + josa(p.name, '은는') + ' 일반 접수에서만 선택하세요. (김재봉 님 지시: 행사 우선은 정치행정·저단게시대 사용 불가)', true);
       return;
@@ -12601,8 +12638,8 @@
       '<th style="width:38px">순번</th><th style="width:78px">지역명</th><th>게시장소</th><th style="width:126px">게시기간</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>' +
       '<div class="desig-note">※ 수수료 — ' + (d.official
-        ? '공문 접수 1매 ' + won(FEE.official) + ' (탈부착·관리 7,000 + 부가세 700) · <b>시청 인지대 0원 (공문 면제)</b> 또는 공문 별도정산'
-        : '1매 ' + won(FEE.total) + ' (탈부착·관리 7,000 + 부가세 700 + 시청 인지대 3,000)') + '</div>' +
+        ? '공문 접수 1매 ' + won(FEE.official) + ' (탈부착·관리비 7,000 + 부가세 700) · <b>시청 인지대 0원 (공문 면제)</b> 또는 공문 별도정산'
+        : '1매 ' + won(FEE.total) + ' (탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000)') + '</div>' +
       '</div>';
   }
   function designationPageHTML(id) { return '<div class="desig-page" data-desig="' + esc(id) + '">' + designationHTML(id) + '</div>'; }
@@ -17758,7 +17795,7 @@
   }
   /* ── 초인접(300m) 거리 계산 — 게시대 좌표는 카카오 지도 링크에 들어 있는 위도·경도 ───────
      2026-12-05 김재봉 님 지시 "⚠️ 초인접(300m 이내) 경고 배지 + 누를 때 확인 경고 띄우기 (예외 시엔 선택 가능)"
-     · db.placements 에는 좌표가 따로 없어 BOARD_MAP_LINKS(120개소 좌표 엑셀에서 만든 지도 링크)의
+     · db.placements 에는 좌표가 따로 없어 BOARD_MAP_LINKS(120개 위치 좌표 엑셀에서 만든 지도 링크)의
        위도·경도를 그대로 읽어 씁니다. 값이 없는 게시대는 거리 판정에서 빠집니다(경고 없음).
      · Haversine 직선거리(m). 같은 위치를 나눈 분리 게시대(의료원사거리↔의료원담장 등)는
        이미 택1 제한(ADJ_LIMITS)으로 막히므로 초인접 경고 대상이 아닙니다. */
@@ -18488,7 +18525,7 @@
       var on = (ui.offDay || '') === x[0];
       return '<button class="chip' + (on ? ' active' : '') + '" data-offday="' + x[0] + '" type="button">' + x[1] + '</button>';
     }).join('');
-    /* 저단(공문전용 32개소) 필터 자리는 2026-12-03 부터 📋 일반 · 🏛️ 공문전용 저단 · ⚖️ 정치행정
+    /* 저단(공문전용 30 + 정치행정 2) 필터 자리는 2026-12-03 부터 📋 일반 · 🏛️ 공문전용 저단 · ⚖️ 정치행정
        3종 접힘 폴더가 맡는다 — 게시대 현황·게시현황과 같은 모양(김재봉 님 지시 "공문접수 게시대선택 페이지도 폴더 만들어줘") */
     var sel = ui.offSel || {};
     var qOff = String(ui.offQ || '').trim().toLowerCase();
@@ -18599,7 +18636,7 @@
     if ($('#offSlots')) $('#offSlots').innerHTML = offSlotListHTML();
     renderOffQty();
     renderOffRecBox();
-    $('#offPickInfo').textContent = '선택 ' + offSelList().length + '개소 (일반 게시대 77개소·81장 + 공문 전용 저단 32개소) · 게시대별 공문 배정은 정원의 40% 이하(내림)까지만 가능하고, 등록하면 그 면은 추첨 전에 사전 배정되어 일반 추첨에서 제외됩니다. 예외 — 의료원담장(E·F 4면)은 공문 우선 100% 허용됩니다. 공문 수수료 1매 ' + won(FEE.official) + ' (시청 인지대 0원 면제)';
+    $('#offPickInfo').textContent = '선택 ' + offSelList().length + '개소 (일반 게시대 77개소·81장·575면 + 공문전용 30개소·30면 + 정치행정 2개소·2면) · 게시대별 공문 배정은 정원의 40% 이하(내림)까지만 가능하고, 등록하면 그 면은 추첨 전에 사전 배정되어 일반 추첨에서 제외됩니다. 예외 — 의료원담장(E·F 4면)은 공문 우선 100% 허용됩니다. 공문 수수료 1매 ' + won(FEE.official) + ' (시청 인지대 0원 면제)';
     /* 열 너비를 colgroup 으로 고정한다 — 오른쪽 4개 열(수수료·게시기간·상태·버튼)이 2~3줄로 접히면서
        표 전체가 .panel 폭 안에 딱 들어가고, 왼쪽 5개 열이 세로로 쪼개지지 않는다 (2026-12-03 김재봉 님 지시) */
     $('#offTable').innerHTML = list.length
@@ -18961,7 +18998,7 @@
       '<thead><tr><th>연번</th><th>접수번호</th><th>업체(신청)</th><th>실제 광고주</th><th>광고 문구</th>' +
       '<th>수량</th><th>1지망</th><th>2지망</th><th>3지망</th><th>결과</th><th>배정</th><th>금액</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="12" class="c">해당 주차 접수가 없습니다.</td></tr>') + '</tbody></table>' +
-      '<div class="sh-note">※ 금액은 배정 매수(미배정 시 신청 매수) 기준 1매 10,700원(탈부착·관리 7,000 + 부가세 700 + 시청 인지대 3,000) · 1주(7일) 기준입니다.</div>' +
+      '<div class="sh-note">※ 금액은 배정 매수(미배정 시 신청 매수) 기준 1매 10,700원(탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000) · 1주(7일) 기준입니다.</div>' +
       sheetSignHTML() + '</div>';
   }
   function drawResultSheetHTML(s) {
@@ -21761,7 +21798,7 @@
       if (ui.woAll) return true;
       return !!((d.remove[p.id] || []).length || (d.post[p.id] || []).length);
     });
-    /* 공문 전용 저단 32개소 — 기본은 작업지시서에서 빼고, '저단 게시대 포함'을 체크하면 동선 순서에 맞춰 함께 인쇄합니다.
+    /* 공문전용·정치행정 32개소 — 기본은 작업지시서에서 빼고, '저단 게시대 포함'을 체크하면 동선 순서에 맞춰 함께 인쇄합니다.
        · 일반 지정게시대(77개소 + 관리자가 추가한 게시대)는 항상 포함
        · '철거·설치 모두 없는 빈 자리 제외' 규칙은 저단에도 똑같이 적용됩니다. */
     if (ui.woLow) {
@@ -25355,20 +25392,17 @@
         if (ui.kindOpen[s.k]) toast(s.ico + ' ' + s.label + ' 목록을 펼쳤습니다 (' + ((boardLocCounts()[s.k]) || 0) + '개소).');
       });
     });
-    /* 전체 지도 — 지도 판 열기·닫기, 읍면동 필터(동지역 우선 노출), 구분 칩(전체·일반·공문전용·정치행정) */
+    /* r148 — 필터 바 하나로 지도와 목록을 함께 건다 (지도 안 별도 구분·읍면동 선택은 없앰) */
     onEl('#btnStatusMap', 'click', function () { toggleStatusMap(); });
-    if ($('#statusMapDong')) {
-      onEl('#statusMapDong', 'change', function () {
-        ui.mapDong = this.value || '';
-        renderStatusMap();          /* 지도 안 필터는 지도(마커·표시 개수)에만 적용된다 */
-      });
-    }
-    if ($('#statusMapChips')) {
-      onEl('#statusMapChips', 'click', function (e) {
+    if ($('#statusKindChips')) {
+      onEl('#statusKindChips', 'click', function (e) {
         var b = (e.target && e.target.closest) ? e.target.closest('[data-mapkind]') : null;
         if (!b) return;
         ui.mapKind = b.getAttribute('data-mapkind') || '';
-        renderStatusMap();
+        ui.statusPage = 0;
+        if (ui.mapKind) ui.kindOpen[ui.mapKind] = true;   /* 그 구분 목록도 바로 펼친다 */
+        applyKindSections();
+        renderStatus();
       });
     }
     /* 게시대현황 검색 — 140ms 디바운스, 한글 IME 조합 중에는 건너뛰고, 목록만 다시 그린다 (2026-11-28 검색 렉 개선) */
@@ -25402,7 +25436,7 @@
     });
     onEl('#statusDong', 'change', function () {
       ui.dong = this.value || ''; ui.statusPage = 0;
-      if (ui.mapOpen) ui.mapDong = ui.dong;   /* 지도가 펼쳐 있으면 지도도 같은 읍면동으로 맞춘다 */
+      ui.mapDong = ui.dong;   /* r148 — 읽기 필터와 지도가 같은 읍면동을 본다 */
       renderStatus();
     });
     onEl('#pickDong', 'change', function () { ui.pDong = this.value || ''; ui.pickPage = 0; renderPickUI(); });
@@ -27172,11 +27206,26 @@
       Object.keys(d.post).forEach(function (pid) { d.post[pid].forEach(function (a) { if (a.official) n += 1; }); });
       return n;
     },
-    setStatusFilter: function (d, dong) { ui.day = d || ''; ui.dong = dong || ''; if (ui.mapOpen) ui.mapDong = ui.dong; renderStatus(); return true; },
+    setStatusFilter: function (d, dong) { ui.day = d || ''; ui.dong = dong || ''; ui.mapDong = ui.dong; renderStatus(); return true; },
     /* 읍면동 필터 — 동지역 우선 노출 · 전체 지도 안 필터 (r127 검증용) */
     dongList: dongList,
     sortDongs: sortDongs,
     mapDongList: mapDongList,
+    /* r148 — 개소·면수 집계 검증용: 실제 데이터(db.placements + LOW_BOARDS)에서 직접 더한 값 */
+    boardCaps: function () {
+      var o = { normal: 0, official: 0, political: 0, total: 0,
+                cards: { normal: 0, official: 0, political: 0, total: 0 }, locs: boardLocCounts() };
+      var add = function (p) {
+        var k = boardKindOf(p);
+        o[k] = (o[k] || 0) + (Number(p.cap) || 1);
+        o.cards[k] = (o.cards[k] || 0) + 1;
+      };
+      db.placements.forEach(add);
+      LOW_BOARDS.forEach(add);
+      o.total = o.normal + o.official + o.political;
+      o.cards.total = o.cards.normal + o.cards.official + o.cards.political;
+      return o;
+    },
     mapState: function () {
       var pts = mapFilteredPoints(), dongs = [];
       pts.forEach(function (pt) { if (dongs.indexOf(pt.p.dong) < 0) dongs.push(pt.p.dong); });
