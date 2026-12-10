@@ -3226,7 +3226,8 @@ html[data-device-view="pc"] body[data-page="board-schedule"] .wrap{max-width:156
 @media (max-width:1180px){
   .bs-split,.bs-split.q{grid-template-columns:minmax(0,1fr)}
   .bs-split.q .xl-tbl td.xl-slot{min-width:104px;max-width:140px}
-  .bs-out{position:static;max-height:none}
+  /* 좁은 화면에서는 결과 목록을 표 위에 둔다 — 검색 결과를 먼저 보고 눌러서 표로 내려간다 */
+  .bs-out{position:static;max-height:none;order:-1}
   .bs-out-list{max-height:340px}
 }
 /* 인쇄 — 오른쪽 패널 목록만 A4 세로로 */
