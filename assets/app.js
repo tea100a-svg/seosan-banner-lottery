@@ -6990,12 +6990,16 @@
        예전에 눌렀던 추첨 기록이 남아 있으면 접수번호가 사라진 결과표가 '추첨 완료'로 보인다. */
     var bfWeeks = {};
     for (var bfw = weekStartOf(CUR.start); bfw <= weekStartOf(ROUND.postStart); bfw = addDays(bfw, 7)) bfWeeks[weekRoundId(bfw)] = 1;
+    var wipedLocked = 0;      /* r149 — 확정(잠금)된 추첨 기록을 지울 때는 감사 로그에 남긴다 */
     db.draws = (db.draws || []).filter(function (d) {
       if (!d) return false;
       if (d.src === 'excel' || d.src === 'excel-backfill') return false;
-      if (bfWeeks[d.round]) return false;
+      if (bfWeeks[d.round]) { if (d.locked || d.poolSeal) wipedLocked += 1; return false; }
       return true;
     });
+    if (wipedLocked) {
+      try { audit('시스템', '시연 접수를 다시 만들면서 확정 추첨 기록 ' + wipedLocked + '건을 지웠습니다 — 테스트 초기화(관리자 직접 실행)'); } catch (e) { }
+    }
 
     /* 1) 실제 엑셀 접수 이력 → 업체 성향(접수 빈도 · 실제 문구 · 선호 게시대 분포) */
     var prof = {}, profList = [], boardPop = {};
@@ -8151,7 +8155,7 @@
       toast('휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)', true);
       return null;
     }
-    var code = String(Math.floor(100000 + Math.random() * 900000));
+    var code = cryptoRandDigits(6);        /* r149 — Math.random 대신 암호학적 난수 */
     smsSet({ sent: true, code: code, phone: ph, verified: false, at: nowStamp() });
     renderSmsBox();
     toast('인증번호가 발급되었습니다 (시연용) — ' + code + ' · [테스트 번호 자동입력]을 눌러도 됩니다.');
@@ -15662,7 +15666,7 @@
       toast('휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)', true);
       return null;
     }
-    var code = String(Math.floor(100000 + Math.random() * 900000));
+    var code = cryptoRandDigits(6);        /* r149 — Math.random 대신 암호학적 난수 */
     smsSet({ sent: true, code: code, phone: ph, verified: false, at: nowStamp() });
     if ($('#mpvHint')) $('#mpvHint').textContent = '인증번호가 발급되었습니다 (시연용) — ' + code + josaForNum(code, '을를') + ' 인증번호 칸에 넣고 [인증 확인]을 누르세요.';
     toast('인증번호가 발급되었습니다 (시연용) — ' + code);
@@ -17010,6 +17014,157 @@
     };
   }
   function hex8(n) { return ('00000000' + (n >>> 0).toString(16)).slice(-8).toUpperCase(); }
+
+  /* ══ r149 · 보안 대비 — 암호학적 난수 · 명단 확인 도장(SHA-256) ═══════════════════
+     · 왜 바꾸나: Math.random() 은 앞뒤 값으로 다음 값을 계산할 수 있어서, 추첨 시드를
+       그걸로 만들면 결과를 미리 알아낼 수 있다. window.crypto.getRandomValues 는
+       운영체제가 주는 암호학적 난수다. (아주 옛 브라우저에서만 Math.random 으로 물러난다)
+     · 명단 확인 도장: 추첨 직전 신청자 명단(접수번호·신청자·수량·가산점·지망 게시대)을
+       정해진 순서의 글자로 만들어 SHA-256 으로 찍는다. 추첨 뒤 명단이 바뀌면 도장이
+       달라지므로 변조를 알아챌 수 있다.
+     · crypto.subtle 은 https·localhost 에서만 열린다. 열리지 않는 곳에서도 값이 같도록
+       SHA-256 을 자바스크립트로도 구현해 두고, 열리면 crypto.subtle 을 먼저 쓴다. */
+  var CRYPTO_API = (typeof window !== 'undefined' && window.crypto && typeof window.crypto.getRandomValues === 'function') ? window.crypto : null;
+  var _crBuf = null, _crPos = 0;
+  function cryptoRandU32() {
+    if (CRYPTO_API) {
+      try {
+        if (!_crBuf) { _crBuf = new Uint32Array(8); _crPos = 8; }
+        if (_crPos >= _crBuf.length) { CRYPTO_API.getRandomValues(_crBuf); _crPos = 0; }
+        return _crBuf[_crPos++] >>> 0;
+      } catch (e) { }
+    }
+    return Math.floor(Math.random() * 4294967296) >>> 0;      /* 옛 브라우저 최후 수단 */
+  }
+  function cryptoRandHex(bytes) {
+    var want = Math.max(1, Math.min(64, Math.floor(Number(bytes) || 16))) * 2, out = '';
+    while (out.length < want) out += ('00000000' + cryptoRandU32().toString(16)).slice(-8);
+    return out.slice(0, want).toUpperCase();
+  }
+  function cryptoRandDigits(len) {
+    var want = Math.max(1, Math.min(12, Math.floor(Number(len) || 6))), out = '';
+    while (out.length < want) out += String(cryptoRandU32() % 10);
+    return out;
+  }
+  var SHA256_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function rotr32(x, n) { return ((x >>> n) | (x << (32 - n))) >>> 0; }
+  function utf8Bytes(str) {
+    if (typeof TextEncoder !== 'undefined') {
+      try { return new TextEncoder().encode(String(str)); } catch (e) { }
+    }
+    var s = unescape(encodeURIComponent(String(str))), arr = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) arr[i] = s.charCodeAt(i);
+    return arr;
+  }
+  function bytesToHex(u8) {
+    var out = '';
+    for (var i = 0; i < u8.length; i++) out += ('0' + u8[i].toString(16)).slice(-2);
+    return out.toUpperCase();
+  }
+  function sha256HexSync(text) {
+    var msg = utf8Bytes(text), len = msg.length;
+    var total = Math.ceil((len + 9) / 64) * 64;
+    var buf = new Uint8Array(total);
+    buf.set(msg, 0); buf[len] = 0x80;
+    for (var lb = 0; lb < 8; lb++) {                       /* 마지막 8바이트 = 비트 길이(빅엔디언) */
+      var div = Math.pow(256, lb);
+      buf[total - 1 - lb] = Math.floor(len * 8 / div) % 256;
+    }
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var w = new Array(64);
+    for (var off = 0; off < total; off += 64) {
+      for (var i = 0; i < 16; i++) {
+        w[i] = ((buf[off + i * 4] << 24) | (buf[off + i * 4 + 1] << 16) | (buf[off + i * 4 + 2] << 8) | buf[off + i * 4 + 3]) >>> 0;
+      }
+      for (var i2 = 16; i2 < 64; i2++) {
+        var x = w[i2 - 15], y = w[i2 - 2];
+        var s0 = (rotr32(x, 7) ^ rotr32(x, 18) ^ (x >>> 3)) >>> 0;
+        var s1 = (rotr32(y, 17) ^ rotr32(y, 19) ^ (y >>> 10)) >>> 0;
+        w[i2] = (w[i2 - 16] + s0 + w[i2 - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (var j = 0; j < 64; j++) {
+        var S1 = (rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25)) >>> 0;
+        var ch = ((e & f) ^ (~e & g)) >>> 0;
+        var t1 = (h + S1 + ch + SHA256_K[j] + w[j]) >>> 0;
+        var S0 = (rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22)) >>> 0;
+        var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var hex = '';
+    for (var k = 0; k < 8; k++) hex += ('00000000' + H[k].toString(16)).slice(-8);
+    return hex.toUpperCase();
+  }
+  /* SHA-256 — crypto.subtle(브라우저 비동기) 우선, 안 되면 위의 자바스크립트 계산으로 대체. 늘 약속(Promise)을 돌려준다. */
+  function sha256Hex(text) {
+    var s = String(text == null ? '' : text);
+    if (CRYPTO_API && CRYPTO_API.subtle && typeof CRYPTO_API.subtle.digest === 'function') {
+      try {
+        return CRYPTO_API.subtle.digest('SHA-256', utf8Bytes(s)).then(function (buf) {
+          return bytesToHex(new Uint8Array(buf));
+        }, function () { return sha256HexSync(s); });
+      } catch (e) { }
+    }
+    try { return Promise.resolve(sha256HexSync(s)); } catch (e2) { return Promise.resolve(''); }
+  }
+  /* ── 명단 확인 도장 — 추첨 직전 신청자 명단을 한 줄씩 정규화한 글자 ──────────────────
+     · 한 줄 = 접수번호(추첨 전 대기번호) · 신청자 · 수량 · 가산점 가중치 · 1·2·3지망 게시대
+     · 추첨으로 접수번호가 공식번호로 바뀌어도 같은 값이 남도록 a.waitId 를 먼저 쓴다.
+     · 가산점은 '추첨 기준 주'(baseWeek)로 계산해, 회차가 넘어가도 같은 값이 나오게 한다. */
+  function drawRosterText(pool, baseWeek) {
+    function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
+    var rows = (pool || []).map(function (a) {
+      var w = Math.max(0.05, Number(drawWeightOf(a, baseWeek)) || 1);
+      return [clean(a.waitId || a.id), clean(a.company), String(qtyOf(a)), w.toFixed(3),
+        prioOf(a, 1).slice().sort().join('+'), prioOf(a, 2).slice().sort().join('+'),
+        prioOf(a, 3).slice().sort().join('+')].join('\t');
+    });
+    rows.sort(function (p, q) { return p < q ? -1 : (p > q ? 1 : 0); });
+    return 'SBL-ROSTER-v1\n' + rows.join('\n');
+  }
+  function drawSealOf(pool, baseWeek) { return sha256Hex(drawRosterText(pool, baseWeek)); }
+  /* 화면에 보여 줄 짧은 도장 — 앞 16자리를 8-8로 끊어 읽기 쉽게 (전체 값은 도장 칸에 따로 표시) */
+  function sealShort(hex) {
+    var s = String(hex || '').toUpperCase();
+    return s ? s.slice(0, 8) + '-' + s.slice(8, 16) : '—';
+  }
+  /* ── 추첨 난수 엔진 ───────────────────────────────────────────────────────────
+     · r148 까지: 32비트 씨앗(mulberry32) — 같은 시드 문자열이면 같은 결과가 재현된다(검증용).
+     · r149 부터: 128비트 상태 sfc32 로 새로 뽑는다. 지난 회차 기록은 engine 값이 없어 옛 엔진으로
+       그대로 재현되므로, 지난 결과 검증이 깨지지 않는다. */
+  function sfc32(a, b, c, d) {
+    a = a >>> 0; b = b >>> 0; c = c >>> 0; d = d >>> 0;
+    return function () {
+      var t = (a + b) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = (c << 21) | (c >>> 11);
+      d = (d + 1) | 0;
+      t = (t + d) | 0;
+      c = (c + t) | 0;
+      return (t >>> 0) / 4294967296;
+    };
+  }
+  var DRAW_ENGINE = 'sfc32-r149';
+  function drawRnd(seedStr, engineName) {
+    var s = String(seedStr == null ? '' : seedStr);
+    if (engineName === DRAW_ENGINE) {
+      return sfc32(hash32('SBL149|' + s), hash32('SBL149-A|' + s), hash32('SBL149-B|' + s), hash32('SBL149-C|' + s));
+    }
+    return mulberry32(hash32(s));
+  }
   function byId(a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); }
   /* 접수번호 정렬 — 숫자 부분은 숫자로 본다 (R48-2 < R48-10 < R48-100)
      (2026-12-01 김재봉 님 지시 "접수대장에서 10 다음이 몇일까?" — 글자 비교라 100·101 이 2보다 앞에 오던 문제) */
@@ -17170,9 +17325,9 @@
      · 2·3지망: 1지망 배정 후 잔여 면이 남은 게시대에 한해, 미배정 잔여 수량이 남은 접수끼리 추가 배정
      · 위치지정(designatedOnly) 접수는 1지망에만 참여 — 1지망 낙첨 시 낙첨 처리
      · 고장(수리중) 게시대는 가용 면 0 — 배정 대상에서 제외 */
-  function drawEngine(pool, seedStr, weekOpt) {
-    var seed = hash32(seedStr);
-    var rnd = mulberry32(seed);
+  function drawEngine(pool, seedStr, weekOpt, engineName) {
+    /* r149 — engineName 이 없으면(지난 회차 기록) r148 과 같은 엔진으로 재현한다 */
+    var rnd = drawRnd(seedStr, engineName);
     function shuffle(arr) {
       var a = arr.slice();
       for (var i = a.length - 1; i > 0; i--) {
@@ -17361,7 +17516,7 @@
       if (urgentStateOf(a).applied) { stat.urgentGrantWins += 1; stat.urgentGrantSeats += out[a.id].qty; }
       if (assocRateOfApp(a) > 0) { stat.assocGrantWins += 1; stat.assocGrantSeats += out[a.id].qty; }
     });
-    return { seed: seed, out: out, stat: stat };
+    return { seed: hash32(seedStr), out: out, stat: stat };   /* r149 — 화면에 SEED 로 보이는 값(32비트 표시용) */
   }
 
   /* 화면이 보고 있는 게첨 주(ui.drawWeek)의 전산 추첨 기록
@@ -17370,7 +17525,12 @@
        달력에서 지난 주차(12월 2주차 등)를 고르면 그 주차의 완료 결과가 보인다. */
   function currentDraw() {
     var rid = weekRoundId(weekStartOf(ui.drawWeek || ROUND.postStart));
-    for (var i = 0; i < db.draws.length; i++) { if (db.draws[i].round === rid) return db.draws[i]; }
+    return drawOfRoundId(rid);
+  }
+  /* r149 — 그 회차의 추첨 기록이 이미 있는지 (있으면 다시 뽑을 수 없다) */
+  function drawOfRoundId(rid) {
+    var list = (db.draws || []);
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].round === rid) return list[i]; }
     return null;
   }
   /* 방금 추첨을 마친 회차인지 — 결과표·전환 안내문을 띄울지 판단 */
@@ -19362,23 +19522,61 @@
       '<dl class="kv">' +
       '<dt>추첨 회차</dt><dd>' + esc(draw.id) + '</dd>' +
       '<dt>추첨 시각</dt><dd>' + esc(draw.at) + '</dd>' +
-      '<dt>난수 시드</dt><dd>' + esc(draw.seedHex) + '</dd>' +
-      '<dt>참여 명단</dt><dd>' + esc(draw.poolHash) + ' (' + draw.poolIds.length + '건)</dd>' +
+      '<dt>명단 확인 도장<br><span class="sm" style="font-weight:600;color:var(--muted)">변조 방지 코드 · SHA-256</span></dt><dd>' +
+        (draw.poolSeal
+          ? '<code class="seal-code">' + esc(draw.poolSeal) + '</code>' +
+            '<div class="sm" style="margin-top:3px">추첨 직전 신청자 명단 ' + (draw.poolSealCount || (draw.poolIds || []).length) + '건을 그대로 찍은 도장입니다 — 명단이 바뀌면 도장도 달라집니다.</div>'
+          : '<span style="color:var(--muted)">— (엑셀 실데이터로 확정된 회차는 도장이 없습니다)</span>') +
+      '</dd>' +
+      '<dt>결과 확인 도장<br><span class="sm" style="font-weight:600;color:var(--muted)">변조 방지 코드 · SHA-256</span></dt><dd>' +
+        (draw.resultSeal ? '<code class="seal-code">' + esc(draw.resultSeal) + '</code>' : '<span style="color:var(--muted)">—</span>') + '</dd>' +
+      '<dt>난수 시드</dt><dd>' + esc(draw.seedHex) + (draw.rand ? ' <span class="sm">(암호학적 난수 128비트)</span>' : '') + '</dd>' +
+      '<dt>참여 명단</dt><dd>' + esc(draw.poolHash) + ' (' + (draw.poolIds || []).length + '건)</dd>' +
       '<dt>결과 해시</dt><dd>' + esc(draw.resultHash) + '</dd>' +
       '</dl>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<button class="btn sm" id="btnVerify" type="button">같은 시드로 재계산·검증</button>' +
+      (draw.poolSeal ? '<button class="btn sm" id="btnSealCheck" type="button">명단이 그대로인지 대조</button>' : '') +
       '<span style="font-size:11.5px;color:var(--muted);align-self:center">동일한 시드로 다시 계산해 결과가 같은지 확인합니다.</span></div>' +
-      '<div class="res" id="verifyRes"></div></div>';
+      '<div class="res" id="verifyRes"></div><div class="res" id="sealRes"></div></div>';
 
     box.innerHTML = '<div class="divider"></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
       '<div style="font-size:14px;font-weight:800;color:var(--ink)">추첨 결과 ' + rows.length + '건</div>' +
-      '<span class="badge b-navy">당첨 ' + draw.awarded + ' · 낙첨 ' + draw.losers + (draw.seats ? ' · 배정 ' + draw.seats + '매' : '') + '</span></div>' +
+      '<span style="display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+      ((draw.locked || draw.poolSeal) ? '<span class="badge b-gray" title="확정된 추첨 결과는 다시 뽑거나 고칠 수 없습니다">🔒 확정 · 재추첨 불가</span>' : '') +
+      (draw.poolSeal ? '<span class="badge b-gray" title="추첨 직전 신청자 명단을 찍은 변조 방지 코드입니다">명단 확인 도장 ' + esc(sealShort(draw.poolSeal)) + '</span>' : '') +
+      '<span class="badge b-navy">당첨 ' + draw.awarded + ' · 낙첨 ' + draw.losers + (draw.seats ? ' · 배정 ' + draw.seats + '매' : '') + '</span></span></div>' +
       tbl + verify;
 
     var vb = $('#btnVerify');
     if (vb) vb.addEventListener('click', function () { verifyDraw(draw); });
+    var sb = $('#btnSealCheck');
+    if (sb) sb.addEventListener('click', function () { checkRosterSeal(draw); });
+  }
+
+  /* ── r149 · 명단 확인 도장 대조 ─────────────────────────────────────────────────
+     · 추첨 때 찍은 도장과 지금 명단(신청자·수량·가산점·지망)으로 다시 찍은 도장을 비교한다.
+     · 같으면 "추첨 뒤 명단이 바뀌지 않았다", 다르면 "바뀐 흔적이 있다"로 알려 준다. */
+  function checkRosterSeal(draw) {
+    var el = $('#sealRes');
+    if (!el || !draw) return null;
+    if (!draw.poolSeal) {
+      el.className = 'res show';
+      el.innerHTML = '이 회차는 엑셀 실데이터로 확정된 기록이라 명단 도장이 없습니다.';
+      return null;
+    }
+    var pool = (db.apps || []).filter(function (a) { return a && a.drawId === draw.id; });
+    el.className = 'res show';
+    el.innerHTML = '명단 도장을 다시 계산하고 있습니다…';
+    return drawSealOf(pool, draw.poolSealBase || '').then(function (seal) {
+      var same = String(seal || '').toUpperCase() === String(draw.poolSeal || '').toUpperCase();
+      el.className = 'res show ' + (same ? 'ok' : 'bad');
+      el.innerHTML = (same ? IC.check : IC.x) + '<span>' + (same
+        ? '명단 그대로 — 추첨 때와 같은 도장이 나왔습니다. (' + pool.length + '건)'
+        : '도장이 다릅니다 — 추첨 뒤 신청자 명단(신청자·수량·가산점·지망)이 바뀐 흔적이 있습니다. (' + pool.length + '건)') + '</span>';
+      return same;
+    });
   }
 
   function verifyDraw(draw) {
@@ -19392,7 +19590,7 @@
       return;
     }
     var pool = db.apps.filter(function (a) { return draw.poolIds.indexOf(a.id) >= 0; });
-    var r = drawEngine(pool, draw.seedStr);
+    var r = drawEngine(pool, draw.seedStr, null, draw.engine);
     var same = true;
     Object.keys(draw.result).forEach(function (id) {
       if (!r.out[id] || r.out[id].pid !== draw.result[id]) same = false;
@@ -19440,6 +19638,13 @@
       renderDrawWeek();
       return;
     }
+    /* r149 — 같은 회차를 두 번 뽑지 못하게 막는다 (신청 데이터가 되돌려져도 기록이 있으면 차단) */
+    var done1 = drawOfRoundId(ROUND.id);
+    if (done1) {
+      toast('이 회차(' + shortRound(ROUND.label) + ')는 이미 추첨이 끝났습니다 — ' + done1.id + ' 결과가 확정되어 다시 뽑을 수 없습니다.', true);
+      renderDrawWeek();
+      return;
+    }
     var appsR = db.apps.filter(function (a) { return a.round === ROUND.id; });
     var pool = appsR.filter(function (a) { return a.status === '추첨대기'; });
     if (!pool.length) { toast('추첨 대상 접수가 없습니다.', true); return; }
@@ -19473,21 +19678,59 @@
     });
   }
 
+  /* ── r149 · 전산 추첨 실행 ────────────────────────────────────────────────────
+     · 순서: ①권한 확인 ②이미 뽑은 회차인지 확인 ③신청자 명단의 SHA-256 도장을 먼저 찍기
+       → ④난수 시드로 추첨 → ⑤결과·도장을 감사 기록에 남김
+     · 명단 도장 계산은 브라우저 비동기 함수(crypto.subtle.digest)라서 약속(Promise)을 돌려준다.
+       화면은 도장이 찍힌 뒤에 추첨 진행 로그를 보여 준다. */
   function executeDraw(pool) {
     if (!canRunDraw()) {
       toast('전산 추첨 실행 권한이 없습니다 — 마스터 또는 협회직원으로 전환해 주세요. 현재: ' + accessRoleLabel(), true);
       return null;
     }
+    var done2 = drawOfRoundId(ROUND.id);
+    if (done2) {
+      toast('이 회차(' + shortRound(ROUND.label) + ')는 이미 추첨이 끝났습니다 — ' + done2.id + ' 결과가 확정되어 다시 뽑을 수 없습니다.', true);
+      return null;
+    }
+    var sealBase = ROUND.postStart;
+    var rosterText = drawRosterText(pool, sealBase);
+    return sha256Hex(rosterText).then(function (poolSeal) {
+      return runDraw(pool, { poolSeal: poolSeal, sealBase: sealBase, rosterText: rosterText });
+    }, function (e) {
+      /* 도장을 찍지 못하면 추첨을 시작하지 않는다 (반쯤 뽑힌 상태를 만들지 않음) */
+      ui.drawing = false;
+      var b = $('#btnDraw'); if (b) b.disabled = false;
+      if (typeof console !== 'undefined' && console.error) console.error('명단 도장 계산 실패', e);
+      toast('신청자 명단 도장을 찍지 못해 추첨을 시작하지 않았습니다 — 화면을 새로 고친 뒤 다시 시도해 주세요.', true);
+      return null;
+    });
+  }
+
+  function runDraw(pool, sealCtx) {
+    if (!canRunDraw()) {
+      toast('전산 추첨 실행 권한이 없습니다 — 마스터 또는 협회직원으로 전환해 주세요. 현재: ' + accessRoleLabel(), true);
+      return null;
+    }
+    /* 도장을 찍는 사이 다른 창에서 먼저 뽑았을 수 있으니 한 번 더 확인한다 */
+    if (drawOfRoundId(ROUND.id)) {
+      toast('이 회차는 이미 추첨이 끝났습니다 — 다시 뽑을 수 없습니다.', true);
+      return null;
+    }
     ui.drawing = true;
     $('#btnDraw').disabled = true;
     var t = new Date();
-    var salt = hex8(hash32(nowStamp() + ':' + Math.random()));
+    /* r149 — Math.random 대신 암호학적 난수(128비트)로 시드를 만든다 */
+    var salt = cryptoRandHex(16);
     var ids = pool.map(function (a) { return a.id; }).sort();
     var seedStr = ROUND.id + '|' + t.toISOString() + '|' + ids.join(',') + '|' + salt;
-    var res = drawEngine(pool, seedStr);
+    var res = drawEngine(pool, seedStr, null, DRAW_ENGINE);
     var awardedIds = Object.keys(res.out);
     var losers = pool.length - awardedIds.length;
     var resultHash = hex8(hash32(awardedIds.sort().map(function (id) { return id + ':' + res.out[id].places.map(function (x) { return x.pid; }).join('+'); }).join('|')));
+    var poolSeal = (sealCtx && sealCtx.poolSeal) || '';
+    /* 결과 확인 도장 — 배정 결과(접수번호:게시대)를 같은 SHA-256 으로 찍는다 */
+    var resultSeal = sha256HexSync(awardedIds.slice().sort().map(function (id) { return id + ':' + res.out[id].places.map(function (x) { return x.pid; }).join('+'); }).join('|'));
     ui.lastUrgentCount = res.stat.urgent || 0;
     var drawId = 'D-' + ROUND.id + '-' + pad2(t.getDate()) + hex8(hash32(seedStr)).slice(0, 2);
     var reqSeats = pool.reduce(function (s, a) { return s + qtyOf(a); }, 0);
@@ -19523,7 +19766,8 @@
       { t: '[00.1]', m: '추첨 세션 시작 — 회차 ' + ROUND.id },
       { t: '[00.3]', m: '대상 접수 검증 — ' + pool.length + '건 · 신청 ' + reqSeats + '매 (시안 승인·중복 없음)' },
       { t: '[00.4]', m: '고장(수리중) 게시대 ' + res.stat.broken + '개소 제외 — 가용 면 ' + res.stat.brokenSeats + '면 미배정' },
-      { t: '[00.5]', m: '난수 시드 생성 — SEED ' + hex8(res.seed), c: 'ok' },
+      { t: '[00.5]', m: '난수 시드 생성 — SEED ' + hex8(res.seed) + ' (암호학적 난수 · 128비트)', c: 'ok' },
+      { t: '[00.55]', m: '신청자 명단 확정 도장 — 명단 확인 도장 (변조 방지 코드) ' + sealShort(poolSeal) + ' · ' + pool.length + '건 · SHA-256', c: 'ok' },
       { t: '[00.6]', m: '배정 우선순위 — ① 시청 공문 우선배정 ' + officialSeatsTotal() + '면 제외 → ② 행사 우선 승인 ' + (res.stat.event || 0) + '건 → ③ 일반 추첨 ' + (pool.length - (res.stat.event || 0)) + '건' },
       { t: '[00.8]', m: '1지망 배정 — 신청 있는 ' + res.stat.places + '개소 · 1개소당 1매 (배정 ' + res.stat.stage1 + '매)' },
       { t: '[01.0]', m: '세부 위치(게시동·단) 지정 배정 — ' + res.stat.slot + '매 · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + '건 (다른 자리로 밀지 않음)' },
@@ -19573,10 +19817,14 @@
           resultPlaces: (function () { var m = {}; awardedIds.forEach(function (id) { m[newIdOf(id)] = res.out[id].places.map(function (x) { return x.pid; }); }); return m; })(),
           resultSlots: (function () { var m = {}; awardedIds.forEach(function (id) { m[newIdOf(id)] = res.out[id].places.map(function (x) { return x.slot || ''; }); }); return m; })(),
           resultHash: resultHash, awarded: awardedIds.length, seats: res.stat.seats, losers: losers,
+          /* r149 — 명단·결과 확인 도장과 잠금 표시 (확정된 결과는 화면에서 다시 뽑거나 고칠 수 없다) */
+          poolSeal: poolSeal, poolSealShort: sealShort(poolSeal), poolSealAlgo: 'SHA-256',
+          poolSealCount: pool.length, poolSealBase: (sealCtx && sealCtx.sealBase) || ROUND.postStart,
+          resultSeal: resultSeal, engine: DRAW_ENGINE, rand: 'crypto.getRandomValues(128bit)', locked: true,
           adjBlocked: res.stat.adj,
           log: lines.map(function (x) { return x.t + ' ' + x.m; }).join(' | ')
         });
-        audit('추첨', drawId + ' 전산 추첨 완료 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (1지망 ' + res.stat.stage1 + ' · 2지망 ' + res.stat.stage2 + ' · 3지망 ' + res.stat.stage3 + ' · 세부 위치 지정 ' + res.stat.slot + ' · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + ' · 고장 ' + res.stat.broken + '개소 제외) (SEED ' + hex8(res.seed) + ')');
+        audit('추첨', drawId + ' 전산 추첨 완료 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (1지망 ' + res.stat.stage1 + ' · 2지망 ' + res.stat.stage2 + ' · 3지망 ' + res.stat.stage3 + ' · 세부 위치 지정 ' + res.stat.slot + ' · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + ' · 고장 ' + res.stat.broken + '개소 제외) (SEED ' + hex8(res.seed) + ') · 명단 도장 ' + sealShort(poolSeal) + ' (SHA-256)');
         /* 가산점 적용 내역 — 누가(직책·성명) 어떤 대상에 몇 %를 부여했고, 부여자별 몫이 몇 %로 합산됐는지 */
         var grantApplied = [], grantDetail = [];
         pool.forEach(function (a) {
@@ -19668,8 +19916,8 @@
     return best;
   }
   /* 접수 건의 시한임박 상태 — urgent(감지) / within(인정 범위) / grants(부여자별) / applied(가중치 적용) */
-  function urgentStateOf(a) {
-    var u = urgentDateInText(a && a.text, (a && a.start) || ROUND.postStart);
+  function urgentStateOf(a, baseStart) {
+    var u = urgentDateInText(a && a.text, (a && a.start) || baseStart || ROUND.postStart);
     if (!u) return { urgent: false, within: false, days: null, date: '', applied: false, grant: null, grants: [], pct: 0, weight: 1, label: '' };
     var gs = u.within ? urgentGrantsOf(a) : [];
     var pct = grantSumPct(gs);
@@ -19688,8 +19936,8 @@
      · 직책자 본인의 직책에 따른 자동 가산은 없습니다(전부 0%).
      · 한 대상에 여러 부여자가 부여하면 부여자별 %를 **모두 더합니다**(예: +5 +3 +3 +2 = +13%).
      · 두 가산 모두 부여하지 않으면 1.00배입니다. */
-  function drawWeightOf(a) {
-    var u = urgentStateOf(a);
+  function drawWeightOf(a, baseStart) {
+    var u = urgentStateOf(a, baseStart);
     var upct = u.applied ? u.pct : 0;
     var apct = Math.round(assocRateOfApp(a) * 100);
     return 1 + (upct + apct) / 100;
@@ -26094,8 +26342,18 @@
     offHits: function () { return String(($('#offFileHits') || {}).textContent || ''); },
     offPreview: function () { var b = $('#offFilePreview'); return { hidden: !b || b.classList.contains('hidden'), src: b ? String(b.getAttribute('data-offsrc') || '').slice(0, 30) : '' }; },
     drawPool: function () { return db.apps.filter(function (a) { return a.round === ROUND.id && a.status === '추첨대기'; }); },
-    drawEngine: function (pool, seed) { return drawEngine(pool, seed); },
+    drawEngine: function (pool, seed, engine) { return drawEngine(pool, seed, null, engine); },
     executeDraw: executeDraw,
+    /* r149 보안 검증용 훅 */
+    cryptoRandHex: cryptoRandHex,
+    cryptoRandDigits: cryptoRandDigits,
+    sha256HexSync: sha256HexSync,
+    sha256Hex: sha256Hex,
+    drawRosterText: drawRosterText,
+    drawSealOf: drawSealOf,
+    drawOfRoundId: drawOfRoundId,
+    checkRosterSeal: checkRosterSeal,
+    engineName: function () { return DRAW_ENGINE; },
     approve: approveApp,
     locHtml: function () { renderLoc(); return { list: String($('#locList') ? $('#locList').innerHTML : ''), detail: String($('#locDetail') ? $('#locDetail').innerHTML : ''), info: String($('#locInfo') ? $('#locInfo').textContent : ''), count: String($('#locCount') ? $('#locCount').textContent : '') }; },
     locPick: function (id) { ui.locSel = id; ui.locAddrRows = {}; renderLoc(); return String($('#locDetail') ? $('#locDetail').innerHTML : ''); },
