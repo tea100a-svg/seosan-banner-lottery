@@ -4604,6 +4604,7 @@
     try { realignCalendar(); } catch (e) { }
     renderDemoNowBar();
     applyFirstNavVisibility();
+    try { applyFcDueTexts(); } catch (e) { }   /* r152 — 기준일을 바꾸면 정적 안내문의 입고 마감 날짜도 바로 갱신 */
     try { renderStatus(); } catch (e) { }
     try { renderFirst(); } catch (e) { }
     try { if (PAGE === 'home') renderHomeHero(); } catch (e) { }
@@ -8296,6 +8297,29 @@
     });
     db.reclaimMigrated = 1;
     return true;
+  }
+  /* 시드·이전 저장분 정합 (r152 · 2026-12-11 애플파이 보고 '구멍 1') ─────────────────────
+     · 시연 시드와 r151 이전 저장분은 취소 건의 상태만 '본인취소' 등으로 바꾸고 배정 자리(assignedPlaces)를
+       남겨 두어, 회수 카운터(reclaimWk)에 잡히지 않은 채 그 자리가 잔여석으로 새어 나갔다.
+     · 여기서 그런 취소 건의 배정 면을 **그 게첨 주(a.start)의 회수분으로 한 번만** 옮긴다(표식 a.seatReclaimAt).
+     · 실제 취소(releaseSeatOf)는 배정 자리를 지우고 reclaimAdd 로 세므로 여기서 다시 세지 않는다.
+     · 이미 선착순으로 다시 팔린 자리는 판매 때 reclaimTake 로 카운터가 줄어 있어 이중 잠금이 생기지 않는다.
+       (목요일 09:00 이 지난 주의 회수분은 잠금이 꺼져 있으므로 잔여석 계산은 그대로다.) */
+  function reconcileCanceledSeats() {
+    var moved = 0, marked = 0;
+    (db.apps || []).forEach(function (a) {
+      if (!a || CANCELED_SEAT_STATUS.indexOf(a.status) < 0 || a.seatReclaimAt) return;
+      a.seatReclaimAt = stampNow();
+      marked += 1;
+      var wk = weekStartOf(a.start || ROUND.postStart);
+      awardedPlacesOf(a).forEach(function (pl) {
+        if (!pl || !pl.pid || !placementById(pl.pid)) return;
+        reclaimAdd(pl.pid, wk, 1);
+        moved += 1;
+      });
+    });
+    if (marked) seatCacheClear();
+    return moved;
   }
   /* 회수분이 풀리는 순간 — 게첨 주 월요일 4일 전(목) 09:00 = 그 회차 firstComeDate */
   function cancelReleaseAt(week) { return addDays(weekStartOf(week || processWeek()), -4) + ' 09:00'; }
@@ -14334,6 +14358,7 @@
     var n = reclaimCountOf(p.id, wk);
     db.apps.forEach(function (a) {
       if (!a || CANCELED_SEAT_STATUS.indexOf(a.status) < 0) return;
+      if (a.seatReclaimAt) return;          /* r152 — 회수 카운터로 이미 집계된 취소 건(이중 계산 방지) */
       if (weekStartOf(a.start || ROUND.postStart) !== wk) return;
       awardedPlacesOf(a).forEach(function (pl) { if (pl && pl.pid === p.id) n += 1; });
     });
@@ -20884,10 +20909,15 @@
     toast(a.company + ' 현수막을 게시중으로 처리했습니다.');
   }
 
-  /* 차순위 후보 — 같은 게시대를 선택했던 낙첨 건 중 접수번호 순 */
-  function nextCandidate(pid) {
+  /* 차순위 후보 — **같은 게첨 주**에 그 게시대를 선택했던 낙첨 건 중 접수번호 순 (r152)
+     · 예전에는 주차를 보지 않아 10월 낙첨자가 12월 취소분을 승계받았다. 그 건은 a.start 가 10월이라
+       취소된 주의 slotPlan 에 점유로 잡히지 않아 좌석이 한 번 더 풀렸다(회수 카운터도 안 쌓임).
+     · 그 주 낙첨자가 없으면 null → 호출부(releaseSeatOf)가 회수분(목요일 선착순)으로 넘긴다. */
+  function nextCandidate(pid, week) {
+    var wk = weekStartOf(week || processWeek());
     var c = db.apps.filter(function (a) {
       if (a.status !== '낙첨') return false;
+      if (weekStartOf(a.start || ROUND.postStart) !== wk) return false;
       return requestedPlacesOf(a).indexOf(pid) >= 0;
     });
     c.sort(byId);
@@ -20949,6 +20979,9 @@
   function releaseSeatOf(a) {
     var res = { promoted: [], toFirst: [] };
     if (!a) return res;
+    /* r152 — 좌석 처리를 거친 취소 건은 부팅 재집계(reconcileCanceledSeats) 대상에서 뺀다
+       (입고까지 마친 건처럼 자리를 그대로 두는 경우에 회수분으로 잘못 잡히지 않게) */
+    if (!a.seatReclaimAt) a.seatReclaimAt = stampNow();
     if (a.delivered) return res;
     /* 회수분은 **그 게첨 주**에만 쌓는다 (r151) — 지난 주 회수분이 다음 주 창구에 얹히지 않게 */
     var wk = weekStartOf(a.start || ROUND.postStart);
@@ -20962,7 +20995,7 @@
         res.toFirst.push(pid);
         return;
       }
-      var cand = nextCandidate(pid);
+      var cand = nextCandidate(pid, wk);        /* r152 — 취소 건과 같은 게첨 주의 낙첨자만 승계 */
       if (cand) {
         promoteCandidate(cand, pid, a.id, pl.slot || '');
         a.releasedTo = cand.id;
@@ -26263,6 +26296,8 @@
     ensureDemoData();
     /* r151 — 회수분 주차 분리: 시연 데이터로 보강된 뒤 옛 카운터(db.reclaimed)를 이번 회차 회수분으로 한 번 옮긴다 */
     migrateReclaimWeeks();
+    /* r152 — 상태만 취소로 남아 있던 시드·이전 저장분의 배정 면을 그 게첨 주 회수분으로 한 번만 집계 */
+    reconcileCanceledSeats();
     seatCacheClear();
     normalizeWaitNos();               /* r135 — 저장된 추첨 전 번호를 대기번호(W-)로 맞춘다 */
     /* 현장 게첨사진 — 저장 데이터에 photos 가 없으면 시연 샘플을 만든다 (2026-11-23) */
