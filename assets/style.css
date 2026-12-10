@@ -3145,3 +3145,111 @@ html.big-text .tabs{flex-wrap:wrap}
 .map-legend .mleg-hot{background:#f59e0b}
 .map-legend .mleg-full{background:#dc2626}
 .map-pop-cnt .comp-badge{margin:0 0 2px;font-size:11.5px;padding:2px 9px}
+
+/* ---------- 게시현황 광고내용 검색 · 우측 출력 패널 (2026-12-10 r149 · 김재봉 님 지시) ---------- */
+/* 초록색 검색칸 — 엑셀 사진의 초록 영역(광고내용)을 그대로 살린다 */
+.bs-q-wrap{display:inline-flex;align-items:center;gap:6px;padding:2px 5px 2px 9px;border:1.5px solid #7cb518;
+  border-radius:10px;background:#e7f8c4;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+.bs-q-lab{font-size:11.5px;font-weight:900;color:#3f6212;letter-spacing:-.2px;white-space:nowrap}
+.bs-q-in{width:212px !important;border-color:#a3d977 !important;background:#fff}
+.bs-q-in::-webkit-search-cancel-button,.bs-q-in::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.bs-q-in:focus{outline:2px solid #84cc16 !important;outline-offset:0}
+.bs-q-clear{border:0;background:transparent;color:#4d7c0f;font-weight:900;font-size:13px;line-height:1;
+  padding:2px 4px;cursor:pointer;border-radius:6px}
+.bs-q-clear:hover{background:rgba(255,255,255,.75)}
+/* 검색 요약 줄 — 현재 게첨(검색) 수량 / 잔여 면수 / 조회 면수 */
+.bs-sum{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin:0 0 10px;padding:7px 11px;
+  border:1px solid #dbe7f5;border-radius:10px;background:#f7fbff;font-size:11.5px;line-height:1.5}
+.bs-sum-k{display:inline-flex;align-items:center;gap:5px;color:#334155;font-weight:700;white-space:nowrap}
+.bs-sum-k > span{color:#64748b;font-weight:700}
+.bs-sum-k b{color:#0f172a;font-weight:900;font-variant-numeric:tabular-nums}
+.bs-sum-k b i{font-style:normal}
+.bs-sum-k b.hot{color:#c2410c}
+.bs-sum-k b.free{color:#15803d}
+.bs-sum-k em{font-style:normal;color:#94a3b8;font-weight:700}
+.bs-sum-q b{color:#1d4ed8}
+.bs-sum-note{color:#0369a1;font-weight:700;flex:1 1 240px;white-space:normal}
+.bs-sum-note b{color:#c2410c}
+/* 이 화면만 조금 더 넓게 쓴다 — 배치표 + 하늘색 출력 패널이 나란히 들어가게 */
+html[data-device-view="pc"] body[data-page="board-schedule"] .wrap{max-width:1560px}
+/* 좌측 배치표 + 우측 하늘색 출력 패널 2열 */
+.bs-split{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+/* 검색어가 있을 때만 오른쪽 하늘색 출력 패널을 펼친다 — 평소에는 배치표가 전체 폭을 그대로 쓴다 */
+.bs-split.q{grid-template-columns:minmax(0,1fr) 292px}
+.bs-split:not(.q) .bs-out{display:none}
+.bs-split-main{min-width:0}
+/* 패널을 펼칸 때도 배치표가 잘리지 않도록 잠시 칸 폭만 좁힌다 (칸 안 글자는 … 처리) */
+.bs-split.q .xl-tbl{min-width:0}
+.bs-split.q .xl-tbl td.xl-slot{min-width:96px;max-width:150px}
+.bs-split.q .xl-tbl .xl-c-name{min-width:96px;max-width:120px}
+@media (max-width:1399px){.bs-split.q .xl-tbl td.xl-slot{max-width:118px}.bs-split.q .xl-tbl .xl-c-name{max-width:118px}}
+.bs-out{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 80px);
+  border:2px solid #38bdf8;border-radius:14px;background:linear-gradient(180deg,#f0f9ff,#e0f2fe);
+  box-shadow:0 4px 14px rgba(14,116,144,.12),inset 0 1px 0 #fff;padding:9px 10px 10px}
+.bs-out-head{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#075985;min-width:0}
+.bs-out-head b{font-weight:900;white-space:nowrap}
+.bs-out-cnt{margin-left:auto;font-size:10.5px;font-weight:800;color:#0369a1;background:#fff;
+  border:1px solid #bae6fd;border-radius:999px;padding:1px 8px;white-space:nowrap;max-width:150px;
+  overflow:hidden;text-overflow:ellipsis}
+.bs-out-tools{display:flex;gap:6px}
+.bs-out-tools .btn{flex:1 1 0;justify-content:center;font-size:11.5px;padding:5px 6px}
+.bs-out-tools .btn[disabled]{opacity:.45;cursor:default}
+.bs-out-list{list-style:none;margin:0;padding:0 2px 0 0;overflow-y:auto;display:flex;flex-direction:column;
+  gap:5px;min-height:0;max-height:none}
+.bs-out-item{display:flex;gap:7px;width:100%;text-align:left;border:1px solid #bae6fd;background:#fff;
+  border-radius:9px;padding:6px 7px;cursor:pointer;font:inherit;transition:.12s}
+.bs-out-item:hover{border-color:#38bdf8;background:#f8fdff}
+.bs-out-item.on{border-color:#f97316;box-shadow:0 0 0 2px rgba(249,115,22,.22);background:#fff7ed}
+.oi-no{flex:0 0 19px;height:19px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:10.5px;
+  font-weight:900;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.bs-out-item.on .oi-no{background:#fed7aa;color:#9a3412}
+.oi-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.oi-top{display:flex;align-items:center;gap:5px;min-width:0}
+.oi-day{flex:0 0 auto;font-size:10.5px;font-weight:900;color:#fff;background:#0ea5e9;border-radius:5px;
+  padding:0 5px;line-height:15px}
+.oi-board{font-size:11.5px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oi-pos{margin-left:auto;flex:0 0 auto;font-size:10.5px;font-weight:800;color:#0369a1}
+.oi-txt{font-size:11px;font-weight:700;color:#334155;line-height:1.35;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.oi-adv,.oi-wk{font-size:10px;font-weight:700;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bs-out-empty{font-size:11.5px;line-height:1.65;color:#0369a1;background:#fff;border:1px dashed #7dd3fc;
+  border-radius:10px;padding:10px;font-weight:700;word-break:keep-all}
+.bs-out-empty b{color:#075985}
+.bs-out-hint{color:#0c4a6e;font-weight:700;opacity:.85}
+/* 표 안 검색 일치 칸 — 사진처럼 선명한 주황 */
+.xl-tbl td.xl-slot.hit{background:#f97316 !important;color:#fff !important}
+.xl-tbl td.xl-slot.hit .xl-txt,.xl-tbl td.xl-slot.hit .xl-sub{color:#fff !important}
+.xl-tbl td.xl-slot.hit .xl-txt{text-shadow:0 1px 1px rgba(120,53,15,.35)}
+.xl-4w-tbl td.hit{background:#f97316 !important;color:#fff !important;font-weight:900}
+@keyframes bsHitFlash{0%,100%{box-shadow:inset 0 0 0 0 rgba(249,115,22,0)}45%{box-shadow:inset 0 0 0 3px #ea580c}}
+.xl-tbl td.flash,.xl-4w-tbl td.flash{animation:bsHitFlash .85s ease-in-out 2}
+@media (max-width:1180px){
+  .bs-split,.bs-split.q{grid-template-columns:minmax(0,1fr)}
+  .bs-split.q .xl-tbl td.xl-slot{min-width:104px;max-width:140px}
+  .bs-out{position:static;max-height:none}
+  .bs-out-list{max-height:340px}
+}
+/* 인쇄 — 오른쪽 패널 목록만 A4 세로로 */
+#bsOutPrintSheet{display:none}
+.bsout-sheet{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#111}
+.bsout-sheet h2{font-size:15pt;font-weight:900;margin:0 0 3mm;letter-spacing:-.01em}
+.bsout-sheet .bsout-meta{font-size:9pt;color:#333;margin:0 0 3mm;font-weight:700}
+.bsout-sheet table{width:100%;border-collapse:collapse;font-size:9pt;table-layout:fixed}
+.bsout-sheet col{width:auto}
+.bsout-sheet th,.bsout-sheet td{border:1px solid #333;padding:1.2mm 1.5mm;text-align:left;vertical-align:top;word-break:keep-all}
+.bsout-sheet th{background:#d9f3ff;font-weight:900;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bsout-sheet td.c{text-align:center;white-space:nowrap}
+.bsout-sheet .bsout-adv{color:#555}
+.bsout-sheet .bsout-foot{margin:4mm 0 0;font-size:8pt;color:#444;text-align:right}
+@media print{
+  /* 인쇄할 때는 검색 결과 종이만 — 나머지는 자리까지 없앤다 */
+  body.print-bsout{background:#fff !important}
+  body.print-bsout > *{display:none !important}
+  body.print-bsout > #bsOutPrintSheet{display:block !important;position:static !important;width:100%;
+    padding:0;margin:0;background:#fff}
+  body.print-bsout > #bsOutPrintSheet, body.print-bsout > #bsOutPrintSheet *{visibility:visible !important}
+  body.print-bsout #bsOutPrintSheet thead{display:table-header-group}
+  body.print-bsout #bsOutPrintSheet tr{break-inside:avoid}
+  body.print-bsout #bsOutPrintSheet th,body.print-bsout #bsOutPrintSheet td{border:1px solid #000 !important}
+}
+

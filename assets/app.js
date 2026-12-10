@@ -9447,6 +9447,50 @@
       '<div class="bs-fold-body" id="offFoldBody-' + def.k + '"' + (open ? '' : ' hidden') + '>' + innerHTML + '</div>' +
     '</section>';
   }
+  /* ── 게시현황 광고내용 검색 (2026-12-10 r149 · 김재봉 님 지시 "주황에서 녹색을 검색 / 하늘색에 출력") ──
+     · 배정된 광고(확정·게시중·공문·정치행정)의 광고주·광고내용에서 검색어를 찾는다 (빈 자리·상태 문구는 대상 아님)
+     · 맞는 칸은 주황색으로 강조하고, 오른쪽 하늘색 출력 패널에 순번·요일·게시대·동·단·광고내용을 모아 보여 준다 */
+  var BS_HIT_CLS = { confirmed: 1, official: 1, inuse: 1 };
+  function bsCellHay(c) {
+    return (((c && c.adv) || '') + ' ' + ((c && c.sub) || '')).toLowerCase();
+  }
+  function bsCellMatch(c, q) {
+    if (!c || !q) return false;
+    if (!BS_HIT_CLS[c.cls]) return false;
+    return bsCellHay(c).indexOf(q) >= 0;
+  }
+  function bsHitText(c) {
+    var sub = String((c && c.sub) || '').trim();
+    var adv = String((c && c.adv) || '').trim();
+    if (sub && sub !== '정상 운영' && sub !== '추첨·심사 대기' && sub !== '지정 접수중' && sub !== '안내 후 선택') return sub;
+    return adv || sub || '—';
+  }
+  function bsCellKey(b, sl, w) {
+    return b.id + '|' + (sl && sl.code ? sl.code : '') + '|' + w;
+  }
+  function bsCopyFallback(txt) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function bsCopyText(txt, done) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(bsCopyFallback(txt)); });
+        return;
+      }
+    } catch (e) { }
+    done(bsCopyFallback(txt));
+  }
   function renderBoardSchedulePage() {
     if (!has('bsScheduleRoot')) return;
     var root = $('#bsScheduleRoot');
@@ -9464,14 +9508,51 @@
     /* 김재봉 님 2026-11-28 지시: 4주 보기는 기준 주(현재주)를 가운데 두고 ‘전전주 · 전주 · 현재주 · 다음주’ */
     var schedWkStart = schedMode === '4w' ? addDays(startWk, -14) : startWk;
     var endSun = addDays(startWk, schedMode === '4w' ? 13 : 6);
-    var targetBoards = sortByBoardKind(list.filter(function (b) {
+    /* ── r149: 주간 인덱스·배치표를 한 번만 계산해 두고
+       검색(필터·주황 하이라이트·출력 패널)과 표 그리기가 같은 값을 나눠 쓴다 ── */
+    var schedWeeks = schedMode === '4w'
+      ? [-2, -1, 0, 1].map(function (wi) { return addDays(startWk, wi * 7); })
+      : [startWk];
+    var schedIdx = buildSchedWeekIndex(schedWeeks);
+    var bsPlanCache = {}, bsSmapCache = {}, bsScanCache = {};
+    function bsPlanOf(b, w) {
+      var k = b.id + '|' + w;
+      if (!Object.prototype.hasOwnProperty.call(bsPlanCache, k)) bsPlanCache[k] = schedIdx.plan(b, w);
+      return bsPlanCache[k];
+    }
+    function bsSmapOf(b, w) {
+      var k = b.id + '|' + w;
+      if (!Object.prototype.hasOwnProperty.call(bsSmapCache, k)) bsSmapCache[k] = schedIdx.smap(b, w, bsPlanOf(b, w));
+      return bsSmapCache[k];
+    }
+    function bsCellOf(b, sl, w) { return placeSchedCell(b, sl, w, bsPlanOf(b, w), bsSmapOf(b, w)); }
+    /* 게시대 하나를 한 바퀴 돌며 면수·잔여·검색 일치 칸을 한 번에 모은다 */
+    function bsScan(b) {
+      if (bsScanCache[b.id]) return bsScanCache[b.id];
+      var o = { total: 0, free: 0, assigned: 0, hits: [] };
+      var codes = slotCodesOf(b);
+      schedWeeks.forEach(function (w) {
+        codes.forEach(function (sl) {
+          var c = bsCellOf(b, sl, w);
+          o.total += 1;
+          if (c.cls === 'free') o.free += 1;
+          else if (BS_HIT_CLS[c.cls]) o.assigned += 1;
+          if (qFilter && bsCellMatch(c, qFilter)) o.hits.push({ w: w, sl: sl, c: c });
+        });
+      });
+      bsScanCache[b.id] = o;
+      return o;
+    }
+    /* 전체 게시대(현황 머리숫자용) → 검색으로 좁힌 배치표 순서 */
+    var statBoards = sortByBoardKind(list.filter(function (b) {
       if (pFocus && b.id !== pFocus.id) return false;
-      if (qFilter) {
-        var hay = (b.name + ' ' + (b.dong || '') + ' ' + (b.addr || '')).toLowerCase();
-        if (hay.indexOf(qFilter) < 0) return false;
-      }
       return true;
     }));
+    var targetBoards = statBoards.filter(function (b) {
+      if (!qFilter) return true;
+      var hay = (b.name + ' ' + (b.dong || '') + ' ' + (b.addr || '')).toLowerCase();
+      return hay.indexOf(qFilter) >= 0 || bsScan(b).hits.length > 0;
+    });
 
     var topBar =
       '<div class="xl-bar" style="flex-direction:column;align-items:stretch;gap:8px">' +
@@ -9486,7 +9567,11 @@
           '<button class="btn sm" type="button" data-bsnow="1">이번 회차</button>' +
           (pFocus ? '<button class="btn sm ghost" type="button" id="bsShowAll">전체 보기</button>' : '') +
           '<span aria-hidden="true" style="width:1px;height:22px;background:#dbe3ec;margin:0 2px"></span>' +
-          '<input class="input sm ko-ime" type="search" id="bsSearchIn" placeholder="🔍 게시대·동 검색" value="' + esc(ui.bsQ || '') + '" style="width:180px" aria-label="게시대·동 검색">' +
+          '<span class="bs-q-wrap">' +
+            '<label class="bs-q-lab" for="bsSearchIn">광고내용</label>' +
+            '<input class="input sm ko-ime bs-q-in" type="search" id="bsSearchIn" placeholder="🔍 광고내용·광고주로 검색" value="' + esc(ui.bsQ || '') + '" aria-label="광고내용·광고주·게시대·동 검색">' +
+            '<button class="bs-q-clear" type="button" id="bsQClear" aria-label="검색어 지우기"' + (ui.bsQ ? '' : ' hidden') + '>✕</button>' +
+          '</span>' +
         '</div>' +
       '</div>' +
       '<div class="xl-legend">' +
@@ -9531,15 +9616,12 @@
 
     var groupBody = { normal: '', official: '', political: '' };
     if (schedMode === '1w') {
-      var idx1 = buildSchedWeekIndex([startWk]);
       BS_FOLD_DEFS.forEach(function (fd) {
         var blist = bsGroups[fd.k];
         if (!blist.length) return;
         var rows1 = [];
         blist.forEach(function (b) {
           var codes = slotCodesOf(b);
-          var plan = idx1.plan(b, startWk);
-          var smap = idx1.smap(b, startWk, plan);
           var groups = {};
           var order = [];
           codes.forEach(function (s) {
@@ -9555,12 +9637,14 @@
               if (!sl) {
                 tds += '<td class="xl-slot na">—</td>';
               } else {
-                var c = placeSchedCell(b, sl, startWk, plan, smap);
+                var c = bsCellOf(b, sl, startWk);
+                var hit = qFilter && bsCellMatch(c, qFilter);
+                var ckey = bsCellKey(b, sl, startWk);
                 if (c.cls === 'free') {
-                  tds += '<td class="xl-slot free">빈 자리</td>';
+                  tds += '<td class="xl-slot free" data-bscell="' + esc(ckey) + '">빈 자리</td>';
                 } else {
                   var mainTxt = (c.sub && c.sub !== '정상 운영' && c.sub !== '추첨·심사 대기') ? c.sub : c.adv;
-                  tds += '<td class="xl-slot ' + esc(c.cls) + '" title="' + esc((b.name + ' ' + col + '동 ' + t + '단 · ' + c.tag + ' · ' + c.adv + ' ' + c.sub).trim()) + '">' +
+                  tds += '<td class="xl-slot ' + esc(c.cls) + (hit ? ' hit' : '') + '" data-bscell="' + esc(ckey) + '" title="' + esc((b.name + ' ' + col + '동 ' + t + '단 · ' + c.tag + ' · ' + c.adv + ' ' + c.sub).trim()) + '">' +
                     '<span class="xl-txt">' + esc(mainTxt || c.tag) + '</span>' +
                     '<span class="xl-sub">' + esc(c.adv) + ' · ' + esc(c.tag) + '</span>' +
                   '</td>';
@@ -9582,8 +9666,7 @@
         '</table></div>';
       });
     } else {
-      var weeks4 = [-2, -1, 0, 1].map(function (wi) { return addDays(startWk, wi * 7); });
-      var idx4 = buildSchedWeekIndex(weeks4);
+      var weeks4 = schedWeeks;
       var curWk = weekStartOf(todayISO());
       BS_FOLD_DEFS.forEach(function (fd) {
         var blist = bsGroups[fd.k];
@@ -9591,8 +9674,6 @@
         var blocks = [];
         blist.forEach(function (b) {
           var codes = slotCodesOf(b);
-          var plans4 = weeks4.map(function (w) { return idx4.plan(b, w); });
-          var smaps4 = weeks4.map(function (w, wi) { return idx4.smap(b, w, plans4[wi]); });
           var groups = {};
           var order = [];
           codes.forEach(function (s) {
@@ -9605,7 +9686,7 @@
             var trs = '';
             slist.forEach(function (sl) {
               weeks4.forEach(function (w, wi) {
-                var c = placeSchedCell(b, sl, w, plans4[wi], smaps4[wi]);
+                var c = bsCellOf(b, sl, w);
                 var wEnd = addDays(w, 6);
                 var per = dstr(w) + ' ~ ' + dstr(wEnd);
                 var isCur = (w === curWk);
@@ -9625,7 +9706,7 @@
                 trs += '<tr class="' + (isCur ? 'is-cur' : '') + (wi === 0 ? ' tier-start' : '') + '">' +
                   (wi === 0 ? '<td class="xl-tier" rowspan="4">' + sl.row + '단</td>' : '') +
                   '<td class="xl-per">' + esc(per) + (isCur ? ' <b style="color:#b45309">●</b>' : '') + '</td>' +
-                  '<td class="st-' + esc(c.cls) + '">' + esc(txt) + '</td>' +
+                  '<td class="st-' + esc(c.cls) + (qFilter && bsCellMatch(c, qFilter) ? ' hit' : '') + '" data-bscell="' + esc(bsCellKey(b, sl, w)) + '">' + esc(txt) + '</td>' +
                   '<td>' + esc(co) + '</td>' +
                   '<td style="text-align:center;white-space:nowrap">' + esc(c.tag) + '</td>' +
                 '</tr>';
@@ -9654,8 +9735,81 @@
     });
     if (!foldsHTML) foldsHTML = '<div class="empty">해당 조건의 게시대가 없습니다.</div>';
 
-    root.innerHTML = '<div class="card" style="padding:14px 16px">' + topBar +
-      '<div class="bs-folds">' + foldsHTML + '</div></div>';
+    /* ── r149: 검색 결과 모으기 — 순번·요일·게시대·동·단·광고내용 ── */
+    var bsDayOrd = { '월': 1, '화': 2, '수': 3 };
+    var bsHits = [];
+    var bsStat = { total: 0, free: 0, assigned: 0, boards: 0 };
+    targetBoards.forEach(function (b) {
+      if (qFilter) {
+        bsScan(b).hits.forEach(function (h) { bsHits.push({ b: b, w: h.w, sl: h.sl, c: h.c }); });
+      }
+    });
+    /* 잔여·조회 면수는 검색과 상관없이 이 기간 전체 기준 (2026-12-10 — 엑셀 머리숫자와 같게) */
+    statBoards.forEach(function (b) {
+      var sc = bsScan(b);
+      bsStat.total += sc.total;
+      bsStat.free += sc.free;
+      bsStat.assigned += sc.assigned;
+      if (sc.assigned) bsStat.boards += 1;
+    });
+    bsHits.sort(function (x, y) {
+      var dx = (bsDayOrd[x.b.day] || 9) - (bsDayOrd[y.b.day] || 9);
+      if (dx) return dx;
+      if (x.w !== y.w) return weekStartOf(x.w) < weekStartOf(y.w) ? -1 : 1;
+      var bn = String(x.b.name).localeCompare(String(y.b.name), 'ko');
+      if (bn) return bn;
+      var xc = (x.sl.letter || '') + (Number(x.sl.row) || 0);
+      var yc = (y.sl.letter || '') + (Number(y.sl.row) || 0);
+      return xc < yc ? -1 : (xc > yc ? 1 : 0);
+    });
+    var bsHitBoards = {}, bsHitBoardN = 0;
+    bsHits.forEach(function (h) { if (!bsHitBoards[h.b.id]) { bsHitBoards[h.b.id] = 1; bsHitBoardN += 1; } });
+
+    /* 검색 요약 — 엑셀 머리줄처럼 현재 게첨(검색) 수량·잔여 면수를 한줄로 */
+    var sumBar = '<div class="bs-sum" id="bsSum">' +
+      '<span class="bs-sum-k bs-sum-q">' + (qFilter ? '🔎 <b>“' + esc(ui.bsQ) + '”</b>' : '📊 ' + (schedMode === '4w' ? '4주' : '1주') + ' 전체 현황') + '</span>' +
+      '<span class="bs-sum-k"><span>현재 게첨(검색) 수량</span><b' + (qFilter && bsHits.length ? ' class="hot"' : '') + '><i id="bsSumBoards">' + (qFilter ? bsHitBoardN : bsStat.boards) + '</i>개소</b><em>/</em><b' + (qFilter && bsHits.length ? ' class="hot"' : '') + '><i id="bsSumSeats">' + (qFilter ? bsHits.length : bsStat.assigned) + '</i>매</b></span>' +
+      '<span class="bs-sum-k"><span>전체 잔여 면수</span><b class="free"><i id="bsSumFree">' + bsStat.free + '</i>면</b></span>' +
+      '<span class="bs-sum-k"><span>조회 면수</span><b><i id="bsSumTotal">' + bsStat.total + '</i>면</b></span>' +
+      (qFilter ? '<span class="bs-sum-k bs-sum-note">' + (bsHits.length ? '검색어와 맞는 <b>' + bsHits.length + '</b>칸을 주황색으로 표시했습니다 · 배치표는 일치하는 게시대만 남깁니다' : '광고내용 일치 항목이 없습니다') + '</span>'
+        : '<span class="bs-sum-k bs-sum-note">광고내용을 검색하면 맞는 칸을 주황색으로 칠하고, 오른쪽에 게시대·동·단 목록을 출력합니다</span>') +
+    '</div>';
+
+    /* ── 오른쪽 하늘색 출력 패널 (r149) ── */
+    var outBody;
+    if (!qFilter) {
+      outBody = '<div class="bs-out-empty">광고내용을 검색하면 해당 <b>게시대·동·단 목록</b>이 여기에 출력됩니다.<br><span class="bs-out-hint">위 초록색 <b>광고내용</b> 칸에 광고주·광고 문구를 넣어 보세요.</span></div>';
+    } else if (!bsHits.length) {
+      outBody = '<div class="bs-out-empty">광고내용 <b>“' + esc(ui.bsQ) + '”</b>와 맞는 배정이 없습니다.' +
+        (targetBoards.length ? '<br><span class="bs-out-hint">게시대·동 이름으로는 <b>' + targetBoards.length + '개소</b>를 찾았습니다.</span>' : '') + '</div>';
+    } else {
+      outBody = '<ol class="bs-out-list">' + bsHits.map(function (h, i) {
+        var pos = (h.sl.letter ? h.sl.letter + '동 ' : '') + (Number(h.sl.row) || 1) + '단';
+        var txt = bsHitText(h.c);
+        var adv = String(h.c.adv || '').trim();
+        return '<li><button type="button" class="bs-out-item" data-bsjump="' + esc(bsCellKey(h.b, h.sl, h.w)) + '" title="배치표에서 이 칸으로 이동">' +
+          '<span class="oi-no">' + (i + 1) + '</span>' +
+          '<span class="oi-body">' +
+            '<span class="oi-top"><b class="oi-day">' + esc(h.b.day) + '</b>' +
+              '<b class="oi-board">' + esc(h.b.name) + '</b>' +
+              '<span class="oi-pos">' + esc(pos) + '</span></span>' +
+            '<span class="oi-txt">' + esc(txt) + '</span>' +
+            (adv && adv !== txt ? '<span class="oi-adv">광고주 ' + esc(adv) + '</span>' : '') +
+            (schedMode === '4w' ? '<span class="oi-wk">' + esc(dstr(h.w)) + '~' + esc(dstr(addDays(h.w, 6))) + '</span>' : '') +
+          '</span></button></li>';
+      }).join('') + '</ol>';
+    }
+    var outPanel = '<aside class="bs-out" id="bsOutPanel" aria-label="광고내용 검색 결과 출력">' +
+      '<div class="bs-out-head"><b>🔎 검색 결과 출력</b><span class="bs-out-cnt" id="bsOutCnt">' +
+        (qFilter ? bsHits.length + '건 · ' + bsHitBoardN + '개소' : '광고내용 검색') + '</span></div>' +
+      '<div class="bs-out-tools">' +
+        '<button class="btn sm ghost" type="button" id="bsOutCopy"' + (bsHits.length ? '' : ' disabled') + '>📋 복사</button>' +
+        '<button class="btn sm ghost" type="button" id="bsOutPrint"' + (bsHits.length ? '' : ' disabled') + '>🖨 인쇄</button>' +
+      '</div>' + outBody + '</aside>';
+
+    root.innerHTML = '<div class="card" style="padding:14px 16px">' + topBar + sumBar +
+      '<div class="bs-split' + (qFilter ? ' q' : '') + '"><div class="bs-split-main"><div class="bs-folds">' + foldsHTML + '</div></div>' +
+      outPanel + '</div></div>';
 
     /* 폴더 접기/펼치기 — 다시 그리지 않고 그 자리에서 열고 닫는다(스크롤·검색 커서가 튀지 않게) */
     root.querySelectorAll('[data-bsfoldtoggle]').forEach(function (btn) {
@@ -9727,6 +9881,100 @@
         ui.bsPid = '';
         try { history.replaceState(null, '', 'board-schedule.html'); } catch (e) { }
         renderBoardSchedulePage();
+      });
+    }
+
+    /* ── r149: 검색어 지우기 · 우측 패널 → 배치표 칸으로 이동 · 복사 · 인쇄 ── */
+    var qClear = root.querySelector('#bsQClear');
+    if (qClear) {
+      qClear.addEventListener('click', function () {
+        ui.bsQ = '';
+        renderBoardSchedulePage();
+        var ni = root.querySelector('#bsSearchIn');
+        if (ni) ni.focus();
+      });
+    }
+    /* 배치표 칸으로 부드럽게 이동 — 접혀 있는 폴더는 먼저 펼치고, 그 칸을 잠깐 깜박이게 한다 */
+    function bsJumpTo(key, item) {
+      var cell = null;
+      try { cell = root.querySelector('[data-bscell="' + key.replace(/["\\]/g, '\\$&') + '"]'); } catch (e) { cell = null; }
+      if (!cell) return false;
+      var fold = cell.closest('.bs-fold');
+      if (fold) {
+        var body = fold.querySelector('.bs-fold-body');
+        if (body && body.hidden) {
+          var fk = fold.getAttribute('data-bsfold');
+          if (fk && bsFold) bsFold[fk] = true;
+          fold.classList.add('open');
+          body.hidden = false;
+          var hd = fold.querySelector('[data-bsfoldtoggle]');
+          if (hd) {
+            hd.setAttribute('aria-expanded', 'true');
+            var x = hd.querySelector('.bs-fold-x');
+            if (x) x.textContent = '▾ 접기';
+          }
+        }
+      }
+      root.querySelectorAll('.bs-out-item.on').forEach(function (o) { o.classList.remove('on'); });
+      if (item) item.classList.add('on');
+      try { cell.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { cell.scrollIntoView(); }
+      cell.classList.add('flash');
+      setTimeout(function () { cell.classList.remove('flash'); }, 2400);
+      return true;
+    }
+    root.querySelectorAll('[data-bsjump]').forEach(function (btn) {
+      btn.addEventListener('click', function () { bsJumpTo(btn.getAttribute('data-bsjump'), btn); });
+    });
+    var copyBtn = root.querySelector('#bsOutCopy');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (!bsHits.length) return;
+        var head = ['순번', '요일', '게시대명', '동', '단', '광고내용'];
+        if (schedMode === '4w') head.push('게시기간');
+        var lines = [head.join('\t')];
+        bsHits.forEach(function (h, i) {
+          var row = [i + 1, h.b.day, h.b.name, h.sl.letter || '', (Number(h.sl.row) || 1) + '단', bsHitText(h.c)];
+          if (schedMode === '4w') row.push(dstr(h.w) + '~' + dstr(addDays(h.w, 6)));
+          lines.push(row.join('\t'));
+        });
+        bsCopyText(lines.join('\n'), function (ok) {
+          if (ok) toast('검색 결과 ' + bsHits.length + '건을 복사했습니다 — 엑셀에 그대로 붙여넣을 수 있습니다');
+          else toast('복사가 막혀 있습니다 — 목록을 직접 선택해 복사해 주세요', true);
+        });
+      });
+    }
+    var printBtn = root.querySelector('#bsOutPrint');
+    if (printBtn) {
+      printBtn.addEventListener('click', function () {
+        var sheet = document.getElementById('bsOutPrintSheet');
+        if (!sheet) {
+          sheet = document.createElement('div');
+          sheet.id = 'bsOutPrintSheet';
+          sheet.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(sheet);
+        }
+        var head = '<tr><th>순번</th><th>요일</th><th>게시대명</th><th>동</th><th>단</th><th>광고내용</th>' + (schedMode === '4w' ? '<th>게시기간</th>' : '') + '</tr>';
+        var cols = '<colgroup><col style="width=10mm"><col style="width:10mm"><col style="width:40mm"><col style="width:9mm"><col style="width:11mm"><col>' + (schedMode === '4w' ? '<col style="width:24mm">' : '') + '</colgroup>';
+        var rows = bsHits.map(function (h, i) {
+          return '<tr><td class="c">' + (i + 1) + '</td><td class="c">' + esc(h.b.day) + '</td><td>' + esc(h.b.name) + '</td>' +
+            '<td class="c">' + esc(h.sl.letter || '—') + '</td><td class="c">' + (Number(h.sl.row) || 1) + '단</td>' +
+            '<td>' + esc(bsHitText(h.c)) + (h.c.adv && h.c.adv !== bsHitText(h.c) ? ' <span class="bsout-adv">(' + esc(h.c.adv) + ')</span>' : '') + '</td>' +
+            (schedMode === '4w' ? '<td class="c">' + esc(dstr(h.w)) + '~' + esc(dstr(addDays(h.w, 6))) + '</td>' : '') + '</tr>';
+        }).join('');
+        sheet.innerHTML = '<div class="bsout-sheet">' +
+          '<h2>광고내용 검색 결과 — “' + esc(ui.bsQ) + '”</h2>' +
+          '<p class="bsout-meta">' + esc(dstr(schedWkStart)) + '(월) ~ ' + esc(dstr(endSun)) + '(일) · ' + (schedMode === '4w' ? '4주간' : '1주간') +
+          ' · 검색 ' + bsHits.length + '매 / ' + bsHitBoardN + '개소 · 전체 잔여 ' + bsStat.free + '면 · 조회 ' + bsStat.total + '면</p>' +
+          '<table>' + cols + '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
+          '<p class="bsout-foot">사단법인 충청남도옥외광고협회 서산시지부 · 현수막 지정게시대 접수 시스템</p></div>';
+        var rule = $('#printPageRule');
+        if (rule) rule.textContent = '@page{size:A4 portrait;margin:10mm}';
+        if (document.body && document.body.classList) document.body.classList.add('print-bsout');
+        try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
+        setTimeout(function () {
+          if (document.body && document.body.classList) document.body.classList.remove('print-bsout');
+          if (rule) rule.textContent = '';
+        }, 600);
       });
     }
   }
