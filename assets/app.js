@@ -434,7 +434,7 @@
   }
 
   /* ── 인접 게시대 택1 제한 (서산시지부 안내 이미지 · 2026-11-21) ────────────
-     14개 구역은 같은 광고주가 동시에 신청할 수 없습니다. (원문: ① 의료원 or 예천사거리 중 택1 … ⑬ 명지사거리 or 대산하나로마트 중 택1 · ⑭ 중앙고 or 코아루사거리 중 택1)
+     18개 구역은 같은 광고주가 동시에 신청할 수 없습니다. (원문: ① 의료원 or 예천사거리 중 택1 … ⑬ 명지사거리 or 대산하나로마트 중 택1 · ⑭ 중앙고 or 코아루사거리 중 택1 · ⑮~⑱ 같은 위치를 나눈 분리 게시대)
      · 3단계 접수: 같은 지망 안에서 두 곳을 함께 선택할 수 없습니다.
      · 제출: 같은 지망에 충돌 쌍이 들어 있으면 2차 검증에서 차단합니다.
      · 추첨: 같은 광고주가 한 회차에 충돌하는 두 게시대에 동시 배정되지 않습니다.
@@ -4542,6 +4542,9 @@
        [시연 모드] 스위치를 켜면 다시 보인다 (기존 시연·테스트 기능은 그대로 유지). */
   var DEMO_MODE_KEY = 'seosan-demo-mode';
   function demoModeOn() {
+    /* r147 — 샘플·테스트 버튼은 주소 ?demo=1(시연·테스트 도구 ON)일 때만 보인다.
+       예전 시연 브라우저에 남아 있던 demo-on 값을 그대로 쓰지 않도록 도구 상태를 먼저 확인한다. */
+    if (!demoToolsOn()) return false;
     try { return localStorage.getItem(DEMO_MODE_KEY) === '1'; } catch (e) { return false; }
   }
   function applyDemoMode(on) {
@@ -8556,6 +8559,22 @@
     if (on) renderStatusMap();
     else if (LEAFLET.map) { try { LEAFLET.map.invalidateSize(); } catch (e) { } }
   }
+  /* ── 게시대별 실시간 신청 경쟁률 배지 (r147 · 2026-12-10) ────────────────
+     · 천안시 협회 사이트(cakoaa.or.kr/sub02-02.jsp)처럼 「총 N면 대비 신청 M건」을 한 줄 배지로 보여 준다.
+     · 2·3지망을 고를 때 어느 게시대가 몰리는지 바로 참고할 수 있게 한다.
+     · 보고 있는 회차의 접수 건수(1·2·3지망 포함)를 그대로 쓴다 — 공문전용·정치행정 게시대는 뺀다. */
+  function compBadgeHTML(p, week) {
+    if (!p) return '';
+    if (boardKindOf(p) !== 'normal') return '';
+    var wk = weekStartOf(week || activeWeekStart());
+    var reqN = weekRequestCountOf(p.id, wk);
+    var cap = Math.max(1, Number(p.cap) || 1);
+    var pct = Math.round(reqN / cap * 100);
+    var cls = reqN >= cap ? ' full' : (pct >= 80 ? ' hot' : '');
+    var tip = p.name + ' — 이번 회차 정원 ' + cap + '면 · 신청 ' + reqN + '건 (' + pct + '%)';
+    return '<span class="comp-badge' + cls + '" title="' + esc(tip) + '">총 ' + cap + '면 · 신청 ' + reqN + '건' + (reqN >= cap ? ' · 마감' : '') + '</span>';
+  }
+
   function placementRow(p, opts) {
     opts = opts || {};
     var wk = weekStartOf(opts.week || activeWeekStart());
@@ -8584,9 +8603,9 @@
       (p.broken ? ' <span class="tag broken">고장·수리중</span>'
         : (slotAllDown(p) ? ' <span class="tag broken">전체 고장·풀가림</span>'
           : (fsum ? ' <span class="tag broken">' + esc(fsum) + '</span>' : ''))) + '</b>' +
-      '<span>' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치 · 정원 ' + p.cap + '면' +
-        (special ? ' · ' + (kind === 'political' ? '정치행정 현수막 전용' : '시청 공문 전용') : '') +
-        (assigned ? ' · 배정 ' + assigned + '면' : '') + '</span></div>' +
+      '<span>' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치' +
+        (special ? ' · 정원 ' + p.cap + '면 · ' + (kind === 'political' ? '정치행정 현수막 전용' : '시청 공문 전용') : '') +
+        (assigned ? ' · 배정 ' + assigned + '면' : '') + '</span>' + compBadgeHTML(p, wk) + '</div>' +
       countHtml +
       fcActHTML(p, '<button class="btn sm ghost hide-sm" data-detail="' + esc(p.id) + '" data-week="' + wk + '" type="button">상세</button>' + liveBtn) +
       '</div>';
@@ -8631,7 +8650,7 @@
           : (flagTxt ? '<span class="tag broken">' + esc(flagTxt) + '</span>' : '<span class="pc-day">' + esc(p.day) + '요일</span>')));
 
     var head = '<div class="pc-top"><div><div class="pc-name">' + esc(p.name) + '</div>' +
-      '<div class="pc-dong">' + IC.pin + esc(p.dong) + ' · ' + placeSizeHTML(p) + '</div>' +
+      '<div class="pc-dong">' + IC.pin + esc(p.dong) + ' · ' + placeSizeHTML(p) + compBadgeHTML(p, cardWk) + '</div>' +
       themeTagHTML(p) + '</div>' + tagHtml + '</div>';
     var note = p.broken
       ? '<div class="pc-note broken-note">고장(수리중) — 복구 전까지 접수·추첨·목요일 선착순에서 제외됩니다.</div>'
@@ -9856,6 +9875,12 @@
     '3단계 · 수량(N매)만큼 1지망 게시대를 고르고, 2·3지망은 선택 사항입니다.',
     '4단계 · 접수 내용과 수수료를 확인하고 접수해 주세요.'
   ];
+  /* 2단계 안내 — 성수기 매수 제한이 켜지면 상한을 그 값으로 바꿔 보여 준다 (r147) */
+  function stepHintText(n) {
+    var t = STEP_HINT[n - 1] || '';
+    if (n === 2) t = '2단계 · 접수 수량(1~' + qtyCapNow() + '매)과 게시 시작일·기간을 정해 주세요.';
+    return t;
+  }
 
   function renderApply() {
     if (!has('applyForm')) return;
@@ -9871,6 +9896,7 @@
     renderRepeatBox();
     setStep(ui.step);
     renderApplyPolicyNote();
+    renderApplyQtyCap();
     renderApplyRoundTags();
     if ($('#prevAppsHint')) {
       $('#prevAppsHint').innerHTML = currentMember()
@@ -9890,7 +9916,7 @@
         (info.step === 'open' ? '접수 중 — ' + dfmt(info.close) + ' 24:00 마감'
           : (info.step === 'before' ? '접수 시작 ' + dfmt(info.open) + ' — 아직 접수 기간이 아닙니다'
             : '접수 마감(' + dfmt(info.close) + ' 24:00) — ' + (info.pending ? '전산 추첨 대기' : '추첨 완료'))) +
-        ' · 1회 최대 50매 · 매주 월요일 ' + ROUND.drawTime + ' 전산 추첨 · 당첨 현수막 ' + dfmt(r.deliverBy) + ' ' + ROUND.deliverTime + '까지 협회 입고';
+        ' · 1회 최대 ' + qtyCapNow() + '매' + (peakLimitOn() ? '(성수기)' : '') + ' · 매주 월요일 ' + ROUND.drawTime + ' 전산 추첨 · 당첨 현수막 ' + dfmt(r.deliverBy) + ' ' + ROUND.deliverTime + '까지 협회 입고';
     }
     var badge = $('#applyRoundBadge');
     if (badge) {
@@ -10171,12 +10197,38 @@
   }
   function refreshApplyFolds() { /* 향후 접이식 패널 상태 동기화 자리 — 지금은 자리만 */ }
 
+  /* 성수기 매수 제한 — 수량 입력·안내 문구를 관리자 상한에 맞춘다 (r147) */
+  function renderApplyQtyCap() {
+    var cap = qtyCapNow(), c = peakLimitCfg(), el = $('#applyQty');
+    if (el) {
+      el.setAttribute('max', String(cap));
+      if ((Number(el.value) || 1) > cap) el.value = String(cap);
+    }
+    var f = $('#fQty');
+    if (f && f.querySelector) {
+      var err = f.querySelector('.err-txt');
+      if (err) err.textContent = '1회 최대 접수 수량은 ' + cap + '매까지입니다.' + (c.on ? ' (성수기 제한)' : '');
+    }
+    if ($('#qtyHint')) {
+      $('#qtyHint').innerHTML = '한 번에 <b>1매 ~ ' + cap + '매</b>까지 접수할 수 있습니다.' +
+        (c.on ? ' <b style="color:#b45309">🎊 성수기 매수 제한 적용 중 — 1회 최대 ' + cap + '매</b>' : '') +
+        ' 수수료는 <b>1매 단가 × 수량</b>으로 계산되며, 추첨에서 배정된 매수만 납부·입고합니다.';
+    }
+    if ($('#qtyCapNote')) $('#qtyCapNote').textContent = String(cap);
+    $$('.qty-presets [data-qty-set]').forEach(function (b) {
+      var v = Number(b.getAttribute('data-qty-set')) || 1;
+      b.style.display = (v > cap) ? 'none' : '';
+    });
+  }
   /* 명절·연휴·휴가 주간 — 추첨 없음 · 접수자 직접설치 전환 안내 (접수 1페이지 상단) */
   function renderApplyPolicyNote() {
     var box = $('#applyPolicyNote');
     if (!box) return;
     var parts = [];
     var apWkPolicy = weekStartOf(ui.applyWeek || ROUND.postStart);
+    if (peakLimitOn()) {
+      parts.push('<div class="callout warn" id="applyPeakNote">' + IC.alert + '<div>' + peakLimitNoteHTML() + '</div></div>');
+    }
     if (holidayNoDrawOn(apWkPolicy)) {
       parts.push('<div class="callout warn" id="applyNoDrawNote">' + IC.alert +
         '<div><b>🎊 명절·연휴·휴가 주간 — 이번 주는 전산 추첨을 하지 않습니다.</b><br>' +
@@ -10759,7 +10811,7 @@
     return '<div class="' + cls + '"' + (off ? '' : ' data-pick="' + esc(p.id) + '" tabindex="0" role="button" aria-pressed="' + (picked ? 'true' : 'false') + '"' + (adjB ? ' aria-disabled="true"' : '')) + '>' +
       '<div class="fmain"><b>' + esc(p.name) +
         (picked ? ' <span class="pl-rank">' + ranks.join('·') + '지망</span>' : '') + chips + '</b>' +
-        '<span>' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치 · 정원 ' + p.cap + '면' +
+        '<span>' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치' + compBadgeHTML(p, activeWeekStart()) +
           (dongPriorityShort(p) ? ' · ' + esc(dongPriorityShort(p)) : '') + '</span></div>' +
       '<div class="fcount"><b>' + reqN + '</b><span>/' + p.cap + '건 접수중</span></div>' +
       fcActHTML(p, (!off ? '<button class="btn sm ghost rand-excl-btn has-tip' + (excluded ? ' is-excl' : '') + '" type="button" data-randexcl="' + esc(p.id) + '" aria-pressed="' + (excluded ? 'true' : 'false') + '" data-tip="체크해 두면 아무 자리나(자동 배정)를 눌렀을 때 이 게시대는 후보에서 자동으로 빠져요.">' + (excluded ? '🚫 제외됨' : '빼고 싶은 곳') + '</button>' : '') +
@@ -10861,7 +10913,7 @@
 
   function pickRandom(scope) {
     var need = rawQty();
-    if (!need || need < QTY_MIN) { toast('2단계에서 접수 수량(1~50매)을 먼저 입력해 주세요.', true); return 0; }
+    if (!need || need < QTY_MIN) { toast('2단계에서 접수 수량(1~' + qtyCapNow() + '매)을 먼저 입력해 주세요.', true); return 0; }
     var pool = (scope === 'filter') ? pickVisible().slice() : db.placements.slice();
     var maker = currentMakerInfo();
     var exclSkipped = 0;
@@ -10959,7 +11011,7 @@
       return;
     }
     var need = rawQty();
-    if (!need || need < QTY_MIN) { toast('2단계에서 접수 수량(1~50매)을 먼저 입력해 주세요.', true); return; }
+    if (!need || need < QTY_MIN) { toast('2단계에서 접수 수량(1~' + qtyCapNow() + '매)을 먼저 입력해 주세요.', true); return; }
     if (list.length >= need) {
       toast(rank + '지망은 최대 ' + need + '개소(수량)까지 선택할 수 있습니다. 다른 게시대를 고르려면 선택을 해제해 주세요.', true);
       return;
@@ -11171,22 +11223,22 @@
     return true;
   }
 
-  /* 접수 수량 — 1~50매, 실시간 검사 */
+  /* 접수 수량 — 1~50매(성수기에는 관리자가 정한 상한), 실시간 검사 */
   function setQty(v) {
     var q = Math.round(Number(v));
     if (isNaN(q)) q = QTY_MIN;
-    $('#applyQty').value = String(q);
+    $('#applyQty').value = String(Math.max(QTY_MIN, Math.min(qtyCapNow(), q)));
     qtyLiveCheck();
   }
-  function stepQty(d) { setQty(Math.max(QTY_MIN, Math.min(QTY_MAX, (rawQty() || QTY_MIN) + d))); }
+  function stepQty(d) { setQty(Math.max(QTY_MIN, Math.min(qtyCapNow(), (rawQty() || QTY_MIN) + d))); }
   function qtyLiveCheck() {
-    var q = rawQty();
+    var q = rawQty(), cap = qtyCapNow();
     var f = $('#fQty');
-    var bad = (!q || q < QTY_MIN || q > QTY_MAX);
+    var bad = (!q || q < QTY_MIN || q > cap);
     if (f && f.classList) f.classList.toggle('invalid', bad);
     if (bad && f) {
       var e = f.querySelector ? f.querySelector('.err-txt') : null;
-      if (e) e.textContent = (q > QTY_MAX) ? '1회 최대 접수 수량은 50매까지입니다.' : '접수 수량은 1매 이상이어야 합니다.';
+      if (e) e.textContent = (q > cap) ? '1회 최대 접수 수량은 ' + cap + '매까지입니다.' + (cap < QTY_MAX ? ' (성수기 제한)' : '') : '접수 수량은 1매 이상이어야 합니다.';
     }
     if (ui.step === 4) updateFeeBox();
     if (ui.step === 3) renderPickUI();
@@ -11239,7 +11291,7 @@
       : '다음 단계<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6l6 6-6 6"/></svg>';
     $('#stepHint').textContent = (n === 4 && PAGE === 'apply')
       ? '4단계 · 접수 내용을 확인해 주세요 — 수수료는 추첨 후 실제 당첨 매수만 납부합니다.'
-      : STEP_HINT[n - 1];
+      : stepHintText(n);
     syncWeekSelectPanel(n);
     if (n === 3) renderPickUI();
     if (n === 4) buildSummary();
@@ -11855,24 +11907,24 @@
     /* 2단계 · 수량·게시 기간 */
     if (n === 2) {
       clearErrs();
-      var q = rawQty();
+      var q = rawQty(), qcap = qtyCapNow();
       if (!q || q < QTY_MIN) {
         fieldErr('#fQty', '접수 수량은 1매 이상이어야 합니다.');
         toast('접수 수량을 1매 이상 입력해 주세요.', true);
         return false;
       }
-      if (q > QTY_MAX) {
-        fieldErr('#fQty', '1회 최대 접수 수량은 50매까지입니다.');
-        toast('1회 최대 접수 수량은 50매까지입니다.', true);
+      if (q > qcap) {
+        fieldErr('#fQty', '1회 최대 접수 수량은 ' + qcap + '매까지입니다.' + (qcap < QTY_MAX ? ' (성수기 제한)' : ''));
+        toast('1회 최대 접수 수량은 ' + qcap + '매까지입니다.' + (qcap < QTY_MAX ? ' (성수기 제한)' : ''), true);
         return false;
       }
       return true;
     }
     /* 3단계 · 게시대 선택 — 1지망 = 수량, 2·3지망은 선택 사항 */
     if (n === 3) {
-      var need = rawQty();
-      if (need < QTY_MIN || need > QTY_MAX) {
-        toast('2단계에서 접수 수량(1~50매)을 다시 확인해 주세요.', true);
+      var need = rawQty(), qcap3 = qtyCapNow();
+      if (need < QTY_MIN || need > qcap3) {
+        toast('2단계에서 접수 수량(1~' + qcap3 + '매)을 다시 확인해 주세요.', true);
         return false;
       }
       trimRanks();
@@ -14182,6 +14234,50 @@
   }
 
   /* ── 4단계 공통 렌더 ─────────────────────────────────────────────────── */
+  /* ── 미배정(잔여) 게시대 한눈에 보기 요약표 (remain.html · r147 · 2026-12-10) ────
+     · 추첨 뒤 빈 면이 남아 있는 게시대만 게시대명 · 읍면동 · 잔여 면수 · 바로 담기로 모아 보여 준다.
+     · 담기 버튼은 3단계 목록의 [담기]와 같은 동작(data-fcpick) — 누르면 그 자리에서 담기고 3단계로 이어진다.
+     · 접기/펼치기 상태는 ui.rsOpen 에 기억해 두어, 다시 그려도 사용자가 접은 상자를 열지 않는다. */
+  function fcRemainSummaryHTML(openState) {
+    if (!fcPageRemain()) return '';
+    var picks = fcPicks(), open = fcSessionOpen();
+    var list = db.placements.filter(function (p) { return fcBoardOk(p) && fcLeftOf(p) > 0; })
+      .sort(function (a, b) {
+        var d = fcLeftOf(b) - fcLeftOf(a);
+        if (d) return d;
+        return String(a.dong) < String(b.dong) ? -1 : (String(a.dong) > String(b.dong) ? 1 : 0);
+      });
+    var total = list.reduce(function (s, p) { return s + fcLeftOf(p); }, 0);
+    var op = (openState === false) ? '' : ' open';
+    if (!list.length) {
+      return '<details class="remain-sum-box" id="fcRemainSumBox"' + op + '>' +
+        '<summary><b>📋 잔여 게시대 한눈에 보기</b><span class="rs-meta">빈 면 없음</span></summary>' +
+        '<div class="rs-empty">이번 게시 주에는 남은 면이 없습니다 — 1단계에서 다른 게시 주차를 골라 보세요.</div></details>';
+    }
+    var rows = list.map(function (p) {
+      var left = fcLeftOf(p), picked = picks.indexOf(p.id) >= 0;
+      var can = open && (picked || picks.length < fcQtyNow());
+      return '<tr' + (picked ? ' class="on"' : '') + '>' +
+        '<td class="rs-name">' + esc(p.name) + '</td>' +
+        '<td class="rs-dong">' + esc(p.dong) + '</td>' +
+        '<td class="rs-left"><b>' + left + '</b>면</td>' +
+        '<td class="rs-act"><button class="btn sm ' + (picked ? 'ok' : 'primary') + '" type="button" data-fcpick="' + esc(p.id) + '"' + (can ? '' : ' disabled') + '>' +
+        (picked ? '담김 ✓' : (open ? '바로 담기' : '접수 시간 아님')) + '</button></td></tr>';
+    }).join('');
+    return '<details class="remain-sum-box" id="fcRemainSumBox"' + op + '>' +
+      '<summary><b>📋 잔여 게시대 한눈에 보기</b><span class="rs-meta">게시대 <b>' + list.length + '</b>곳 · 남은 면 <b>' + total + '</b>면 · ' + esc(fcPickLabel()) + '</span></summary>' +
+      '<div class="rs-wrap"><table class="rs-table"><thead><tr><th>게시대명</th><th>읍면동</th><th style="text-align:center">잔여 면수</th><th style="text-align:center">바로 담기</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="rs-foot">잔여 면이 많은 순서입니다 — <b>[바로 담기]</b>를 누르면 3단계 선택에 바로 담깁니다. 1개소당 1매이고, 담은 뒤 3단계에서 세부 위치(동·단)를 지정할 수 있습니다.</div></details>';
+  }
+  function renderFcRemainSummary() {
+    var host = $('#fcRemainSum');
+    if (!host) return;
+    if (!fcPageRemain()) { host.innerHTML = ''; return; }
+    host.innerHTML = fcRemainSummaryHTML(ui.rsOpen);
+    var d = host.querySelector('details');
+    if (d) d.addEventListener('toggle', function () { ui.rsOpen = d.open; });
+  }
+
   function renderFirst() {
     if (!has('firstList')) return;
     if (!ui.fcStep) ui.fcStep = 1;
@@ -14197,6 +14293,7 @@
     if (ui.fcPicks.length > fcQtyNow()) ui.fcPicks = ui.fcPicks.slice(0, fcQtyNow());
     syncCatDockFc();
     renderFcHead();
+    renderFcRemainSummary();
     renderFcStep1();
     renderFcStep2();
     renderFcStep3();
@@ -17539,7 +17636,7 @@
     return Object.keys(ui.offSel || {}).filter(function (k) { return ui.offSel[k]; });
   }
   /* ── 공문 우선 접수에도 인접 게시대 택1 제한 적용 (김재봉 님 지시) ─────────
-     · 일반 접수와 같은 14개 구역(ADJ_LIMITS)을 씁니다 — 한 공문에서 인접한 두 게시대를 함께 배정할 수 없습니다.
+     · 일반 접수와 같은 18개 구역(ADJ_LIMITS)을 씁니다 — 한 공문에서 인접한 두 게시대를 함께 배정할 수 없습니다.
      · 이미 이번 회차에 확정된 공문(같은 기관·공문번호)의 게시대와도 충돌하면 막습니다. */
   function adjBlockInIds(pid, ids) {
     var p = boardById(pid);
@@ -19394,7 +19491,7 @@
       { t: '[01.2]', m: '2지망 추가 배정 — 1지망 탈락분 보충 (배정 ' + res.stat.stage2 + '매)' },
       { t: '[01.4]', m: '3지망 추가 배정 — 2지망 후 잔여 면에서 보충 (배정 ' + res.stat.stage3 + '매)' },
       { t: '[01.6]', m: '위치지정 ' + designatedN + '건 — 1지망만 참여 (2·3지망 대체 배정 제외)' },
-      { t: '[01.7]', m: '인접 게시대 택1 제한 — 같은 광고주 충돌 배정 차단 ' + res.stat.adj + '건 (14개 구역)' },
+      { t: '[01.7]', m: '인접 게시대 택1 제한 — 같은 광고주 충돌 배정 차단 ' + res.stat.adj + '건 (18개 구역)' },
       { t: '[01.75]', m: '시한임박 가산점 — 인정 범위(차차주) 감지 ' + (res.stat.urgent || 0) + '건 · 기본 0% · 부여 ' + (res.stat.urgentGranted || 0) + '건 · 부여자 ' + grantStat.uGivers + '명 몫 합산 최대 +' + grantStat.uMax + '% (배정 ' + (res.stat.urgentGrantSeats || 0) + '매)' },
       { t: '[01.78]', m: '협회 등록 회원사 가산점 — 기본 0% · 부여 ' + (res.stat.assocGranted || 0) + '건 · 부여자 ' + grantStat.aGivers + '명 몫 합산 최대 +' + grantStat.aMax + '% (배정 ' + (res.stat.assocGrantSeats || 0) + '매)' },
       { t: '[01.8]', m: '결과 확정 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (부분 배정 ' + partial + '건)' },
@@ -23121,6 +23218,31 @@
   }
   /* 한 주 쉬어가기 정책 — 켜져 있으면 '매주' 반복 대신 격주(2주 간격)만 허용 */
   function skipWeekOn() { return !!(db.policy && db.policy.skipWeekRule); }
+
+  /* ── 성수기 매수 제한 정책 (r147 · 2026-12-10) ────────────────────────────
+     · 명절·연말연시처럼 신청이 몰리는 시기에 관리자가 1회 최대 접수 매수를 낮춰 잡는다.
+     · 기본은 OFF(1회 최대 50매) — 켜면 apply.html의 수량 상한·안내 문구가 바뀌고
+       guide-rules.html 상단에 성수기 제한 공지가 뜨다. (남은 자리·공문 접수는 그대로 50매)
+     · 설정은 db.policy.peakLimit = { on, max, note, at, by } 로 저장된다. */
+  function peakLimitCfg() {
+    var c = (db && db.policy && db.policy.peakLimit) || {};
+    var mx = Number(c.max) || QTY_MAX;
+    mx = Math.max(QTY_MIN, Math.min(QTY_MAX, Math.round(mx)));
+    return { on: !!c.on, max: mx, note: String(c.note || ''), at: String(c.at || ''), by: String(c.by || '') };
+  }
+  function peakLimitOn() { return peakLimitCfg().on; }
+  /* 이 페이지(주간 추첨 접수)에서 지금 쓸 수 있는 1회 최대 매수 */
+  function qtyCapNow() {
+    if (PAGE === 'apply') { var c = peakLimitCfg(); if (c.on) return c.max; }
+    return QTY_MAX;
+  }
+  function peakLimitNoteHTML() {
+    var c = peakLimitCfg();
+    if (!c.on) return '';
+    return '🎊 <b>성수기 매수 제한 적용 중</b> — 1회 최대 <b>' + c.max + '매</b>까지 접수할 수 있습니다' +
+      (c.note ? ' (' + esc(c.note) + ')' : '') +
+      '. 여러 곳이 필요하면 다음 회차에 이어서 접수해 주세요.';
+  }
   /* 2회 연속 불가 · 한 주 쉬어가기 공지 — 정책이 **OFF(기본값)** 면 화면에서 감춘다
      (2026-11-23 김재봉 님 지시 "한주 쉬어가기 해제시에는 2회연속 불가 공지 삭제 체크시에만 노출") */
   function applySkipWeekNotices() {
@@ -23669,6 +23791,33 @@
              : '한 주 쉬어가기 정책을 껐습니다 — 매주 접수 가능합니다.');
     return !!on;
   }
+  /* ⑧ 성수기 매수 제한 정책 (r147 · 2026-12-10) — 마스터만 변경 */
+  function setPeakLimit(on, max, note) {
+    if (!canEditPolicy()) {
+      toast('권한 필요 — 성수기 매수 제한은 마스터만 바꿀 수 있습니다. 현재 접속 권한: ' + accessRoleLabel(), true);
+      return peakLimitCfg();
+    }
+    if (!db.policy || typeof db.policy !== 'object') db.policy = {};
+    var c = peakLimitCfg();
+    var mx = Math.max(QTY_MIN, Math.min(QTY_MAX, Math.round(Number(max) || c.max || QTY_MAX)));
+    db.policy.peakLimit = {
+      on: (on === undefined ? c.on : !!on),
+      max: mx,
+      note: String(note === undefined ? c.note : note || '').slice(0, 60),
+      at: nowStamp(),
+      by: accessDisplay().name + ' (' + accessDisplay().label + ')'
+    };
+    audit('정책', '성수기 매수 제한 ' + (db.policy.peakLimit.on
+      ? 'ON — 주간 추첨 접수 1회 최대 ' + mx + '매' + (db.policy.peakLimit.note ? ' (' + db.policy.peakLimit.note + ')' : '')
+      : 'OFF — 1회 최대 ' + QTY_MAX + '매') + ' · ' + db.policy.peakLimit.by);
+    save(); renderPolicyPanel();
+    try { renderApply(); } catch (e) { }
+    try { renderGuideStatic(); } catch (e) { }
+    toast(db.policy.peakLimit.on
+      ? '🎊 성수기 매수 제한을 켰습니다 — 주간 추첨 접수 1회 최대 ' + mx + '매입니다.'
+      : '성수기 매수 제한을 껐습니다 — 1회 최대 ' + QTY_MAX + '매입니다.');
+    return peakLimitCfg();
+  }
   /* 🛡️ 관리자 권한 페이지 — 마스터(마스터) 전용 */
   function renderRolesLock() {
     if (!has('rolesLock') && !has('rolesIntro')) return;
@@ -23726,6 +23875,22 @@
     }
     renderPolicyCal('noDraw');
     renderPolicyCal('direct');
+    /* ⑧ 성수기 매수 제한 — 1회 최대 접수 매수 상한 (r147) */
+    var pk = $('#policyPeakLimit'), pm = $('#policyPeakMax'), pn = $('#policyPeakNoteInput'), pc = peakLimitCfg();
+    if (pk) { pk.checked = pc.on; pk.disabled = !canEditPolicy(); }
+    if (pm) { pm.value = String(pc.max); pm.disabled = !canEditPolicy(); }
+    if (pn) { pn.value = pc.note; pn.disabled = !canEditPolicy(); }
+    if ($('#policyPeakTxt')) $('#policyPeakTxt').textContent = pc.on ? 'ON' : 'OFF';
+    if ($('#policyPeakMaxTxt')) $('#policyPeakMaxTxt').textContent = String(pc.max);
+    if ($('#policyPeakInfo')) {
+      $('#policyPeakInfo').innerHTML = pc.on
+        ? '<span class="badge b-amber"><i></i>ON</span> 지금은 <b>주간 추첨 접수 1회 최대 ' + pc.max + '매</b>입니다 — 접수 화면 수량 상한·안내 문구와 <b>규격·안내</b> 페이지 공지가 함께 바뀝니다.' +
+          (pc.note ? ' <b>' + esc(pc.note) + '</b>' : '') + (pc.at ? ' <span class="sm">(변경 ' + esc(pc.at) + ' · ' + esc(pc.by) + ')</span>' : '')
+        : '<span class="badge b-green"><i></i>OFF</span> 평상시 — <b>주간 추첨 접수 1회 최대 ' + QTY_MAX + '매</b>입니다. 명절·연말연시 쏠림 때만 켜면 됩니다. (미배정 상시접수·공문 접수는 그대로)';
+    }
+    if ($('#policyPeakHint')) $('#policyPeakHint').textContent = canEditPolicy()
+      ? '상한을 바꾸면 저장되며 감사 로그에 기록됩니다. (예: 10매 · 20매 · 30매)'
+      : '🔒 마스터만 변경할 수 있습니다. 시연용 직책 전환에서 마스터를 선택해 주세요.';
   }
   /* 적용 날짜·주차 달력 — 지정 기간 목록과 이번 주 해당 여부 (2026-11-23 김재봉 님 지시) */
   function renderPolicyCal(key) {
@@ -24879,6 +25044,9 @@
     }
     if ($('#policySkipWeek')) {      onEl('#policySkipWeek', 'change', function () { setSkipWeekRule(!!this.checked); });
     }
+    if ($('#policyPeakLimit')) { onEl('#policyPeakLimit', 'change', function () { setPeakLimit(!!this.checked); }); }
+    if ($('#policyPeakMax')) { onEl('#policyPeakMax', 'change', function () { setPeakLimit(undefined, this.value); }); }
+    if ($('#policyPeakNoteInput')) { onEl('#policyPeakNoteInput', 'change', function () { setPeakLimit(undefined, undefined, this.value); }); }
     if ($('#policyHolidayNoDraw')) { onEl('#policyHolidayNoDraw', 'change', function () { setHolidayPolicy('holidayNoDraw', !!this.checked); }); }
     if ($('#policyHolidayDirectInstall')) { onEl('#policyHolidayDirectInstall', 'change', function () { setHolidayPolicy('holidayDirectInstall', !!this.checked); }); }
     /* 작업지시서 게첨 주 날짜 선택 (2026-11-23 김재봉 님 지시) */
@@ -25451,6 +25619,73 @@
     box.innerHTML = myAppDetail(a);
   }
 
+  /* ── 판내 협회 회원사(37곳) 안내 디렉턴리 — guide-rules.html (r147 · 2026-12-10) ────
+     · 2026-11-30 실데이터(2026-현수막게시현황.xlsx 「연락처」 시트 판내 회원 37곳)에서
+       상호 · 유선전화 · 읍면동만 옴겼습니다. 휴대폰 번호는 넣지 않습니다(공개 저장소).
+     · 유선번호가 없거나 휴대폰만 있는 업체는 '협회 문의'로 적고 협회 대표전화(041-665-1216)를 안내합니다. */
+  var ASSOC_DIRECTORY = [
+    { company: '가람디자인', tel: '041-668-5401', dong: '수석동' },
+    { company: '가로림디자인', tel: '041-662-7942', dong: '읍내동' },
+    { company: '거목광고', tel: '041-663-5117', dong: '석림동' },
+    { company: '곰돌이광고', tel: '041-667-0230', dong: '동문동' },
+    { company: '공감디자인', tel: '협회 문의', dong: '동문동' },
+    { company: '광고나라', tel: '협회 문의', dong: '석림동' },
+    { company: '광고랜드', tel: '041-667-3584', dong: '석림동' },
+    { company: '극동광고', tel: '041-662-0598', dong: '대산읍' },
+    { company: '다해인쇄', tel: '041-666-2033', dong: '읍내동' },
+    { company: '대한디자인', tel: '041-667-7203', dong: '동문동' },
+    { company: '돌체디자인', tel: '041-665-5307', dong: '동문동' },
+    { company: '동인기획', tel: '041-664-8008', dong: '읍내동' },
+    { company: '디자인굿', tel: '041-664-1601', dong: '읍내동' },
+    { company: '디자인봄날', tel: '041-662-6332', dong: '읍내동' },
+    { company: '디자인비', tel: '041-668-5717', dong: '석남동' },
+    { company: '디자인신세계', tel: '041-662-4333', dong: '읍내동' },
+    { company: '디자인후', tel: '041-666-2132', dong: '읍내동' },
+    { company: '명함천국', tel: '041-668-7748', dong: '읍내동' },
+    { company: '미경사', tel: '041-665-5350', dong: '읍내동' },
+    { company: '미술디자인', tel: '041-667-0477', dong: '인지면' },
+    { company: '바른디자인', tel: '041-665-2258', dong: '동문동' },
+    { company: '바우광고', tel: '041-665-9438', dong: '동문동' },
+    { company: '서림기획', tel: '협회 문의', dong: '예천동' },
+    { company: '서산아크릴', tel: '041-662-0119', dong: '읍내동' },
+    { company: '서울광고', tel: '041-668-3448', dong: '석림동' },
+    { company: '세원애드컴', tel: '041-665-1234', dong: '동문동' },
+    { company: '아트라인', tel: '041-667-8880', dong: '서산시' },
+    { company: '예스광고', tel: '041-668-6670', dong: '석림동' },
+    { company: '우리디자인', tel: '041-668-3641', dong: '읍내동' },
+    { company: '우창광고', tel: '협회 문의', dong: '서산시' },
+    { company: '이십일세기', tel: '041-663-3651', dong: '읍내동' },
+    { company: '충남옥외광고협회서산시지부', tel: '041-665-1216', dong: '석남동' },
+    { company: '키움광고', tel: '041-666-3456', dong: '석림동' },
+    { company: '한국교통광고(주)충남서해안지사', tel: '041-663-0635', dong: '동문동' },
+    { company: '한도광고', tel: '041-668-1498', dong: '동문동' },
+    { company: '한솔광고', tel: '041-662-6690', dong: '동문동' },
+    { company: '현대광고', tel: '041-665-6055', dong: '장동' }
+  ];
+  function renderAssocDirectory() {
+    var box = $('#assocDirList');
+    if (!box) return;
+    var rows = ASSOC_DIRECTORY.slice().sort(function (a, b) { return String(a.company) < String(b.company) ? -1 : (String(a.company) > String(b.company) ? 1 : 0); });
+    box.innerHTML = rows.map(function (m, i) {
+      var tel = (m.tel === '협회 문의')
+        ? '<span class="ad-ask">협회 문의</span>'
+        : '<a href="tel:' + esc(String(m.tel).replace(/[^0-9]/g, '')) + '">' + esc(m.tel) + '</a>';
+      return '<tr><td class="ad-no">' + (i + 1) + '</td><td class="ad-name">' + esc(m.company) + '</td>' +
+        '<td class="ad-tel">' + tel + '</td><td class="ad-dong">' + esc(m.dong) + '</td></tr>';
+    }).join('');
+    if ($('#assocDirInfo')) $('#assocDirInfo').textContent = '판내 협회 회원사 ' + rows.length + '곳';
+  }
+  /* 규격·안내 페이지 정적 요소 — 성수기 매수 제한 공지 · 회원사 디렉턴리 (r147) */
+  function renderGuideStatic() {
+    if ($('#guidePeakNote')) {
+      var c = peakLimitCfg();
+      $('#guidePeakNote').innerHTML = c.on
+        ? '<div class="callout warn" id="guidePeakCallout" style="margin-bottom:16px">' + IC.alert + '<div>' + peakLimitNoteHTML() + '</div></div>'
+        : '';
+    }
+    renderAssocDirectory();
+  }
+
   function init() {
     initDeviceView();                 /* PC/모바일 버전을 화면을 그리기 전에 먼저 정한다 */
     applyDemoMode(demoModeOn());      /* 시연 모드 본문 클래스 — 샘플·테스트 버튼 노출 여부 (r128) */
@@ -25659,6 +25894,7 @@
       renderMypageDetail();
     } else if (PAGE === 'guide' || PAGE === 'guide-rules' || PAGE === 'guide-faq') {
       /* 규격·안내 3개 페이지는 정적 문서 — 공통 헤더/모달만 동작하면 된다 */
+      renderGuideStatic();
     } else if (isAdminPage()) {
       renderNoticePanel();
       renderAdminRoleBar();
@@ -26410,7 +26646,7 @@
     },
     byName: function (nm) { var out = null; db.placements.forEach(function (p) { if (!out && p.name === nm) out = p.id; }); return out; },
 
-    /* 인접 게시대 택1 제한 검증용 (13개 구역) */
+    /* 인접 게시대 택1 제한 검증용 (18개 구역) */
     adjPairs: function () { return ADJ_LIMITS.map(function (L) { return { no: L.no, a: L.a.slice(), b: L.b.slice(), text: adjPairText(L) }; }); },
     adjBlock: function (pid) { return adjPickBlock(pid); },
     adjPartners: adjPartnerNames,
@@ -26913,6 +27149,9 @@
     carryRepeat: function (id) { var a = findApp(id); return a ? (createRepeatCarry(a) || {}).then : null; },
     releaseRepeat: function (id, how) { var a = findApp(id); return a ? releaseRepeatOnWin(a, how || '검증 당첨') : false; },
     skipWeek: function (on) { return setSkipWeekRule(on === undefined ? !skipWeekOn() : !!on); },
+    peakLimit: function (on, max, note) { return setPeakLimit(on, max, note); },
+    peakLimitState: function () { return peakLimitCfg(); },
+    qtyCap: function () { return qtyCapNow(); },
     skipWeekState: function () { return { on: skipWeekOn(), can: canEditPolicy() }; },
     skipProbe: function (name, biz, phone, start) { return { on: skipWeekOn(), hit: (prevWeekAdvertiserHit(name || '', biz || '', phone || '', start || '2026-11-30') || {}).id || null }; },
     skipWeekDebug: function (name, biz, start) {

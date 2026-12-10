@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 공지 팝업 · 감사 로그 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261207r146">
+<link rel="stylesheet" href="assets/style.css?v=20261210r147">
 </head>
 <body data-page="admin-system">
 <header class="site-header">
@@ -146,6 +146,21 @@
           </div>
           <div class="pol-cal-list" id="policyCal_direct"></div>
         </div>
+        <label class="notice-switch" for="policyPeakLimit" style="margin-top:18px">
+          <input type="checkbox" id="policyPeakLimit">
+          <span class="nsw-track"><span class="nsw-knob"></span></span>
+          <span class="nsw-txt">🎊 성수기 매수 제한 — 1회 최대 <b id="policyPeakMaxTxt">50</b>매 <b id="policyPeakTxt">OFF</b></span>
+        </label>
+        <div class="pol-cal" id="policyCalBox_peak" style="margin-top:10px">
+          <div class="pol-cal-head"><b>🎊 성수기 매수 제한 — 접수 상한</b><span class="sm">주간 추첨 접수(apply.html)에만 적용 · 미배정·공문 접수는 제외</span></div>
+          <div class="pol-cal-row">
+            <input type="number" class="input sm" id="policyPeakMax" min="1" max="50" step="1" value="50" style="max-width:110px" aria-label="1회 최대 접수 매수">
+            <span class="sm">매까지</span>
+            <input class="input sm ko-ime" id="policyPeakNoteInput" lang="ko" maxlength="60" placeholder="공지 문구 (예: 설 명절 대비 1인 10매 제한)" style="flex:1;min-width:220px" aria-label="성수기 제한 공지 문구">
+          </div>
+          <div class="hint-txt" id="policyPeakHint" style="margin-top:8px"></div>
+        </div>
+        <div class="hint-txt" id="policyPeakInfo" style="margin-top:10px"></div>
       </div>
     </div>
 <div class="panel" id="noticePanel">
@@ -252,7 +267,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261207r146"></script>
-  <script src="assets/app.js?v=20261207r146"></script>
+<script src="assets/data-excel-seed.js?v=20261210r147"></script>
+  <script src="assets/app.js?v=20261210r147"></script>
 </body>
 </html>
