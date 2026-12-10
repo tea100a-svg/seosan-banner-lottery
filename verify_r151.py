@@ -137,6 +137,9 @@ def main():
             chk('first 취소분 잔여 1매', page.evaluate("(id) => window.SEOSAN_VERIFY.fcLeft(id)", pid) == 1,
                 page.evaluate("(id) => window.SEOSAN_VERIFY.fcLeft(id)", pid))
             chk('first 취소분 잔여 ≤ remain 잔여', page.evaluate("(id) => window.SEOSAN_VERIFY.fcLeft(id)", pid) <= free3)
+            if page.is_visible('#modalCard') and page.query_selector('#modalCard [data-close]'):
+                page.click('#modalCard [data-close]')
+                page.wait_for_timeout(400)
             page.screenshot(path='/workspace/downloads/verify_r151_first%s.png' % ('_live' if LIVE else ''))
 
             # ── first.html 에서 확정 → 회수 카운터만 줄고 p.inUse 는 그대로
@@ -190,6 +193,10 @@ def main():
             }""")
             chk('remain 잔여 = slotPlan(현재 주) 잔여', rm['bad'] == 0, rm['bad'])
             chk('remain 잔여 합 = status 합계', rm['n'] == cmp['liveCur'], '%s / %s' % (rm['n'], cmp['liveCur']))
+            if page.is_visible('#modalCard') and page.query_selector('#modalCard [data-close]'):
+                page.click('#modalCard [data-close]')
+                page.wait_for_timeout(400)
+            page.evaluate("() => { const el = document.querySelector('.stb-in, .fc-list, #fcList'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 120); }")
             ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
             chk('가로 넘침 0건 (remain)', ov <= 2, ov)
             page.screenshot(path='/workspace/downloads/verify_r151_remain%s.png' % ('_live' if LIVE else ''))
