@@ -285,6 +285,22 @@ def main():
                         bads.append((pgname, {'doc': of}))
                 chk('2-%d · 표 버튼 %d개 — 두 줄·칸 넘침·가로 넘침 0' % (vw, tot), tot > 0 and not bads, bads[:4])
 
+            # [2b] 공문 접수 목록(#offTable) — 결재 버튼이 실제로 있을 때도 한 줄·칸 안
+            for role, org in (('super', 'r156 버튼검증S'), ('official', 'r156 버튼검증T')):
+                page.goto(base + 'admin-official.html?demo=1', wait_until='load')
+                page.wait_for_timeout(1400)
+                login(page, 'proxy_staff')
+                pidb = page.evaluate(PICK_OK)
+                rb = page.evaluate(REG, {'org': org, 'pid': pidb, 'docNo': '서산시청 r156-' + role}) if pidb else None
+                page.wait_for_timeout(500)
+                login(page, role)
+                page.set_viewport_size({'width': 1280, 'height': 1000})
+                page.wait_for_timeout(400)
+                rowsb = page.evaluate(BTN_LINES, '#offTable button.btn')
+                badb = [r for r in rowsb if r['lines'] > 1 or r['over'] > 1 or r['sw'] > r['cw'] + 1]
+                chk('2b · %s — 공문 접수 목록 결재 버튼 %d개 한 줄·칸 안' % (role, len(rowsb)),
+                    bool(rb and rb.get('hit')) and bool(rowsb) and not badb, (rb, rowsb[:3]))
+
             # ══════════════════════════════════════════════════════════════
             # [3] 특별심사 승인 현황 — ○ 미승인 한 줄
             # ══════════════════════════════════════════════════════════════
