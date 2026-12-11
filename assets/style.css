@@ -759,6 +759,38 @@ td .sm{font-size:11.5px;color:var(--muted)}
 #offTable .off-act-row .btn.sm{padding:5px 8px;font-size:11.5px;border-radius:7px;line-height:1.25}
 #offTable .off-act-row .sm{display:inline-block;line-height:1.35}
 
+/* ---------- 접수번호 줄 (r155) — 목록에서 G-… 번호가 바로 보이게 ---------- */
+.row-no{display:block;font-size:10.5px;font-weight:700;letter-spacing:.02em;line-height:1.35;
+  color:#22407a;font-variant-numeric:tabular-nums;white-space:nowrap}
+#offTable td .co + .row-no{margin-top:1px}
+
+/* ---------- 반려된 공문 접힘 칸 (#offRejBox · r155) ---------- */
+#offRejBox{margin-top:12px}
+.off-rej{border:1px solid #e4d6d6;border-radius:12px;background:#fff8f8;overflow:hidden}
+.off-rej-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none;
+  padding:11px 14px;font-size:13px;color:var(--ink)}
+.off-rej-sum::-webkit-details-marker{display:none}
+.off-rej-sum::after{content:'▾ 펼치기';margin-left:auto;font-size:11.5px;font-weight:700;color:#a15555;white-space:nowrap}
+.off-rej[open] .off-rej-sum::after{content:'▴ 접기'}
+.off-rej-sum b{font-size:13px}
+.off-rej-ico{font-size:13px}
+.off-rej-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;
+  font-size:11px;line-height:17px;text-align:center}
+.off-rej-sum .sm{font-size:11.5px;color:#8a6a6a}
+.off-rej-wrap{padding:0 10px 10px}
+.off-rej-wrap table{min-width:820px;table-layout:fixed;width:100%}
+.off-rej-wrap th,.off-rej-wrap td{padding:8px 9px;vertical-align:top;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.off-rej-wrap th{font-size:11.5px;color:var(--muted);font-weight:700;text-align:left}
+.off-rej-wrap col.c-no{width:136px}
+.off-rej-wrap col.c-txt{width:190px}
+.off-rej-wrap col.c-place{width:180px}
+.off-rej-wrap col.c-period{width:150px}
+.off-rej-wrap col.c-rej{width:150px}
+.off-rej-wrap col.c-act{width:120px}
+.off-rej-wrap td.off-rej-act{text-align:center}
+.off-rej-wrap td .badge{margin-bottom:2px}
+.off-rej-wrap td .sm{font-size:11px;color:var(--muted)}
+
 /* ---------- guide ---------- */
 .guide-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;min-width:0}
 .guide-grid > div{min-width:0;max-width:100%}

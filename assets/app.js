@@ -2403,6 +2403,13 @@
   }
   function officialNeedTxt() { return approveTeamTxt('official'); }
   function politicalNeedTxt() { return approveTeamTxt('political'); }
+  /* 문장 끝형 — approveTeamTxt() 는 '… 승인 시 확정' 으로 끝나므로 뒤에 '확정됩니다' 를 붙이면
+     "승인 시 확정 확정됩니다" 로 겹친다. 확정 → 확정됩니다 로만 바꿔 한 문장으로 만든다 (r155) */
+  function approveTeamSentence(k) {
+    var t = approveTeamTxt(k);
+    return t ? t.replace(/확정$/, '확정됩니다.') : '';
+  }
+  function officialNeedSentence() { return approveTeamSentence('official'); }
   function memberTeamsOf(m) {
     if (!m || !Array.isArray(m.teams)) return [];
     return m.teams.filter(function (tk) { return !!teamMeta(tk); });
@@ -2953,7 +2960,7 @@
         o.approvals = o.approvals || [];
       }
     } else if (n <= 7) {
-      o.status = 'pending';   /* 40% 초과 예외 건은 기간을 줄여도 5단계 예외 결재는 그대로 */
+      o.status = 'pending';   /* 40% 초과 예외 건은 기간을 줄여도 2주공문승인팀 승인은 그대로 */
     }
     var msg = (before === 'rejected' ? '반려 → ' : '') + (n > 7 ? '재심사 대기(장기공문 심사)' : '즉시 확정');
     audit('공문 결재', o.id + ' ' + o.org + ' — 게시기간 다시 선택 ' + bStart + ' ~ ' + bEnd + ' (' + bDays + '일) → ' +
@@ -3429,11 +3436,11 @@
           btns = '<span class="sm">2주공문승인팀 · 협회직원 대리결재 전용</span> ' +
                  '<button class="btn sm ghost" data-offperiod="' + o.id + '" type="button">📅 기간 다시 선택</button>';
         }
-        return '<tr data-reviewrow="' + esc(o.id) + '"><td><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span></td>' +
+        return '<tr data-reviewrow="' + esc(o.id) + '"><td><span class="row-no">' + esc(o.id) + '</span><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span></td>' +
           '<td class="sm">' + esc(o.text) + '</td>' +
           '<td class="sm">' + esc(names.join(', ')) + ' <b>(' + names.length + '면)</b></td>' +
           '<td class="sm">' + period + '</td>' +
-          '<td class="sm">' + (o.status === 'rejected' ? '<span class="sm">기간을 다시 골라 다시 올리면 결재가 새로 시작됩니다</span>' : esc(officialChainTxt(o)) + ' <b>' + done + '/' + need + '</b>') + '</td>' +
+          '<td class="sm">' + (o.status === 'rejected' ? '<span class="sm">기간을 다시 골라 다시 올리면 결재가 새로 시작됩니다</span>' : '<b>결재 ' + done + '/' + need + '</b> · ' + esc(officialChainTxt(o))) + '</td>' +
           '<td style="text-align:center;white-space:nowrap">' + btns + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
@@ -17809,12 +17816,13 @@
       text: o.text, maker: o.maker || '', docNo: o.docNo || '공문', org: o.org, pids: (o.pids || []).slice() };
   }
   /* ── 시청 공문 2주(14일) 승인 전자결재 (김재봉 님 지시 2026-11-21) ────────
-     협회직원 작성 → 사무국장 결재 → 수석부지부장 결재 → 지부장 결재 → 감사 결재(2인 중 1인)
-     · 5단계가 끝나면 '2주 승인 완료(14일)'로 상태가 바뀌고 그때 면이 확정됩니다.
-     · 1주(7일) 공문은 결재 없이 등록 즉시 확정입니다. */
-  /* ── 결재선 (2026-11-22 김재봉 님 지시로 변경) ──────────────────────────
-     2주(14일) 이상 결재는 **지부장 1인 → 감사(2인 중 1인)** 2단계.
-     40% 상한 초과 예외는 기존 5단계 결재를 그대로 유지한다. */
+     · 2026-11-21 5단계 결재 → 2026-11-22 지부장 ∥ 감사 2단계 → r136 2주공문승인팀 승인으로 바뀌었고,
+       8~28일 장기공문 심사·40% 상한 초과 예외 건 모두 **같은 2주공문승인팀 승인**(마스터가 정한 정원·필요 인원,
+       기본 3명 중 2명)을 거치면 면이 확정됩니다. 1주(7일) 이하는 결재 없이 등록 즉시 확정입니다. */
+  /* ── 결재선 이름표 (r155) ─────────────────────────────────────────────
+     실제 승인 처리는 approveOfficial() 이 팀원 승인을 한 건씩 쌓고 officialDoneCount() ≥ teamNeedOf('official')
+     이면 확정하는 방식이다 — 그래서 어느 화면이든 '결재 진행률'은 팀 승인 인원(officialChainLen)으로만 센다.
+     아래 5단계·2단계 목록은 2026-11-21·22 시안의 흔적으로, 기안('write') 이름표와 옛 기록 호환에만 쓴다. */
   var OFFICIAL_CHAIN = [
     { k: 'write', label: '협회직원 작성' },
     { k: 'office', label: '사무국장 결재' },
@@ -17829,6 +17837,8 @@
   /* 2주 이상 공문은 **순서 없는 병렬 결재** — 지부장 1인 + 감사 2인 중 1인,
      둘 중 누가 먼저 결재해도 되고 둘 다 채워지면(2/2) 즉시 확정된다 (김재봉 님 지시 2026-11-22). */
   function officialChainParallel(o) { return officialChainFor(o) === OFFICIAL_CHAIN_2W; }
+  /* 지금 실제로 쓰는 결재 단계 — 2주공문승인팀 승인 (r155 전 화면 통일) */
+  var OFFICIAL_CHAIN_TEAM = [{ k: 'official', label: '2주공문승인팀 승인' }];
   var OFFICIAL_ACTOR = { write: '협회직원', office: '사무국장', senior: '수석부지부장', chief: '지부장', audit: '감사1' };
   /* ── 공문 게시 기간 — 시작일·종료일 직접 선택 (2026-11-30 김재봉 님 지시)
      · 게시 일수 = 시작일~종료일(포함), 1일 이상 ~ 최대 4주(28일)
@@ -17863,10 +17873,11 @@
     if (!isFinite(n) || n <= 0) n = (o && o.start && o.end) ? (isoDiffDays(o.start, o.end) + 1) : 7;
     return Math.max(1, Math.min(OFFICIAL_MAX_DAYS, Math.round(n)));
   }
-  /* 1주(7일) 초과 = 장기공문 심사 결재 대상 (40% 초과 예외는 따로 5단계 결재) */
+  /* 1주(7일) 이하 = 등록 즉시 확정 / 8~28일 장기공문 심사·40% 초과 예외 = 둘 다 2주공문승인팀 승인 (r155) */
   function officialNeedsReview(o) { return officialDaysOf(o) > 7 && !(o && o.exception); }
   function officialChainFor(o) {
-    return officialNeedsReview(o) ? OFFICIAL_CHAIN_2W : OFFICIAL_CHAIN;
+    /* 예외(40% 초과) 건도 approveOfficial() 이 팀원 승인으로 처리한다 — 결재선도 같은 팀 승인 단계 */
+    return OFFICIAL_CHAIN_TEAM;
   }
   /* 선택 주(또는 회차)의 공문 — 확정(active) + 결재 중(pending) */
   function officialRoundList(week) {
@@ -17902,13 +17913,14 @@
     for (var j = 0; j < OFFICIAL_CHAIN_2W.length; j++) { if (OFFICIAL_CHAIN_2W[j].k === k) return OFFICIAL_CHAIN_2W[j].label; }
     return k;
   }
+  /* 결재 진행 한 줄 — 승인자 이름만 적는다. 진행률(N/M)은 부르는 화면이 배지·앞머리에서 한 번만 적어
+     "결재 0/2 ○ 미승인 · 0/2명" 처럼 같은 숫자가 두 번 보이지 않게 한다 (r155) */
   function officialChainTxt(o) {
     var list = officialTeamApprovalsOf(o);
-    var need = teamNeedOf('official');
     var who = list.map(function (a) {
       return '✓ ' + (a.byName || a.by || '') + (a.phoneProxy ? '(유선)' : '');
     }).join(' · ');
-    return (who ? who + ' · ' : '○ 미승인 · ') + list.length + '/' + need + '명';
+    return who || '○ 미승인';
   }
   /* 결재 완료 인원 — '기안(write)' 은 승인 인원으로 세지 않는다 (r136 · 3-F)
      · 예전에는 예외 결재 레코드가 기안 1건을 이미 가진 채 시작해 1/1명으로 바로 확정됐습니다. */
@@ -17966,8 +17978,9 @@
       o.end = o.end || officialEndISOOf(o);
       o.approvedAt = nowStamp();
       var daysTxt = o.exception ? '40% 상한 초과 예외' : (o.days + '일 · 장기공문 심사');
-      audit('공문 결재', o.id + ' ' + o.org + ' — ' + officialChainTxt(o) + ' · ' + daysTxt + ' 승인 완료 (' + byName + ')' + viaTxt);
-      toast(o.org + ' 공문 — ' + officialChainTxt(o) + ' · ' + daysTxt + (isPhoneProxy ? ' 유선 대리' : '') + ' 승인 완료. 이제 면이 확정됩니다.');
+      var progTxt = '결재 ' + doneN + '/' + need + ' · ' + officialChainTxt(o);
+      audit('공문 결재', o.id + ' ' + o.org + ' — ' + progTxt + ' · ' + daysTxt + ' 승인 완료 (' + byName + ')' + viaTxt);
+      toast(o.org + ' 공문 — ' + progTxt + ' · ' + daysTxt + (isPhoneProxy ? ' 유선 대리' : '') + ' 승인 완료. 이제 면이 확정됩니다.');
     } else {
       audit('공문 결재', o.id + ' ' + o.org + ' — ' + byName + (isPhoneProxy ? ' 유선 대리' : '') + ' 승인 (' + doneN + '/' + need + '명)' + viaTxt);
       toast(o.org + ' 공문 — ' + byName + (isPhoneProxy ? ' 유선 대리' : '') + ' 승인 (' + doneN + '/' + need + '명). 남은 인원이 승인하면 확정됩니다.');
@@ -18820,6 +18833,50 @@
     '</dl>';
   }
 
+  /* ── 반려된 공문도 접수 목록에서 확인 (r155) ──────────────────────────────
+     · 반려된 건은 면을 잡고 있지 않아 배정 목록(officialRoundList)에는 나오지 않는다. 그대로 두면
+       반려 결과를 보려면 특별심사(admin-official-review.html)로 가야만 했다.
+       → 선택한 게첨 주의 반려 건을 접수 표 **아래 접힘 칸**에 모아 접수번호·사유·재접수 버튼을 보여 준다.
+       (배정·결재 표에는 섞지 않아 시인성은 그대로) */
+  function officialRejectedList(week) {
+    var s = week ? weekStartOf(week) : activeOfficialWeek();
+    return (db.official || []).filter(function (o) {
+      return o.status === 'rejected' && officialCoversWeek(o, s);
+    }).sort(function (a, b) {
+      return String(b.rejectedAt || b.at || '').localeCompare(String(a.rejectedAt || a.at || ''));
+    });
+  }
+  function officialRejectNote(o) {
+    var last = (o && o.rejections && o.rejections.length) ? o.rejections[o.rejections.length - 1] : null;
+    return (o && o.rejectReason) || (last && last.reason) || '사유 미기록';
+  }
+  function offRejFoldHTML(list) {
+    return '<details class="off-rej" id="offRejFold">' +
+      '<summary class="off-rej-sum">' +
+        '<span class="off-rej-ico" aria-hidden="true">❌</span>' +
+        '<b>반려된 공문 <span class="off-rej-n">' + list.length + '</span>건</b>' +
+        '<span class="sm">반려 사유를 확인하고, [📅 기간 다시 선택]으로 7일 이하로 줄이면 바로 확정됩니다</span>' +
+      '</summary>' +
+      '<div class="table-wrap off-rej-wrap"><table>' +
+        '<colgroup><col class="c-no"><col class="c-txt"><col class="c-place"><col class="c-period"><col class="c-rej"><col class="c-act"></colgroup>' +
+        '<thead><tr><th>접수번호 · 기관·공문</th><th>현수막 문구</th><th>배정 게시대</th><th>게시기간</th><th>반려</th><th></th></tr></thead><tbody>' +
+        list.map(function (o) {
+          var names = (o.pids || []).map(function (pid) { var p = boardById(pid); return p ? p.name : pid; });
+          return '<tr data-offrejrow="' + esc(o.id) + '">' +
+            '<td><span class="row-no">' + esc(o.id) + '</span><span class="co">' + esc(o.org) + '</span>' +
+              '<span class="sm">' + esc(o.docNo || '공문') + '</span></td>' +
+            '<td class="sm">' + esc(o.text || '') + '</td>' +
+            '<td class="sm off-place">' + esc(names.join(', ') || '—') + ' <b class="off-place-cnt">(' + names.length + '면)</b></td>' +
+            '<td class="sm off-period"><b>' + officialDaysOf(o) + '일</b> <span class="off-dates">' +
+              esc(officialStartISOOf(o)) + ' ~ ' + esc(officialEndISOOf(o)) + '</span></td>' +
+            '<td class="sm"><span class="badge b-gray"><i></i>반려됨</span>' +
+              (o.rejectedAt ? '<div class="sm">' + esc(o.rejectedAt) + '</div>' : '') +
+              '<div class="sm">사유: ' + esc(officialRejectNote(o)) + '</div></td>' +
+            '<td class="off-rej-act"><button class="btn sm primary" data-offperiod="' + esc(o.id) + '" type="button">📅 기간 다시 선택</button></td>' +
+            '</tr>';
+        }).join('') + '</tbody></table></div></details>';
+  }
+
   function renderOffPanel() {
     if (!has('offPlaces')) return;
     if (!$('#offPlaces')) return;
@@ -18828,7 +18885,9 @@
     var owk = weekStartOf(officialStartISO() || ui.offWeek || ROUND.postStart);
     var list = officialRoundList(owk);
     var pend = list.filter(function (o) { return o.status === 'pending'; }).length;
-    if ($('#offInfo')) $('#offInfo').textContent = '게첨 주 ' + weekRangeTxt(owk) + ' · 공문 ' + list.length + '건 (확정 ' + (list.length - pend) + ' · 결재 중 ' + pend + ') · 사전 배정 ' +
+    var rejList = officialRejectedList(owk);
+    if ($('#offInfo')) $('#offInfo').textContent = '게첨 주 ' + weekRangeTxt(owk) + ' · 공문 ' + list.length + '건 (확정 ' + (list.length - pend) + ' · 결재 중 ' + pend +
+      (rejList.length ? ' · 반려 ' + rejList.length : '') + ') · 사전 배정 ' +
       officialSeatsTotal(owk) + '면 (일반 추첨 제외) · 게시대별 상한 40% 이하 · 1주(7일) 이하는 즉시 확정 · 8~28일은 장기공문 심사(' + officialNeedTxt() + ') 결재 후 확정';
     $('#offDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
       var on = (ui.offDay || '') === x[0];
@@ -19037,7 +19096,9 @@
           } else if (pend) {
             act = '<span class="sm">2주공문승인팀 결재 대기</span> ';
           }
-          return '<tr><td><span class="co">' + esc(o.org) + '</span><span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span>' +
+          return '<tr data-offrow="' + esc(o.id) + '"><td><span class="co">' + esc(o.org) + '</span>' +
+            '<span class="row-no" title="접수번호 ' + esc(o.id) + '">' + esc(o.id) + '</span>' +
+            '<span class="sm">' + esc(o.docNo || '공문') + ' · ' + esc(o.at) + '</span>' +
             (o.docFile ? '<span class="sm">📎 증빙 ' + esc(o.docFile) + '</span>' : '<span class="sm" style="color:#b06a3b">📎 증빙 미첨부(이전 등록)</span>') + '</td>' +
             '<td class="sm">' + esc(o.receivedBy || o.draftedBy || '—') + '</td>' +
             '<td class="sm">' + esc(o.text) + '</td>' +
@@ -19053,6 +19114,15 @@
             '<button class="btn sm ghost" data-offcancel="' + o.id + '" type="button">해제</button></div></td></tr>';
         }).join('') + '</tbody></table>'
       : '<div class="empty">' + IC.doc + '<div>등록된 시청 공문 우선배정이 없습니다. 위에서 기관·문구·게시대를 골라 등록하면 추첨 전에 면이 먼저 배정됩니다.</div></div>';
+    /* 반려된 공문은 접힘 잠에서 — 표에는 섞지 않고 건수만 머리에 적는다 */
+    if ($('#offRejBox')) {
+      $('#offRejBox').innerHTML = rejList.length ? offRejFoldHTML(rejList) : '';
+      var rejFold = $('#offRejFold');
+      if (rejFold) {
+        rejFold.open = !!ui.offRejOpen;
+        rejFold.addEventListener('toggle', function () { ui.offRejOpen = !!rejFold.open; });
+      }
+    }
     applyOffAccess();
     renderOffFoot();
   }
@@ -19140,7 +19210,7 @@
       var p = boardById(pid);
       return p ? officialSeatsOf(pid, owk) + officialPendingSeatsOf(pid, owk) + perPid[pid] > officialCapOf(p) : false;
     });
-    /* 40% 상한을 넘는 면 — 막지 않고 '초과분'만 예외 결재(같은 5단계 루트)로 넘긴다 */
+    /* 40% 상한을 넘는 면 — 막지 않고 '초과분'만 예외 결재(2주공문승인팀 승인)로 넘긴다 */
     var capPids = [], exPids = [];
     Object.keys(perPid).forEach(function (pid) {
       var p = boardById(pid);
@@ -19154,7 +19224,7 @@
       var p = boardById(pid);
       return p ? p.name + ' (공문 ' + officialSeatsOf(pid, owk) + '/' + officialCapOf(p) + '면 · 정원 ' + p.cap + '면)' : pid;
     };
-    if (over.length && !capPids.length) toast('공문 40% 상한 초과 — 예외 결재 기안으로 접수합니다 (5단계 결재 완료 시 초과 면 확정)', false);
+    if (over.length && !capPids.length) toast('공문 40% 상한 초과 — 예외 결재 기안으로 접수합니다 (' + officialNeedTxt() + ')', false);
     /* 인접 게시대 택1 제한 — 한 공문 안에서도, 같은 기관·공문번호의 기존 배정과도 함께 배정 불가 */
     var adjBad = [];
     var assignPids = capPids;
@@ -19196,7 +19266,7 @@
         ' (' + assignPids.length + '면 · ' + (startReq + ' ~ ' + endReq + ' ' + daysReq + '일 · ' + (daysReq > 7 ? '장기공문 심사 결재 신청 — ' + officialNeedTxt() + (fbReq ? ' · 반려 시 대체 기간 ' + fbReq.start + ' ~ ' + fbReq.end : '') : '1주 이하 즉시 확정')) +
         ' · 1매 ' + won(FEE.official) + ' × ' + assignPids.length + '면 = ' + won(FEE.official * assignPids.length) + ' / 시청 인지대 0원 공문 면제)');
     }
-    /* 40% 상한 초과분 — 같은 5단계 전자결재로 예외 승인 (미결재 상태에서는 초과 면을 배정하지 않음) */
+    /* 40% 상한 초과분 — 정상분과 같은 2주공문승인팀 승인으로 예외 승인 (미결재 상태에서는 초과 면을 배정하지 않음) */
     var exRec = null;
     if (exPids.length) {
       var exId = nextOfficialNo(ROUND.id);
@@ -19227,12 +19297,14 @@
     if ($('#offStepper')) goOffStep(1);
     renderAdmin();
     if (exRec && !rec) {
-      toast('⚠️ 공문 40% 상한 초과 예외 결재 기안 — ' + org + ' · 초과 ' + exRec.pids.length + '면. 5단계 결재(1/5) 완료 시 초과 면이 확정됩니다.');
+      toast('⚠️ 공문 40% 상한 초과 예외 결재 기안 — ' + org + ' · 초과 ' + exRec.pids.length + '면. ' + officialNeedSentence() +
+        ' (현재 승인 ' + officialDoneCount(exRec) + '/' + officialChainLen(exRec) + ')');
     } else if (exRec && rec) {
-      toast('공문 우선배정 — 정상 ' + rec.pids.length + '면 ' + (daysReq > 7 ? '결재' : '확정') + ' + 상한 초과 ' + exRec.pids.length + '면은 예외 결재(1/5)로 기안했습니다.');
+      toast('공문 우선배정 — 정상 ' + rec.pids.length + '면 ' + (daysReq > 7 ? '결재' : '확정') + ' + 상한 초과 ' + exRec.pids.length + '면은 예외 결재로 기안했습니다 (현재 승인 ' +
+        officialDoneCount(exRec) + '/' + officialChainLen(exRec) + ' · ' + officialNeedTxt() + ').');
     } else {
       toast(daysReq > 7
-        ? ('공문 장기공문 심사 승인 신청 — ' + org + ' · ' + rec.pids.length + '면 · ' + startReq + ' ~ ' + endReq + ' (' + daysReq + '일). ' + officialNeedTxt() + ' 확정됩니다.' +
+        ? ('공문 장기공문 심사 승인 신청 — ' + org + ' · ' + rec.pids.length + '면 · ' + startReq + ' ~ ' + endReq + ' (' + daysReq + '일). ' + officialNeedSentence() +
           (fbReq ? ' 반려되면 미리 정한 ' + fbReq.start + ' ~ ' + fbReq.end + ' (' + fbReq.days + '일)로 바로 확정할 수 있습니다.' : ' (반려 대체 기간 미지정 — 반려되면 기간을 다시 골라야 합니다.)'))
         : ('공문 우선배정 등록 — ' + org + ' · ' + rec.pids.length + '면 · ' + startReq + ' ~ ' + endReq + ' (' + daysReq + '일) 즉시 확정 (1매 ' + won(FEE.official) + ' × ' + rec.pids.length + '면 = ' + won(FEE.official * rec.pids.length) + ' · 시청 인지대 0원 공문 면제)'));
     }
