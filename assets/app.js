@@ -11,7 +11,7 @@
   var PAGE = (document.body && document.body.getAttribute('data-page')) || 'home';
   /* r142 — 첫 화면(index.html)과 게시대 현황(status.html)을 분리. 현황 렌더는 status 페이지만. */
   var PAGE_HREF = { home: 'index.html', status: 'status.html', 'board-schedule': 'board-schedule.html', apply: 'apply.html', 'apply-event': 'apply-event.html', first: 'first.html', remain: 'remain.html',
-    guide: 'guide.html', mypage: 'mypage.html', admin: 'admin-draw.html' };
+    guide: 'guide.html', members: 'members.html', mypage: 'mypage.html', admin: 'admin-draw.html' };
   var ADMIN_PAGES = ['admin-draw', 'admin-review', 'admin-event', 'admin-official', 'admin-official-review',
     'admin-political', 'admin-loc',
     'admin-pay', 'admin-deliver', 'admin-report', 'admin-desig', 'admin-photos', 'admin-docs',
@@ -4590,16 +4590,33 @@
     if (document.body && document.body.classList) document.body.classList.toggle('demo-tools-on', show);
     return show;
   }
-  var DEMO_NOW_KEY = 'seosan-demo-now';  function demoNowISO() {
+  var DEMO_NOW_KEY = 'seosan-demo-now';
+  /* r154 — 시연 기준 시각(HH:MM). 자동 추첨(월 09:59 → 10:00) 경계를 시연으로 확인할 때 쓴다.
+     비어 있으면 종전과 같이 10:00 로 본다. */
+  var DEMO_TIME_KEY = 'seosan-demo-time';
+  function demoNowISO() {
     try { var v = localStorage.getItem(DEMO_NOW_KEY) || ''; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v; } catch (e) { }
+    return '';
+  }
+  function demoNowTime() {
+    try { var v = localStorage.getItem(DEMO_TIME_KEY) || ''; if (/^\d{2}:\d{2}$/.test(v)) return v; } catch (e) { }
     return '';
   }
   function getNow() {
     /* r146 — 시연 기준일은 🛠️ 시연·테스트 도구를 켜 둔 동안(?demo=1)에만 따른다.
        일반 방문 화면은 늘 실제 오늘 날짜로 회차·주차를 계산한다. */
     var iso = demoToolsOn() ? demoNowISO() : '';
-    if (iso) { var d = new Date(iso + 'T10:00:00'); if (!isNaN(d.getTime())) return d; }
+    if (iso) { var d = new Date(iso + 'T' + (demoNowTime() || '10:00') + ':00'); if (!isNaN(d.getTime())) return d; }
     return new Date();
+  }
+  function setDemoTime(hhmm) {
+    try {
+      if (hhmm && /^\d{2}:\d{2}$/.test(hhmm)) localStorage.setItem(DEMO_TIME_KEY, hhmm);
+      else localStorage.removeItem(DEMO_TIME_KEY);
+    } catch (e) { }
+    renderDemoNowBar();
+    try { renderAutoDrawPanels(); } catch (e) { }
+    return demoNowTime() || '10:00';
   }
   function getNowISO() {
     var d = getNow();
@@ -4696,6 +4713,7 @@
       box.className = 'demo-now';
       box.innerHTML = '<b>📅 시연 기준일</b>' +
         '<input type="date" id="demoNowDate" aria-label="시연 기준일">' +
+        '<input type="time" id="demoNowTime" aria-label="시연 기준 시각" title="시연 기준 시각 — 자동 추첨(월 10:00) 전후를 확인할 때 씁니다">' +
         '<button type="button" class="dn-btn" data-democal="1" title="달력에서 시연 기준일 선택">📆 달력</button>' +
         '<span class="dn-btns">' +
         [['1', '월'], ['2', '화'], ['3', '수'], ['4', '목'], ['5', '금']].map(function (x) {
@@ -4709,6 +4727,8 @@
       host.appendChild(box);
       var inp = document.getElementById('demoNowDate');
       if (inp) inp.addEventListener('change', function () { setDemoNow(this.value); toast('시연 기준일을 ' + (this.value || '실제 오늘') + '로 바꿨습니다.'); });
+      var tinp = document.getElementById('demoNowTime');
+      if (tinp) tinp.addEventListener('change', function () { var v = setDemoTime(this.value); toast('시연 기준 시각을 ' + v + '로 바꿨습니다.'); });
     }
     var iso = getNowISO(), d = getNow();
     /* 공휴일 토글 상태 라벨을 매 렌더마다 갱신 */
@@ -4719,6 +4739,7 @@
       thb.setAttribute('aria-pressed', isThuHoliday() ? 'true' : 'false');
     }
     if (document.getElementById('demoNowDate')) document.getElementById('demoNowDate').value = iso;
+    if (document.getElementById('demoNowTime')) document.getElementById('demoNowTime').value = demoNowTime() || '10:00';
     if (document.getElementById('demoNowTxt')) {
       document.getElementById('demoNowTxt').textContent = ' = ' + WEEK_DAYS[d.getDay()] + '요일' + (demoNowISO() ? '' : ' (실제 오늘)') +
         (isThuHoliday() ? ' · 🗓️ 목요일 공휴일 → 취소분 ' + fcOpenDayName() + ' · 입고 ' + FC_DELIVER.time : '');
@@ -8734,17 +8755,12 @@
     var kind = boardKindOf(p), special = (kind !== 'normal');
     /* 공문전용·정치행정 카드는 제목 옆 🏛️/⚖️ 배지로 이미 구분되므로
        아래 버튼 영역의 비활성 [공문전용]/[정치행정전용] 버튼은 두지 않는다 (김재봉 님 2026-11-28 지시 "중복 삭제") */
-    var liveBtn = special ? '' : (isLive
-        ? '<button class="btn sm ' + (liveLeft && !off ? 'primary' : '') + '" data-fclive="' + esc(p.id) + '" type="button"' +
-          ((liveLeft && !off) ? '' : ' disabled') + '>' + (off ? '불가' : (liveLeft ? '잔여석 접수' : '마감')) + '</button>'
-        : '<button class="btn sm primary" data-apply="' + esc(p.id) + '" data-week="' + wk + '" type="button"' + (off ? ' disabled' : '') + '>' + (off ? '불가' : '접수') + '</button>');
-    /* [+ 담기] — 여러 게시대를 담아 한 번에 접수 (r150 · 게시대 현황 목록에서만 opts.basket) */
-    var basketBtn = '';
-    if (opts.basket && !special && !off && (!isLive || liveLeft > 0)) {
-      var inBasket = stBasketHas(p.id);
-      basketBtn = '<button class="btn sm ' + (inBasket ? 'ok' : 'ghost') + '" data-stpick="' + esc(p.id) + '" type="button" aria-pressed="' + (inBasket ? 'true' : 'false') + '" title="담은 게시대를 한 번에 접수합니다">' +
-        (inBasket ? '담김 ✓' : '+ 담기') + '</button>';
-    }
+    /* r154 — 게시대 현황에서 [+ 담기]·[잔여석 접수] 버튼을 없앴다.
+       (2026-12-11 김재봉 님 지시 "게시대 현황에서 담기, 잔여석접수 버튼 삭제")
+       · 게시 중(진행 주간)은 현황에서 접수 버튼을 두지 않는다 — 잔여석은 ⚡ 미배정 상시접수(remain.html)에서 접수한다.
+       · 앞으로의 회차 [접수]는 주간 추첨 접수(apply.html)로 그대로 둔다. */
+    var liveBtn = (special || isLive) ? ''
+        : '<button class="btn sm primary" data-apply="' + esc(p.id) + '" data-week="' + wk + '" type="button"' + (off ? ' disabled' : '') + '>' + (off ? '불가' : '접수') + '</button>';
     var countHtml = special
       ? '<div class="fcount"><b>' + (assigned || 0) + '/' + p.cap + '</b><span>' + (kind === 'political' ? '정치행정 배정' : '공문 배정') + '</span></div>'
       : '<div class="fcount' + (isLive && !liveLeft ? ' sold' : '') + '"><b>' + (isLive ? liveLeft : reqN) + '</b><span>' + (isLive ? '잔여 면' : '/' + p.cap + (isPostRound ? '건 접수중' : '건 접수')) + '</span></div>';
@@ -8759,64 +8775,8 @@
         (special ? ' · 정원 ' + p.cap + '면 · ' + (kind === 'political' ? '정치행정 현수막 전용' : '시청 공문 전용') : '') +
         (assigned ? ' · 배정 ' + assigned + '면' : '') + '</span>' + compBadgeHTML(p, wk) + '</div>' +
       countHtml +
-      fcActHTML(p, '<button class="btn sm ghost hide-sm" data-detail="' + esc(p.id) + '" data-week="' + wk + '" type="button">상세</button>' + basketBtn + liveBtn) +
+      fcActHTML(p, '<button class="btn sm ghost hide-sm" data-detail="' + esc(p.id) + '" data-week="' + wk + '" type="button">상세</button>' + liveBtn) +
       '</div>';
-  }
-
-  /* ── 게시대 현황 여러 게시대 담기 (r150 · 2026-12-11 김재봉 님 지시) ────────────
-     · 일반게시대 카드의 [+ 담기]로 여러 곳을 담고, 담은 수만큼 수량을 맞춰
-       진행 주간(게시 중)이면 ⚡ 미배정 상시접수(remain.html?places=), 앞으로의 회차면
-       주간 추첨 접수(apply.html?places=&week=)로 한 번에 넘긴다. */
-  function stBasketWeek() { return weekStartOf(ui.statusWeek || ROUND.postStart); }
-  function stBasketIds() {
-    var wk = stBasketWeek();
-    if (!ui.stBasket || ui.stBasket.wk !== wk) ui.stBasket = { wk: wk, ids: [] };
-    return ui.stBasket.ids;
-  }
-  function stBasketHas(pid) { return stBasketIds().indexOf(pid) >= 0; }
-  function stBasketIsLive() { return stBasketWeek() === weekStartOf(CUR.start); }
-  /* 담은 게시대를 넘길 곳 — mode 'remain'(진행 주간 잔여석) / 'apply'(주간 추첨)
-     · 보고 있는 주차가 게시 중(진행 주간)이면 둘 다 열어 준다 — 잔여석을 바로 채우거나,
-       같은 곳으로 다음 회차 추첨 접수를 넣거나 (r150) */
-  function stBasketHref(mode) {
-    var ids = stBasketIds().slice();
-    if (!ids.length) return '';
-    var q = ids.map(encodeURIComponent).join(',');
-    var live = stBasketIsLive();
-    var applyWk = live ? weekStartOf(ROUND.postStart) : stBasketWeek();
-    if (mode === 'remain') return 'remain.html?places=' + q;
-    if (mode === 'apply') return 'apply.html?places=' + q + '&week=' + encodeURIComponent(applyWk);
-    return live ? ('remain.html?places=' + q) : ('apply.html?places=' + q + '&week=' + encodeURIComponent(applyWk));
-  }
-  function toggleStBasket(pid) {
-    var p = placementById(pid);
-    if (!p || boardKindOf(p) !== 'normal') return stBasketIds().slice();
-    var arr = stBasketIds(), i = arr.indexOf(pid);
-    if (i >= 0) arr.splice(i, 1); else arr.push(pid);
-    renderStatusLists();
-    return arr.slice();
-  }
-  function clearStBasket() { ui.stBasket = { wk: stBasketWeek(), ids: [] }; renderStatusLists(); return []; }
-  function renderStBasket() {
-    var box = $('#stBasket');
-    if (!box) return;
-    var ids = stBasketIds();
-    if (!ids.length) { box.hidden = true; box.innerHTML = ''; return; }
-    var live = stBasketIsLive();
-    var n = ids.length;
-    box.innerHTML =
-      '<div class="stb-in">' +
-        '<span class="stb-ico" aria-hidden="true">🛒</span>' +
-        '<span class="stb-txt"><b>담은 게시대 ' + n + '개소 (' + n + '매)</b>' +
-          '<small>' + esc(weekRangeTxt(stBasketWeek())) + ' 게첨 · ' + (live ? '진행 주간 잔여석 또는 다음 회차 추첨으로 접수' : '주간 추첨 접수') + '</small></span>' +
-        '<span class="stb-sp"></span>' +
-        '<button class="btn sm ghost" type="button" data-stclear="1">비우기</button>' +
-        (live
-          ? '<button class="btn sm ghost" type="button" data-stgo="apply">🎯 다음 회차 추첨 접수</button>' +
-            '<button class="btn sm primary" type="button" data-stgo="remain">⚡ 잔여석 상시접수 하기 →</button>'
-          : '<button class="btn sm primary" type="button" data-stgo="apply">🎯 추첨 접수하기 →</button>') +
-      '</div>';
-    box.hidden = false;
   }
 
   /* 테마 배지 + 주소·위치설명 (자료에 있는 게시대만) */
@@ -9006,6 +8966,7 @@
     else if (PAGE === 'guide') cur = 'file';
     else if (PAGE === 'guide-rules') cur = 'rules';
     else if (PAGE === 'guide-faq') cur = 'faq';
+    else if (PAGE === 'members') cur = 'members';
     $$('.subtab[' + key + ']').forEach(function (a) {
       a.classList.toggle('on', a.getAttribute(key) === cur);
     });
@@ -9351,7 +9312,7 @@
       var g = $('#kindGrid-' + s.k);
       if (g) {
         g.innerHTML = kList.length
-          ? kList.map(function (p) { return placementRow(p, { week: wk, basket: true }); }).join('')
+          ? kList.map(function (p) { return placementRow(p, { week: wk }); }).join('')
           : '<div class="empty" style="grid-column:1/-1">' + IC.empty + '<div>조건에 맞는 게시대가 없습니다.</div></div>';
       }
       var inf = $('#kindInfo-' + s.k);
@@ -9365,7 +9326,6 @@
       }
     });
     applyKindSections();
-    renderStBasket();
     /* 전체 지도 — 접혀 있으면 renderStatusMap이 즉시 빠져나가 마커를 다시 그리지 않는다 */
     renderStatusMap();
   }
@@ -14480,50 +14440,6 @@
   }
 
   /* ── 4단계 공통 렌더 ─────────────────────────────────────────────────── */
-  /* ── 미배정(잔여) 게시대 한눈에 보기 요약표 (remain.html · r147 · 2026-12-10) ────
-     · 추첨 뒤 빈 면이 남아 있는 게시대만 게시대명 · 읍면동 · 잔여 면수 · 바로 담기로 모아 보여 준다.
-     · 담기 버튼은 3단계 목록의 [담기]와 같은 동작(data-fcpick) — 누르면 그 자리에서 담기고 3단계로 이어진다.
-     · 접기/펼치기 상태는 ui.rsOpen 에 기억해 두어, 다시 그려도 사용자가 접은 상자를 열지 않는다. */
-  function fcRemainSummaryHTML(openState) {
-    if (!fcPageRemain()) return '';
-    var picks = fcPicks(), open = fcSessionOpen();
-    var list = db.placements.filter(function (p) { return fcBoardOk(p) && fcLeftOf(p) > 0; })
-      .sort(function (a, b) {
-        var d = fcLeftOf(b) - fcLeftOf(a);
-        if (d) return d;
-        return String(a.dong) < String(b.dong) ? -1 : (String(a.dong) > String(b.dong) ? 1 : 0);
-      });
-    var total = list.reduce(function (s, p) { return s + fcLeftOf(p); }, 0);
-    var op = (openState === false) ? '' : ' open';
-    if (!list.length) {
-      return '<details class="remain-sum-box" id="fcRemainSumBox"' + op + '>' +
-        '<summary><b>📋 잔여 게시대 한눈에 보기</b><span class="rs-meta">빈 면 없음</span></summary>' +
-        '<div class="rs-empty">이번 게시 주에는 남은 면이 없습니다 — 1단계에서 다른 게시 주차를 골라 보세요.</div></details>';
-    }
-    var rows = list.map(function (p) {
-      var left = fcLeftOf(p), picked = picks.indexOf(p.id) >= 0;
-      var can = open && (picked || picks.length < fcQtyNow());
-      return '<tr' + (picked ? ' class="on"' : '') + '>' +
-        '<td class="rs-name">' + esc(p.name) + '</td>' +
-        '<td class="rs-dong">' + esc(p.dong) + '</td>' +
-        '<td class="rs-left"><b>' + left + '</b>면</td>' +
-        '<td class="rs-act"><button class="btn sm ' + (picked ? 'ok' : 'primary') + '" type="button" data-fcpick="' + esc(p.id) + '"' + (can ? '' : ' disabled') + '>' +
-        (picked ? '담김 ✓' : (open ? '바로 담기' : '접수 시간 아님')) + '</button></td></tr>';
-    }).join('');
-    return '<details class="remain-sum-box" id="fcRemainSumBox"' + op + '>' +
-      '<summary><b>📋 잔여 게시대 한눈에 보기</b><span class="rs-meta">게시대 <b>' + list.length + '</b>곳 · 남은 면 <b>' + total + '</b>면 · ' + esc(fcPickLabel()) + '</span></summary>' +
-      '<div class="rs-wrap"><table class="rs-table"><thead><tr><th>게시대명</th><th>읍면동</th><th style="text-align:center">잔여 면수</th><th style="text-align:center">바로 담기</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="rs-foot">잔여 면이 많은 순서입니다 — <b>[바로 담기]</b>를 누르면 3단계 선택에 바로 담깁니다. 1개소당 1매이고, 담은 뒤 3단계에서 세부 위치(동·단)를 지정할 수 있습니다.</div></details>';
-  }
-  function renderFcRemainSummary() {
-    var host = $('#fcRemainSum');
-    if (!host) return;
-    if (!fcPageRemain()) { host.innerHTML = ''; return; }
-    host.innerHTML = fcRemainSummaryHTML(ui.rsOpen);
-    var d = host.querySelector('details');
-    if (d) d.addEventListener('toggle', function () { ui.rsOpen = d.open; });
-  }
-
   function renderFirst() {
     if (!has('firstList')) return;
     if (!ui.fcStep) ui.fcStep = 1;
@@ -14540,7 +14456,6 @@
     if (ui.fcPicks.length > fcQtyNow()) ui.fcPicks = ui.fcPicks.slice(0, fcQtyNow());
     syncCatDockFc();
     renderFcHead();
-    renderFcRemainSummary();
     renderFcStep1();
     renderFcStep2();
     renderFcStep3();
@@ -15363,18 +15278,22 @@
     renderFcLic();
     return ui.fcLic;
   }
+  /* 등록증 파일 하나를 접수 상태에 붙인다 — 파일 선택(change)과 끌어놓기(drop)가 함께 쓴다 (r154) */
+  function fcLicFile(file) {
+    if (!file) return null;
+    ui.fcLic = { name: file.name, no: extractRegNo(file.name), src: file.name, fail: false };
+    renderFcLic();
+    scanFileRegNo(file, function (no, src) {
+      if (!fcLicState().name) return;
+      ui.fcLic.no = no || ''; ui.fcLic.src = src || ui.fcLic.name;
+      renderFcLic();
+    });
+    return ui.fcLic;
+  }
   function bindFcLic() {
     var f = $('#fcLic');
     if (f) onEl('#fcLic', 'change', function (e) {
-      var file = e.target && e.target.files && e.target.files[0];
-      if (!file) return;
-      ui.fcLic = { name: file.name, no: extractRegNo(file.name), src: file.name, fail: false };
-      renderFcLic();
-      scanFileRegNo(file, function (no, src) {
-        if (!fcLicState().name) return;
-        ui.fcLic.no = no || ''; ui.fcLic.src = src || ui.fcLic.name;
-        renderFcLic();
-      });
+      fcLicFile(e.target && e.target.files && e.target.files[0]);
     });
     if ($('#btnFcLicSample')) onEl('#btnFcLicSample', 'click', function () {
       fcLicAttach('옥외광고업등록증_샘플.pdf', '충남서산-제2024-0012호', '시연용 샘플 등록증');
@@ -19982,8 +19901,9 @@
     });
   }
 
-  function runDraw(pool, sealCtx) {
-    if (!canRunDraw()) {
+  function runDraw(pool, sealCtx, opts) {
+    opts = opts || {};
+    if (!opts.auto && !canRunDraw()) {
       toast('전산 추첨 실행 권한이 없습니다 — 마스터 또는 협회직원으로 전환해 주세요. 현재: ' + accessRoleLabel(), true);
       return null;
     }
@@ -19993,7 +19913,7 @@
       return null;
     }
     ui.drawing = true;
-    $('#btnDraw').disabled = true;
+    var drawBtn0 = $('#btnDraw'); if (drawBtn0) drawBtn0.disabled = true;
     var t = new Date();
     /* r149 — Math.random 대신 암호학적 난수(128비트)로 시드를 만든다 */
     var salt = cryptoRandHex(16);
@@ -20064,10 +19984,9 @@
     ];
     ui.lastDrawLines = lines.map(function (x) { return x.t + ' ' + x.m; });
     var box = $('#drawLog');
-    box.innerHTML = '';
+    if (box) box.innerHTML = '';
     var i = 0, carried = [];
-    (function step() {
-      if (i >= lines.length) {
+    function finish() {
         /* 확정 처리 — a.drawKey 는 추첨 전 대기번호(당첨 건) */
         pool.forEach(function (a) {
           var r = res.out[a.drawKey || a.id];
@@ -20146,10 +20065,20 @@
         if (weekStartOf(ui.offWeek || ROUND.postStart) === doneWeek) ui.offWeek = ROUND.postStart;
         save();
         ui.drawing = false;
-        toast('추첨이 완료되었습니다 — ' + shortRound(doneLabel) + ' 당첨 ' + awardedIds.length + '건 · 낙첨 ' + losers + '건. 다음 접수 회차는 ' + shortRound(ROUND.label) + '입니다. (' + doneDeliver + '까지 현수막 입고)');
-        renderAdmin();
+        if (opts.auto) {
+          /* r154 — 자동 추첨: 시스템이 실행했음을 화면에도 알리고, 관리자 화면은 조용히 갱신한다 */
+          toast('🤖 자동 추첨이 실행되었습니다 — ' + shortRound(doneLabel) + ' 당첨 ' + awardedIds.length + '건 · 낙첨 ' + losers + '건. 다음 접수 회차는 ' + shortRound(ROUND.label) + '입니다.');
+        } else {
+          toast('추첨이 완료되었습니다 — ' + shortRound(doneLabel) + ' 당첨 ' + awardedIds.length + '건 · 낙첨 ' + losers + '건. 다음 접수 회차는 ' + shortRound(ROUND.label) + '입니다. (' + doneDeliver + '까지 현수막 입고)');
+        }
+        try { renderAdmin(); } catch (e) { }
+        try { renderAutoDrawPanels(); } catch (e) { }
         return;
-      }
+    }
+    /* 자동 추첨은 진행 로그 애니메이션 없이 바로 확정한다 */
+    if (opts.auto) { finish(); return; }
+    (function step() {
+      if (i >= lines.length) { finish(); return; }
       var d = document.createElement('div');
       d.innerHTML = '<span class="t">' + lines[i].t + '</span><span class="' + (lines[i].c || 'm') + '">' + esc(lines[i].m) + '</span>';
       box.appendChild(d);
@@ -20157,6 +20086,109 @@
       i++;
       setTimeout(step, 300);
     })();
+  }
+
+  /* ── 매주 월요일 10:00 자동 추첨 (r154 · 2026-12-11 김재봉 님 지시) ────────────
+     · "쪼코는 월요일 10시 추첨을 자동으로 바꿔주고."
+     · 정책 db.policy.autoDraw = { on: true, time: '10:00' } — 기본 ON.
+     · 페이지에 들어왔을 때(getNow 기준) 이번 회차 추첨 시각(월요일 10:00)이 지났고
+       아직 그 회차 추첨 기록이 없으며 접수분이 있으면, 시스템이 한 번만 자동으로 추첨한다.
+     · 수동 [전산 추첨 시작] 은 그대로 두고(보조), 자동 실행은 감사 로그에
+       '시스템 자동 추첨(월 10:00)' 으로 남긴다. */
+  function autoDrawCfg() {
+    var p = (db && db.policy && db.policy.autoDraw) || {};
+    var t = String(p.time || '10:00');
+    if (!/^\d{2}:\d{2}$/.test(t)) t = '10:00';
+    return { on: p.on !== false, time: t };
+  }
+  function ensureAutoDrawDefault() {
+    if (!db.policy) db.policy = {};
+    if (!db.policy.autoDraw || typeof db.policy.autoDraw !== 'object') {
+      db.policy.autoDraw = { on: true, time: ROUND.drawTime || '10:00' };
+    }
+    return autoDrawCfg();
+  }
+  function setAutoDrawOn(on) {
+    db.policy = db.policy || {};
+    var c = autoDrawCfg();
+    db.policy.autoDraw = { on: !!on, time: c.time };
+    audit('정책', '매주 월요일 ' + c.time + ' 자동 추첨 ' + (on ? 'ON — 추첨 시각이 지나면 시스템이 자동으로 추첨합니다' : 'OFF — 자동 추첨 없이 관리자가 [전산 추첨 시작]으로 실행합니다'));
+    save();
+    try { renderAutoDrawPanels(); } catch (e) { }
+    return db.policy.autoDraw.on;
+  }
+  function autoDrawAt() {
+    var c = autoDrawCfg();
+    var at = new Date(String(ROUND.drawDate) + 'T' + c.time + ':00');
+    return isNaN(at.getTime()) ? null : at;
+  }
+  function autoDrawPool() {
+    return (db.apps || []).filter(function (a) { return a && a.round === ROUND.id && a.status === '추첨대기'; });
+  }
+  /* 자동 추첨 상태 — 화면 배지·검증용 */
+  function autoDrawState() {
+    var c = autoDrawCfg(), at = autoDrawAt(), now = getNow();
+    var done = drawOfRoundId(ROUND.id), pool = autoDrawPool();
+    var past = !!(at && now.getTime() >= at.getTime());
+    return {
+      on: c.on, time: c.time, round: ROUND.id, label: ROUND.label, drawDate: ROUND.drawDate,
+      at: at ? (ROUND.drawDate + ' ' + c.time) : '', past: past,
+      done: done ? done.id : '', pool: pool.length, due: !!(c.on && past && !done && pool.length > 0)
+    };
+  }
+  function autoDrawNextTxt() {
+    var c = autoDrawCfg(), st = autoDrawState();
+    if (!c.on) return '자동 추첨 OFF — 수동으로만 추첨합니다';
+    if (st.done) return '이번 회차 추첨 완료 (' + st.done + ') · 다음 자동 추첨 ' + dfmt(ROUND.drawDate) + ' ' + c.time;
+    return '다음 자동 추첨 — ' + shortRound(ROUND.label) + ' · ' + dfmt(ROUND.drawDate) + ' ' + c.time +
+      (st.past ? ' · 시각이 지나 접수분이 있으면 바로 실행됩니다' : '');
+  }
+  function renderAutoDrawPanels() {
+    if (typeof document === 'undefined') return;
+    var st = autoDrawState(), c = autoDrawCfg();
+    $$('#autoDrawBadge').forEach(function (el) {
+      el.className = 'badge ' + (c.on ? 'b-green' : 'b-gray');
+      el.innerHTML = '<i></i>' + (c.on ? 'ON' : 'OFF');
+    });
+    $$('#autoDrawNext').forEach(function (el) { el.textContent = autoDrawNextTxt(); });
+    $$('#autoDrawInfo').forEach(function (el) {
+      el.innerHTML = '매주 <b>월요일 ' + esc(c.time) + '</b> 에, 아직 추첨하지 않은 회차의 <b>접수분이 있으면 시스템이 자동으로 추첨</b>합니다. ' +
+        '결과·시드·명단 도장은 감사 로그에 <b>시스템 자동 추첨(월 ' + esc(c.time) + ')</b> 으로 남고, 추첨 뒤에는 다음 접수 회차로 자동 전환됩니다. ' +
+        '자동 추첨을 꺼도 아래 <b>[전산 추첨 시작]</b> 으로 직접 추첨할 수 있습니다.' +
+        (st.pool ? ' <span class="sm">(이번 회차 추첨 대기 <b>' + st.pool + '건</b>)</span>' : ' <span class="sm">(이번 회차 추첨 대기 없음)</span>');
+    });
+    $$('[data-autodraw]').forEach(function (btn) {
+      btn.textContent = c.on ? '자동 추첨 끄기' : '자동 추첨 켜기';
+      btn.setAttribute('aria-pressed', c.on ? 'true' : 'false');
+      btn.classList.toggle('primary', !c.on);
+    });
+  }
+  /* 시스템 자동 추첨 — 조건이 맞을 때 한 번만 실행한다 */
+  function runAutoDraw() {
+    var st = autoDrawState();
+    if (!st.due) return null;
+    var pool = autoDrawPool();
+    var sealBase = ROUND.postStart;
+    var rosterText = drawRosterText(pool, sealBase);
+    var roundId = ROUND.id, label = ROUND.label, time = st.time;
+    return sha256Hex(rosterText).then(function (seal) {
+      /* 도장을 찍는 사이 다른 창에서 먼저 뽑았으면 건너뛴다 */
+      if (drawOfRoundId(roundId) || ROUND.id !== roundId) return null;
+      audit('추첨', '시스템 자동 추첨(월 ' + time + ') — ' + label + ' · 대상 ' + pool.length + '건 자동 실행');
+      var r = runDraw(pool, { poolSeal: seal, sealBase: sealBase, rosterText: rosterText }, { auto: true });
+      try {
+        var last = db.draws && db.draws[db.draws.length - 1];
+        if (last && last.round === roundId && !last.auto) { last.auto = true; last.autoAt = '월 ' + time; save(); }
+      } catch (e) { }
+      return r;
+    }, function (e) {
+      if (typeof console !== 'undefined' && console.error) console.error('자동 추첨 명단 도장 실패', e);
+      return null;
+    });
+  }
+  /* 페이지 진입 시 자동 추첨 확인 (결과가 늦게 와도 화면은 그대로 동작) */
+  function autoDrawTick() {
+    try { return runAutoDraw(); } catch (e) { return null; }
   }
 
   /* ── 시한임박 현수막 (김재봉 님 지시 2026-11-22) ───────────────────────
@@ -24850,7 +24882,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-fclive],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-stpick],[data-stclear],[data-stgo],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -24998,6 +25030,12 @@
     if (el.hasAttribute('data-calnext')) { calMove(el.getAttribute('data-calnext'), 1); return; }
     if (el.hasAttribute('data-caltoday')) { calToday(el.getAttribute('data-caltoday')); return; }
     if (el.hasAttribute('data-calweek')) { calPickWeek(el.getAttribute('data-calctx') || 'status', el.getAttribute('data-calweek')); return; }
+    if (el.hasAttribute('data-autodraw')) {
+      if (currentAccessRole() !== 'super') { toast('자동 추첨 설정은 마스터만 바꿀 수 있습니다 — 현재: ' + accessRoleLabel(), true); return; }
+      var adOn = setAutoDrawOn(!autoDrawCfg().on);
+      toast('매주 월요일 ' + autoDrawCfg().time + ' 자동 추첨을 ' + (adOn ? '켰습니다.' : '껐습니다.'));
+      return;
+    }
     if (el.hasAttribute('data-weekapply')) { goPage('apply.html?week=' + encodeURIComponent(el.getAttribute('data-weekapply'))); return; }
     if (el.id === 'btnSuLicSample' || (el.getAttribute && el.getAttribute('data-sulicsample'))) { useSuLicSample(); return; }
     if (el.hasAttribute('data-login-open')) { openAuth('login'); return; }
@@ -25530,27 +25568,62 @@
       }
       bookLive(el.getAttribute('data-livebook')); return;
     }
-    if (el.hasAttribute('data-stpick')) { toggleStBasket(el.getAttribute('data-stpick') || ''); return; }
-    if (el.hasAttribute('data-stclear')) { clearStBasket(); toast('담은 게시대를 모두 비웠습니다.'); return; }
-    if (el.hasAttribute('data-stgo')) {
-      var stHref = stBasketHref(el.getAttribute('data-stgo') || '');
-      if (!stHref) { toast('담은 게시대가 없습니다 — [+ 담기]로 먼저 담아 주세요.', true); return; }
-      closeModal();
-      goPage(stHref);
-      return;
+  }
+
+  /* ── 파일 끌어놓기 공통 처리 (r154 · 2026-12-11 김재봉 님 지시 "옥외광고업등록증 드래그앤드롭이 안되") ──
+     · 등록증·서류 첨부 칸은 회원가입 모달·접수 1단계처럼 화면이 나중에 그려지므로,
+       칸마다 붙이지 않고 document 에서 한 번만 받는다(위임). 나중에 그린 칸도 바로 동작한다.
+     · dragenter / dragover / dragleave / drop 모두 preventDefault + stopPropagation.
+     · 놓인 파일(e.dataTransfer.files[0])은 그 칸의 기존 첨부 처리(등록번호 자동 추출·미리보기)로 넘긴다.
+     · 시안 칸(#dropZone·#fcDropZone)은 이미 자체 처리가 있어 여기 넣지 않는다(두 번 처리 방지). */
+  var DROP_ZONES = [
+    { sel: '#licDrop', input: '#applyLic', handler: function (f) { handleLicFile(f); } },
+    { sel: '#eventDocDrop', input: '#applyEventDoc', handler: function (f) { handleEventDocFile(f); } },
+    { sel: '#fSuLic', input: '#suLic', handler: function (f) { handleSuLic(f); } },
+    { sel: '#fcLicBox', input: '#fcLic', handler: function (f) { fcLicFile(f); } }
+  ];
+  function dropZoneOf(t) {
+    if (!t || !t.closest) return null;
+    for (var i = 0; i < DROP_ZONES.length; i++) {
+      var z = t.closest(DROP_ZONES[i].sel);
+      if (z) return { z: z, cfg: DROP_ZONES[i] };
     }
-    if (el.hasAttribute('data-fclive')) {
-      var fcpId = el.getAttribute('data-fclive') || '';
-      /* 진행 주간 잔여석은 ⚡ 미배정 상시접수(remain.html)에서 담는다 (r150 버그 수정)
-         · first.html(취소분 선착순)은 '취소분(회수 면)'만 보므로 잔여석 링크로 넘기면
-           "지금은 잔여 면이 없어 3단계에 담지 못했습니다"로 실패했다 */
-      goPage('remain.html?place=' + encodeURIComponent(fcpId));
-      return;
-    }
+    return null;
+  }
+  function bindFileDropDelegation() {
+    var Z = '.drop,#licDrop,#eventDocDrop,#fSuLic,#fcLicBox';
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var z = e.target && e.target.closest ? e.target.closest(Z) : null;
+        if (!z) return;                       /* 첨부 칸 밖에서는 브라우저 기본 동작 그대로 */
+        e.preventDefault(); e.stopPropagation();
+        if (e.dataTransfer) { try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { } }
+        z.classList.add('drag');
+      }, false);
+    });
+    document.addEventListener('dragleave', function (e) {
+      var z = e.target && e.target.closest ? e.target.closest(Z) : null;
+      if (!z) return;
+      e.preventDefault(); e.stopPropagation();
+      if (!e.relatedTarget || !z.contains(e.relatedTarget)) z.classList.remove('drag');
+    }, false);
+    document.addEventListener('drop', function (e) {
+      /* 첨부 칸이 아니어도 파일이 브라우저 창에서 열리지 않게 기본 동작만 막는다 */
+      var hit = dropZoneOf(e.target);
+      var anyZone = e.target && e.target.closest ? e.target.closest(Z) : null;
+      if (!hit && !anyZone) { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault(); return; }
+      e.preventDefault(); e.stopPropagation();
+      if (anyZone) anyZone.classList.remove('drag');
+      if (!hit) return;
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      try { hit.cfg.handler(f); } catch (err) { if (typeof console !== 'undefined' && console.error) console.error('drop 처리 실패', err); }
+    }, false);
   }
 
   function bindEvents() {
     document.addEventListener('click', onClick);
+    bindFileDropDelegation();     /* r154 — 등록증·서류 파일 끌어놓기 (위임) */
     if ($('#gradeSearch')) onEl('#gradeSearch', 'input', function () { renderMemberGradesPanel(); });
     if ($('#gradeFilter')) onEl('#gradeFilter', 'change', function () { renderMemberGradesPanel(); });
     /* 5인 투표 내역 팝업 — 마우스 호버(PC)와 탭(모바일) 모두 (2026-11-23 김재봉 님 지시) */
@@ -26402,48 +26475,48 @@
     box.innerHTML = myAppDetail(a);
   }
 
-  /* ── 판내 협회 회원사(37곳) 안내 디렉턴리 — guide-rules.html (r147 · 2026-12-10) ────
-     · 2026-11-30 실데이터(2026-현수막게시현황.xlsx 「연락처」 시트 판내 회원 37곳)에서
-       상호 · 유선전화 · 읍면동만 옴겼습니다. 휴대폰 번호는 넣지 않습니다(공개 저장소).
-     · 유선번호가 없거나 휴대폰만 있는 업체는 '협회 문의'로 적고 협회 대표전화(041-665-1216)를 안내합니다. */
+  /* ── 판내 협회 회원사(34곳) 안내 디렉턴리 — guide-rules.html (r147 · 2026-12-10 / r154 정리) ────
+     · 2026-11-30 실데이터(2026-현수막게시현황.xlsx 「연락처」 시트 판내 회원)에서
+       상호 · 유선전화 · 읍면동 · 사업장 주소만 옮겼습니다. 휴대폰 번호·대표자 성함은 넣지 않습니다(공개 저장소).
+     · r154(2026-12-11 김재봉 님 지시) — 탈퇴회원 2곳(동인기획·우창광고)과 우리 협회(충남옥외광고협회서산시지부) 행은 뺐습니다.
+     · 유선번호가 없거나 휴대폰만 있는 업체는 '협회 문의'로 적고 협회 대표전화(041-665-1216)를 안내합니다.
+     · lat·lng 는 사업장 주소를 카카오 주소 검색으로 좌표로 바꾼 값(카카오에 없는 주소만 Google Maps) —
+       회원사 위치 지도(renderAssocMap)에서만 씁니다. */
   var ASSOC_DIRECTORY = [
-    { company: '가람디자인', tel: '041-668-5401', dong: '수석동' },
-    { company: '가로림디자인', tel: '041-662-7942', dong: '읍내동' },
-    { company: '거목광고', tel: '041-663-5117', dong: '석림동' },
-    { company: '곰돌이광고', tel: '041-667-0230', dong: '동문동' },
-    { company: '공감디자인', tel: '협회 문의', dong: '동문동' },
-    { company: '광고나라', tel: '협회 문의', dong: '석림동' },
-    { company: '광고랜드', tel: '041-667-3584', dong: '석림동' },
-    { company: '극동광고', tel: '041-662-0598', dong: '대산읍' },
-    { company: '다해인쇄', tel: '041-666-2033', dong: '읍내동' },
-    { company: '대한디자인', tel: '041-667-7203', dong: '동문동' },
-    { company: '돌체디자인', tel: '041-665-5307', dong: '동문동' },
-    { company: '동인기획', tel: '041-664-8008', dong: '읍내동' },
-    { company: '디자인굿', tel: '041-664-1601', dong: '읍내동' },
-    { company: '디자인봄날', tel: '041-662-6332', dong: '읍내동' },
-    { company: '디자인비', tel: '041-668-5717', dong: '석남동' },
-    { company: '디자인신세계', tel: '041-662-4333', dong: '읍내동' },
-    { company: '디자인후', tel: '041-666-2132', dong: '읍내동' },
-    { company: '명함천국', tel: '041-668-7748', dong: '읍내동' },
-    { company: '미경사', tel: '041-665-5350', dong: '읍내동' },
-    { company: '미술디자인', tel: '041-667-0477', dong: '인지면' },
-    { company: '바른디자인', tel: '041-665-2258', dong: '동문동' },
-    { company: '바우광고', tel: '041-665-9438', dong: '동문동' },
-    { company: '서림기획', tel: '협회 문의', dong: '예천동' },
-    { company: '서산아크릴', tel: '041-662-0119', dong: '읍내동' },
-    { company: '서울광고', tel: '041-668-3448', dong: '석림동' },
-    { company: '세원애드컴', tel: '041-665-1234', dong: '동문동' },
-    { company: '아트라인', tel: '041-667-8880', dong: '서산시' },
-    { company: '예스광고', tel: '041-668-6670', dong: '석림동' },
-    { company: '우리디자인', tel: '041-668-3641', dong: '읍내동' },
-    { company: '우창광고', tel: '협회 문의', dong: '서산시' },
-    { company: '이십일세기', tel: '041-663-3651', dong: '읍내동' },
-    { company: '충남옥외광고협회서산시지부', tel: '041-665-1216', dong: '석남동' },
-    { company: '키움광고', tel: '041-666-3456', dong: '석림동' },
-    { company: '한국교통광고(주)충남서해안지사', tel: '041-663-0635', dong: '동문동' },
-    { company: '한도광고', tel: '041-668-1498', dong: '동문동' },
-    { company: '한솔광고', tel: '041-662-6690', dong: '동문동' },
-    { company: '현대광고', tel: '041-665-6055', dong: '장동' }
+    { company: '가람디자인', tel: '041-668-5401', dong: '수석동', addr: '서산시 독뫼2길 37-5 (수석동)', lat: 36.7672263, lng: 126.481905 },
+    { company: '가로림디자인', tel: '041-662-7942', dong: '읍내동', addr: '서산시 문화로 22, 102호(읍내동)', lat: 36.7833389, lng: 126.4498432 },
+    { company: '거목광고', tel: '041-663-5117', dong: '석림동', addr: '서산시 덕지천로 155 (석림동)', lat: 36.7650279, lng: 126.4651195 },
+    { company: '곰돌이광고', tel: '041-667-0230', dong: '동문동', addr: '서산시 동헌로 68 (동문동)', lat: 36.7756738, lng: 126.4534125 },
+    { company: '공감디자인', tel: '협회 문의', dong: '동문동', addr: '서산시 율지3로 36 (동문동)', lat: 36.7774355, lng: 126.463127 },
+    { company: '광고나라', tel: '협회 문의', dong: '석림동', addr: '서산시 한마음6로 42-1 (석림동)', lat: 36.7745863, lng: 126.4593605 },
+    { company: '광고랜드', tel: '041-667-3584', dong: '석림동', addr: '서산시 중앙로 132 (석림동)', lat: 36.7757127, lng: 126.4632212 },
+    { company: '극동광고', tel: '041-662-0598', dong: '대산읍', addr: '서산시 대산읍 충의로 1913 (대산읍)', lat: 36.9357059, lng: 126.4353571 },
+    { company: '다해인쇄', tel: '041-666-2033', dong: '읍내동', addr: '서산시 안견로 312(읍내동)', lat: 36.7774896, lng: 126.4489342 },
+    { company: '대한디자인', tel: '041-667-7203', dong: '동문동', addr: '서산시 한마음2로 49 (동문동)', lat: 36.7773661, lng: 126.4576377 },
+    { company: '돌체디자인', tel: '041-665-5307', dong: '동문동', addr: '서산시 부춘공원1로 10 (동문동)', lat: 36.7843294, lng: 126.4518233 },
+    { company: '디자인굿', tel: '041-664-1601', dong: '읍내동', addr: '서산시 고운로 113 (읍내동)', lat: 36.7809192, lng: 126.449466 },
+    { company: '디자인봄날', tel: '041-662-6332', dong: '읍내동', addr: '서산시 명륜2길 12, 1층(읍내동)', lat: 36.7822879, lng: 126.4489145 },
+    { company: '디자인비', tel: '041-668-5717', dong: '석남동', addr: '서산시 석지1길 21-14, 1층 (석남동)', lat: 36.7654212, lng: 126.4566727 },
+    { company: '디자인신세계', tel: '041-662-4333', dong: '읍내동', addr: '서산시 고운로 55 (읍내동)', lat: 36.7769107, lng: 126.4454499 },
+    { company: '디자인후', tel: '041-666-2132', dong: '읍내동', addr: '서산시 부춘4로 34, 1층 (읍내동)', lat: 36.7872633, lng: 126.4462297 },
+    { company: '명함천국', tel: '041-668-7748', dong: '읍내동', addr: '서산시 고운로 37-7 (읍내동)', lat: 36.7757557, lng: 126.4436068 },
+    { company: '미경사', tel: '041-665-5350', dong: '읍내동', addr: '서산시 부춘4로 15 (읍내동)', lat: 36.7860363, lng: 126.4471181 },
+    { company: '미술디자인', tel: '041-667-0477', dong: '인지면', addr: '서산시 인지면 모월2길 110-19 (모월리)', lat: 36.7273675, lng: 126.4273136 },
+    { company: '바른디자인', tel: '041-665-2258', dong: '동문동', addr: '서산시 고운로 170(동문동)', lat: 36.7833275, lng: 126.4542048 },
+    { company: '바우광고', tel: '041-665-9438', dong: '동문동', addr: '서산시 안견로 254-5 (동문동)', lat: 36.7780678, lng: 126.4550077 },
+    { company: '서림기획', tel: '협회 문의', dong: '예천동', addr: '서산시 나무장1길 54(예천동)', lat: 36.7718945, lng: 126.4434972 },
+    { company: '서산아크릴', tel: '041-662-0119', dong: '읍내동', addr: '서산시 고운로 43 (읍내동)', lat: 36.7760088, lng: 126.4444524 },
+    { company: '서울광고', tel: '041-668-3448', dong: '석림동', addr: '서산시 한마음8로 64 201동 102호 상가 (석림동)', lat: 36.7753321, lng: 126.4619389 },
+    { company: '세원애드컴', tel: '041-665-1234', dong: '동문동', addr: '서산시 율지13로 15 (동문동)', lat: 36.7802704, lng: 126.4606807 },
+    { company: '아트라인', tel: '041-667-8880', dong: '서산시', addr: '서산시 남부순환로 901', lat: 36.757205, lng: 126.4504239 },
+    { company: '예스광고', tel: '041-668-6670', dong: '석림동', addr: '서산시 덕지천로 11 (석림동)', lat: 36.7742977, lng: 126.4541947 },
+    { company: '우리디자인', tel: '041-668-3641', dong: '읍내동', addr: '서산시 성암1로 54 (읍내동)', lat: 36.7828785, lng: 126.4449722 },
+    { company: '이십일세기', tel: '041-663-3651', dong: '읍내동', addr: '서산시 문화로 87 1층 (읍내동)', lat: 36.7876383, lng: 126.4455108 },
+    { company: '키움광고', tel: '041-666-3456', dong: '석림동', addr: '서산시 새말길 105, 104호-105호 (석림동)', lat: 36.7780512, lng: 126.4759202 },
+    { company: '한국교통광고(주)충남서해안지사', tel: '041-663-0635', dong: '동문동', addr: '서산시 대사동13길 10-15 (동문동)', lat: 36.786896, lng: 126.4578774 },
+    { company: '한도광고', tel: '041-668-1498', dong: '동문동', addr: '서산시 율지3로 27 (동문동)', lat: 36.7781701, lng: 126.4625569 },
+    { company: '한솔광고', tel: '041-662-6690', dong: '동문동', addr: '서산시 중앙로 102 (동문동)', lat: 36.7773419, lng: 126.4607062 },
+    { company: '현대광고', tel: '041-665-6055', dong: '장동', addr: '서산시 낫머리길 178-22 (장동)', lat: 36.7431952, lng: 126.4834608 },
   ];
   function renderAssocDirectory() {
     var box = $('#assocDirList');
@@ -26456,7 +26529,99 @@
       return '<tr><td class="ad-no">' + (i + 1) + '</td><td class="ad-name">' + esc(m.company) + '</td>' +
         '<td class="ad-tel">' + tel + '</td><td class="ad-dong">' + esc(m.dong) + '</td></tr>';
     }).join('');
-    if ($('#assocDirInfo')) $('#assocDirInfo').textContent = '판내 협회 회원사 ' + rows.length + '곳';
+    if ($('#assocDirInfo')) $('#assocDirInfo').textContent = '회원사 ' + rows.length + '곳 목록 펼치기';
+  }
+
+  /* ── 관내 협회 회원사 위치 지도 (guide-rules.html · r154 · 2026-12-11) ──────────
+     · 회원사 목록(상호·유선전화·읍면동)과 함께 사업장 위치를 지도에 찍어
+       처음 현수막을 거는 일반인이 가까운 광고사를 바로 찾게 한다.
+     · 지도에 공개하는 것은 상호·유선전화·주소(읍면동)뿐 — 휴대폰 번호·대표자 성함은 넣지 않는다.
+     · Leaflet 은 게시대현황 지도와 같은 로더(loadLeaflet)로 CDN에서 한 번만 불러온다. */
+  var ASSOC_MAP = { map: null, layer: null };
+  /* 협회 사무국 — 회원사 목록에는 넣지 않고(우리 협회라 제외) 지도에만 🏛️ 금색 핀으로 따로 찍는다
+     (2026-12-11 김재봉 님 지시 "회원사에선 빼더라도 지도에는 광고협회 위치 넣어주고") */
+  var ASSOC_OFFICE = { company: '(사)충청남도옥외광고협회 서산시지부', label: '서산시지부 사무국', tel: '041-665-1216',
+    dong: '석남동', addr: '서산시 덕지천로 1, 2층 (석남동)', lat: 36.7751099, lng: 126.4537020 };
+
+  /* 사무국 핀 — 회원사(파랑)와 구분되는 금색 핀 + 🏛️ */
+  function assocOfficeIcon() {
+    return L.divIcon({
+      className: 'sbl-pin-wrap',
+      iconSize: [28, 38], iconAnchor: [14, 38], popupAnchor: [0, -34],
+      html: '<span class="sbl-pin" style="--pin:#b45309">' +
+        '<svg viewBox="0 0 24 34" width="28" height="38" aria-hidden="true">' +
+        '<path d="M12 1C5.9 1 1 5.9 1 12c0 8.6 11 21 11 21s11-12.4 11-21C24 5.9 19.1 1 12 1z" fill="#b45309" stroke="#fff" stroke-width="2"/>' +
+        '<circle cx="12" cy="11.5" r="7.2" fill="#fff"/>' +
+        /* 관공서(사무국) 글리프 — 이모지가 없는 환경에서도 보이게 SVG로 그린다 */ +
+        '<g fill="#b45309">' +
+        '<path d="M6.4 9.4 12 6.1l5.6 3.3v.8H6.4z"/>' +
+        '<rect x="7.4" y="10.8" width="1.7" height="5.2"/>' +
+        '<rect x="10.15" y="10.8" width="1.7" height="5.2"/>' +
+        '<rect x="12.9" y="10.8" width="1.7" height="5.2"/>' +
+        '<rect x="15.65" y="10.8" width="1.7" height="5.2"/>' +
+        '<rect x="6.7" y="16.3" width="10.6" height="1.5"/>' +
+        '</g></svg></span>'
+    });
+  }
+  function assocPopupHTML(m) {
+    var office = !!m.office;
+    var tel = (m.tel === '협회 문의')
+      ? '유선전화 — 협회 문의 <b>041-665-1216</b>'
+      : '<a href="tel:' + esc(String(m.tel).replace(/[^0-9]/g, '')) + '">' + esc(m.tel) + '</a>';
+    return '<div class="map-pop' + (office ? ' map-pop-office' : '') + '">' +
+      '<div class="map-pop-name">' + (office ? '🏛️ ' : '') + esc(office ? m.label : m.company) + '</div>' +
+      '<div class="map-pop-meta">' + esc(m.dong) + ' · ' + (office ? '협회 사무국 (현수막 접수·문의)' : '관내 협회 회원사') + '</div>' +
+      '<div class="map-pop-cnt">' + tel + '<br><span class="sm">' + esc(m.addr || '') + '</span></div></div>';
+  }
+  function renderAssocMap() {
+    var box = $('#assocMapCanvas');
+    if (!box) return;
+    loadLeaflet(function () {
+      if (!window.L || !document.body.contains(box)) return;
+      if (!ASSOC_MAP.map) {
+        /* 처음에는 회원사가 몰려 있는 서산 시내를 확대해 보여 주고, [전체 보기]로 시 전체를 맞춘다 */
+        ASSOC_MAP.map = L.map(box, { scrollWheelZoom: true, zoomControl: true, attributionControl: true }).setView([36.779, 126.457], 15);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, crossOrigin: true,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+        }).addTo(ASSOC_MAP.map);
+        ASSOC_MAP.layer = L.layerGroup().addTo(ASSOC_MAP.map);
+      }
+      try { ASSOC_MAP.map.invalidateSize(); } catch (e) { }
+      ASSOC_MAP.layer.clearLayers();
+      var bounds = [];
+      ASSOC_DIRECTORY.forEach(function (m) {
+        if (!m.lat || !m.lng) return;
+        var mk = L.marker([m.lat, m.lng], { icon: mapPinIcon('normal', ''), title: m.company, riseOnHover: true, keyboard: true });
+        mk.bindPopup(assocPopupHTML(m), { maxWidth: 340, minWidth: 230, autoPanPadding: [24, 24] });
+        mk.addTo(ASSOC_MAP.layer);
+        bounds.push([m.lat, m.lng]);
+      });
+      /* 협회 사무국 — 목록에는 없지만 지도에는 늘 보이게 (금색 핀 · 🏛️) */
+      if (ASSOC_OFFICE.lat && ASSOC_OFFICE.lng) {
+        var off = L.marker([ASSOC_OFFICE.lat, ASSOC_OFFICE.lng], {
+          icon: assocOfficeIcon(), title: ASSOC_OFFICE.label, riseOnHover: true, keyboard: true, zIndexOffset: 600
+        });
+        off.bindPopup(assocPopupHTML({ office: true, company: ASSOC_OFFICE.company, label: ASSOC_OFFICE.label,
+          tel: ASSOC_OFFICE.tel, dong: ASSOC_OFFICE.dong, addr: ASSOC_OFFICE.addr }), { maxWidth: 340, minWidth: 240, autoPanPadding: [24, 24] });
+        off.addTo(ASSOC_MAP.layer);
+        bounds.push([ASSOC_OFFICE.lat, ASSOC_OFFICE.lng]);
+      }
+      ASSOC_MAP.bounds = bounds;
+      var allBtn = $('#btnAssocMapAll');
+      if (allBtn && !allBtn.getAttribute('data-bound')) {
+        allBtn.setAttribute('data-bound', '1');
+        allBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (ASSOC_MAP.map && ASSOC_MAP.bounds && ASSOC_MAP.bounds.length) {
+            try { ASSOC_MAP.map.fitBounds(ASSOC_MAP.bounds, { padding: [28, 28], maxZoom: 13 }); } catch (err) { }
+          }
+        });
+      }
+      if ($('#assocMapInfo')) $('#assocMapInfo').textContent = '회원사 ' + ASSOC_DIRECTORY.length + '곳 + 협회 사무국 🏛️ — 핀을 누르면 상호·유선전화·주소가 뜹니다';
+    }, function () {
+      if ($('#assocMapInfo')) $('#assocMapInfo').textContent = '지도를 불러오지 못했습니다 — 인터넷 연결을 확인해 주세요';
+    });
   }
   /* 규격·안내 페이지 정적 요소 — 성수기 매수 제한 공지 · 회원사 디렉턴리 (r147) */
   function renderGuideStatic() {
@@ -26467,6 +26632,7 @@
         : '';
     }
     renderAssocDirectory();
+    renderAssocMap();         /* r154 — 회원사 위치 지도 (주소 좌표 핀 · 상호·유선전화·주소만) */
     renderOuterPostGuide();   /* r153 — 공개 규정의 외곽·원거리 후순위 게시대 목록 */
   }
 
@@ -26499,6 +26665,7 @@
     hydrate();
     /* r153 — 외곽·원거리 후순위 게시대 기본 11개소를 체크된 상태로 저장 (없을 때만) */
     ensureOuterPostDefaults();
+    ensureAutoDrawDefault();     /* r154 — 매주 월요일 10:00 자동 추첨 기본 ON */
     if (!db.draws) db.draws = [];
     if (!db.audit) db.audit = [];
     if (!db.reclaimed || typeof db.reclaimed !== 'object') db.reclaimed = {};
@@ -26696,13 +26863,14 @@
       renderMypage();
     } else if (PAGE === 'mypage-detail') {
       renderMypageDetail();
-    } else if (PAGE === 'guide' || PAGE === 'guide-rules' || PAGE === 'guide-faq') {
-      /* 규격·안내 3개 페이지는 정적 문서 — 공통 헤더/모달만 동작하면 된다 */
+    } else if (PAGE === 'guide' || PAGE === 'guide-rules' || PAGE === 'guide-faq' || PAGE === 'members') {
+      /* 규격·안내 4개 페이지(회원사 안내 포함)는 정적 문서 — 회원사 목록·위치 지도만 채운다 */
       renderGuideStatic();
     } else if (isAdminPage()) {
       renderNoticePanel();
       renderAdminRoleBar();
       renderAdmin();
+      try { renderAutoDrawPanels(); } catch (e) { }
       try { renderAdminNotice(); resetNoticeForm(); } catch (e) { }
       try { renderPermMatrix(); applySubtabPerms(); enforcePagePermission(); } catch (e) { }
     }
@@ -26721,6 +26889,8 @@
     /* 취소분 선착순 입고 마감 — 정적 안내문에 "12.11(금) 10:00" 처럼 날짜를 채운다 (r150) */
     try { applyFcDueTexts(); } catch (e) { }
     save();
+    /* r154 — 매주 월요일 10:00 자동 추첨: 시각이 지났고 아직 안 뽑은 회차면 시스템이 실행한다 */
+    try { setTimeout(function () { autoDrawTick(); }, 0); } catch (e) { }
   }
 
   init();
@@ -26869,6 +27039,11 @@
         (outerPids === undefined || outerPids === null) ? undefined : { outerPids: outerPids });
     },
     /* r153 — 외곽·원거리 후순위 게시대 검증용 훅 */
+    autoDrawCfg: function () { return autoDrawCfg(); },
+    autoDrawState: function () { return autoDrawState(); },
+    autoDrawTick: function () { return autoDrawTick(); },
+    setAutoDrawOn: function (on) { return setAutoDrawOn(on); },
+    setDemoTime: function (t) { return setDemoTime(t); },
     outerPostCfg: function () { return outerPostCfg(); },
     outerPostPids: function () { return outerPostPids(); },
     isOuterPostPid: isOuterPostPid,

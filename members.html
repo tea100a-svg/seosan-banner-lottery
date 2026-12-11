@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>document.documentElement.setAttribute('data-device-view','pc');</script>
+<title>회원사 안내 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
+<meta name="description" content="관내 협회 회원사 34곳 위치 지도와 상호·유선전화·읍면동 안내 · (사)충청남도옥외광고협회 서산시지부">
+<link rel="stylesheet" href="assets/style.css?v=20261211r154">
+</head>
+<body data-page="members">
+<header class="site-header">
+  <div class="wrap hdr">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#bfd8ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="4" width="19" height="9.5" rx="1.6" fill="rgba(191,216,255,.14)"/>
+          <path d="M6.5 7.4h11M6.5 10.2h7"/>
+          <path d="M6 13.5v6M18 13.5v6"/>
+        </svg>
+      </div>
+      <div class="brand-txt">
+        <span class="org">충남옥외광고협회 서산시지부</span>
+        <h1>서산시 현수막 지정게시대</h1>
+      </div>
+    </div>
+    <div class="hdr-side">
+      <div class="hdr-auth">
+        <button class="btn-auth amber" id="btnLogin" type="button" data-login-open="1" aria-label="로그인 또는 회원가입">로그인 / 회원가입</button>
+        <div class="hdr-user hidden" id="authUser">
+          <span><b id="authName">회원</b><small id="authSub">일반업체</small></span>
+          <button class="btn-auth sm" id="btnLogout" type="button" data-logout="1">로그아웃</button>
+        </div>
+      </div>
+      <button class="notice-link hidden" id="btnNoticeShow" type="button" title="등록된 공지를 다시 봅니다">📢 공지 다시 보기</button>
+      <div class="chip-round">
+        <span class="dot"></span>
+        <div>
+          <b id="roundName">2026년 12월 4주차 주간 추첨</b>
+          <small id="roundDue">입고 마감 수 18:00</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs wrap site-nav" aria-label="페이지 이동">
+    <a class="tab" href="index.html" role="tab" aria-selected="false"><span class="tab-ico" aria-hidden="true">🏠</span>
+      홈
+    </a>
+    <a class="tab" href="status.html" role="tab" aria-selected="false"><span class="tab-ico" aria-hidden="true">📊</span>
+      게시대 현황
+    </a>
+    <a class="tab" href="board-schedule.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9.5h18"/></svg>
+      게시현황(1·4주)
+    </a>
+    <a class="tab" href="apply.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1Z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8.5 11h7M8.5 15h4"/></svg>
+      주간 추첨 접수
+    </a>
+    <a class="tab" href="apply-event.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 15l-4.8 2.6.9-5.3L4.3 8.6l5.3-.8Z"/></svg>
+      행사 우선접수
+    </a>
+    <a class="tab" href="remain.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+      미배정 상시접수
+    </a>
+    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+      취소분 선착순
+    </a>
+    <a class="tab" href="guide-rules.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
+      규격·안내
+    </a>
+    <a class="tab active on" href="members.html" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5 4.8"/></svg>
+      회원사 안내
+    </a>
+    <a class="tab hidden" data-navrole="mypage" href="mypage.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+      마이페이지
+    </a>
+    <a class="tab admin-tab hidden" data-navrole="admin" href="admin-draw.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6Z"/><path d="M9 12l2 2 4-4"/></svg>
+      협회 관리자
+    </a>
+    <a class="tab admin-tab hidden" data-navrole="master" href="admin-roles.html" role="tab" aria-selected="false" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M4 15l2-9 6 4 6-4 2 9Z"/></svg>
+      마스터 관리
+    </a>
+  </nav>
+</header>
+
+
+<main class="wrap main">
+
+<section class="view active" id="view-guide">
+<div class="subtabs" id="guideSub">
+  <a class="subtab" href="guide-rules.html" data-gsubtab="rules">📐 규격 · 일정 · 수수료 · 실명제</a>
+  <a class="subtab" href="guide-faq.html" data-gsubtab="faq">❓ 자주 묻는 질문</a>
+  <a class="subtab" href="guide.html" data-gsubtab="file">📥 파일 다운로드 · 운영안내</a>
+  <a class="subtab on" href="members.html" data-gsubtab="members">🤝 회원사 안내</a>
+</div>
+
+<div class="view-head">
+      <div>
+        <h2>🤝 회원사 안내</h2>
+        <p>관내 협회 회원사 <b>34곳</b>의 위치와 연락처입니다. 처음 현수막을 거는 소상공인은 <b>가까운 회원사(출력·디자인 업체)</b>에 시안 제작과 옥외광고업 등록증 사본을 함께 요청하면 접수를 한 번에 마칠 수 있습니다.</p>
+      </div>
+    </div>
+<div class="callout info" style="margin-bottom:16px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+      <div><b>지도에서 가까운 회원사를 찾아보세요.</b> 핀을 누르면 <b>상호 · 유선전화 · 주소(읍면동)</b>가 뜹니다. (<b>휴대폰 번호·대표자 성함은 공개하지 않습니다</b> — 유선번호가 없는 업체는 협회 대표전화 <b>041-665-1216</b>으로 문의해 주세요.)</div>
+    </div>
+    <div class="panel" id="guideAssocPanel">
+      <!-- r154 — 회원사 위치 지도 (2026-12-11 김재봉 님 지시) · 상호·유선전화·주소만 표시 -->
+      <div class="assoc-map-box" id="assocMapBox">
+        <div class="am-head">
+          <b>🗺️ 회원사 위치 지도</b>
+          <span class="sm" id="assocMapInfo">가까운 회원사와 협회 사무국 위치를 지도에서 찾아보세요</span>
+          <span style="flex:1"></span>
+          <button class="btn ghost sm" id="btnAssocMapAll" type="button" title="서산시 전체 회원사 위치를 한 화면에">🧭 전체 보기</button>
+        </div>
+        <div class="assoc-map" id="assocMapCanvas" role="application" aria-label="관내 협회 회원사 위치 지도"></div>
+        <div class="assoc-map-note">📍 <b>파랑 핀</b> = 회원사 · <b>금색 🏛️ 핀</b> = 협회 사무국입니다. 핀을 누르면 <b>상호 · 유선전화 · 주소(읍면동)</b>가 뜹니다. <b>휴대폰 번호·대표자 성함은 공개하지 않습니다.</b> 유선번호가 없는 업체는 협회 대표전화 <b>041-665-1216</b>으로 문의해 주세요.</div>
+      </div>
+      <details class="apply-rules" id="assocDirFold">
+        <summary>
+          <span class="ar-ico" aria-hidden="true">📇</span>
+          <span class="ar-t" id="assocDirInfo">회원사 34곳 목록 펼치기</span>
+          <span class="ar-s">상호 · 유선전화 · 읍면동</span>
+          <span class="ar-x" aria-hidden="true">▾</span>
+        </summary>
+        <div class="ar-body">
+          <div class="table-wrap" style="border:0">
+            <table class="assoc-table">
+              <thead><tr><th style="text-align:center;width:52px">번호</th><th>상호</th><th>유선전화</th><th>읍면동</th></tr></thead>
+              <tbody id="assocDirList"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </div>
+
+
+
+</section>
+<button class="to-top" id="btnTop" type="button" hidden>▲ 맨 위로</button>
+</main>
+
+<section class="demo-tools" id="demoTools" aria-label="시연·테스트 도구">
+  <div class="wrap">
+    <details class="dt-box" id="demoToolsBox">
+      <summary class="dt-sum">
+        <span class="dt-ico" aria-hidden="true">🛠️</span>
+        <span class="dt-sum-txt">시연·테스트 도구</span>
+        <span class="dt-sum-sub">관리자 모드 · 시연 기준일 · 직책 전환</span>
+      </summary>
+      <div class="dt-body">
+        <div class="dt-row">
+          <label class="switch admin-switch" title="협회 관리자 모드 전환" aria-label="관리자 모드 전환">
+            <input type="checkbox" id="adminToggle">
+            <span class="track"><span class="knob"></span></span>
+            <span class="switch-label">관리자 모드</span>
+          </label>
+          <span class="dt-sep" aria-hidden="true"></span>
+          <span class="dt-slot" id="demoNowSlot"></span>
+        </div>
+        <div class="dt-row dt-role-row" id="demoRoleSlot"></div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="wrap fi">
+    <div>
+      <b>사단법인 충청남도옥외광고협회 서산시지부</b><br>
+      충남 서산시 덕지천로 1, 2층 (석남동) · 대표전화 041-665-1216 · 팩스 041-665-1218<br>
+      업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
+    </div>
+    <div class="links">
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
+      <span>·</span>
+      <span>운영 시스템 v1.5</span>
+      <span>·</span>
+      <span class="credit">기획 · <b>김재봉</b> / 제작 · <b>AI 쪼코파이</b></span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal">
+  <div class="modal-bg" data-close></div>
+  <div class="modal-card" id="modalCard" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div style="min-width:0">
+        <h3 id="modalTitle">제목</h3>
+        <p id="modalSub"></p>
+      </div>
+      <button class="modal-x" data-close aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<style id="printPageRule"></style>
+<script src="assets/data-excel-seed.js?v=20261211r154"></script>
+  <script src="assets/app.js?v=20261211r154"></script>
+</body>
+</html>
