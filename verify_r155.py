@@ -323,7 +323,14 @@ def main():
                   nos: Array.from(document.querySelectorAll('#offReviewList .row-no')).map(e => e.textContent) }; }""")
             chk('2-5 · 특별심사 목록 결재 칸이 "결재 N/M · 승인자" 한 줄', all(r.count('/2') <= 1 for r in rv['pend']), rv['pend'][:3])
             chk('2-6 · 특별심사에도 접수번호가 보인다', len(rv['nos']) == rv['n'] and all(x.startswith('G-') for x in rv['nos']), rv['nos'][:5])
-            page.screenshot(path='/workspace/downloads/verify_r155_review%s.png' % VLIVE, full_page=True)
+            page.evaluate("() => { const d = document.querySelector('#offReviewPanel'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }")
+            page.wait_for_timeout(600)
+            page.screenshot(path='/workspace/downloads/verify_r155_review%s.png' % VLIVE)
+            try:
+                if page.query_selector('#offReviewList table'):
+                    page.locator('#offReviewList').screenshot(path='/workspace/downloads/verify_r155_review%s_table.png' % VLIVE)
+            except Exception as e:
+                print('  (심사 표 캡처 생략)', e)
             ctx.close()
             browser.close()
     finally:
