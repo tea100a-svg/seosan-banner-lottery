@@ -1839,6 +1839,14 @@
   }
   function isProxyStaffNow() { return isProxyStaffKey(currentAccessRole()); }
   function proxyStaffLabel() { return '협회직원'; }
+  /* r156 — 대리결재를 실제로 누른 사람의 이름 (감사 로그·표에 '누가'를 남긴다)
+     · 2026-12-11 애플파이 검수: 로그에 '협회직원대리' 직책만 남고 직원 이름(예: 한은지)이 빠졌다. */
+  function proxyActorTxt() {
+    var d = accessDisplay() || {};
+    var nm = d.name ? String(d.name) : '';
+    if (!nm || nm === '마스터' || nm === '미임명') return proxyStaffLabel();
+    return (d.label || proxyStaffLabel()) + ' ' + nm;
+  }
   function canGrantBonus() {
     if (ui.roleLoginPriority && currentMember()) {
       return memberTeamsOf(currentMember()).indexOf('bonus') >= 0;
@@ -2819,13 +2827,14 @@
     return ((a && a.polApprovals) || []).length;
   }
   function polNeedCount() { return teamNeedOf('political'); }
+  /* 결재 진행 한 줄 — 승인자 이름만 적는다. 진행률(N/M)은 부르는 화면이 배지·앞머리에서 한 번만 적는다 (r156)
+     · 공문(officialChainTxt)과 같은 규칙 — "○ 미승인 · 0/2명" 처럼 숫자를 두 번 쓰지 않는다. */
   function polChainTxt(a) {
     var list = (a && a.polApprovals) || [];
-    var need = polNeedCount();
     var who = list.map(function (x) {
       return '✓ ' + (x.byName || x.by || '') + (x.phoneProxy ? '(유선)' : '');
     }).join(' · ');
-    return (who ? who + ' · ' : '○ 미승인 · ') + list.length + '/' + need + '명';
+    return who || '○ 미승인';
   }
   function polApprove(id, who, phoneNote) {
     var a = findApp(id);
@@ -2845,7 +2854,7 @@
     var actorKey = isPhoneProxy ? (targetMem ? (targetMem.memberId || targetMem.id) : ('proxy_' + acc.memberId + '_' + (a.polApprovals.length + 1))) : acc.memberId;
     var dup = a.polApprovals.some(function (x) { return (x.memberId || x.k) === actorKey; });
     if (dup) { toast((targetName || actor.name) + ' 님 몫은 이미 승인되었습니다. 다른 팀원 몫을 선택해 주세요.', true); return null; }
-    var recName = isPhoneProxy ? (targetName ? (targetName + '·' + proxyStaffLabel() + '대리') : (actor.name + '·유선대리')) : actor.name;
+    var recName = isPhoneProxy ? (targetName ? (targetName + '·' + proxyActorTxt() + ' 대리') : (actor.name + '·유선대리')) : actor.name;
     a.polApprovals.push({
       k: 'political', memberId: actorKey, by: actor.label, byName: recName, at: nowStamp(),
       phoneProxy: isPhoneProxy, phoneTarget: isPhoneProxy ? (targetName || '부재 팀원') : '', phoneNote: isPhoneProxy ? String(phoneNote) : ''
@@ -2856,7 +2865,7 @@
       a.status = '추첨대기';
       a.polStatus = '승인';
       a.polApprovedAt = nowStamp();
-      audit('정치행정', a.id + ' ' + a.company + ' — ' + polChainTxt(a) + ' · 정치행정 승인 완료 (3단 우선 배정)' + viaTxt);
+      audit('정치행정', a.id + ' ' + a.company + ' — 결재 ' + polDoneCount(a) + '/' + need + ' · ' + polChainTxt(a) + ' · 정치행정 승인 완료 (3단 우선 배정)' + viaTxt);
       toast(a.company + ' 정치행정 ' + (isPhoneProxy ? '유선 대리 ' : '') + '승인 완료 (' + polDoneCount(a) + '/' + need + '명) — 3단(3열) 우선 배정 대상입니다.');
     } else {
       audit('정치행정', a.id + ' ' + a.company + ' — ' + recName + (isPhoneProxy ? ' 유선 대리' : '') + ' 승인 · ' + polDoneCount(a) + '/' + need + '명' + viaTxt);
@@ -2904,7 +2913,7 @@
     var isProxy = isProxyStaffNow() || !!phoneNote;
     var targetMem = (isProxy && who) ? (officersOfRole('political').filter(function (m) { return m.memberId === who; })[0] || memberById(who)) : null;
     var targetName = targetMem ? (targetMem.name || targetMem.rep || targetMem.company || '') : '';
-    var recName = isProxy ? (targetName ? (targetName + '·' + proxyStaffLabel() + '대리반려') : (proxyStaffLabel() + '·대리반려')) : (accessDisplay().name || '정치행정승인팀');
+    var recName = isProxy ? (targetName ? (targetName + '·' + proxyActorTxt() + ' 대리반려') : (proxyActorTxt() + '·대리반려')) : (accessDisplay().name || '정치행정승인팀');
     a.polApprovals = a.polApprovals || [];
     a.polApprovals.push({ k: 'political_reject', memberId: targetMem ? (targetMem.memberId || targetMem.id) : '', label: '대리 반려', by: recName, byName: recName, at: nowStamp(), phoneProxy: isProxy, phoneTarget: targetName, phoneNote: String(phoneNote || '') });
     a.polStatus = '반려';
@@ -2999,9 +3008,9 @@
   function offRejectActorName(proxy) {
     if (proxy && proxy.who) {
       var nm = proxyRoleName(proxy.who);
-      if (nm) return nm + '·' + proxyStaffLabel() + '대리반려';
+      if (nm) return nm + '·' + proxyActorTxt() + ' 대리반려';
     }
-    if (proxy || isProxyStaffNow()) return proxyStaffLabel() + '·대리반려';
+    if (proxy || isProxyStaffNow()) return proxyActorTxt() + '·대리반려';
     var acc = accessDisplay();
     return (acc && acc.name) || accessRoleLabel() || '2주공문승인팀';
   }
@@ -3191,7 +3200,8 @@
     var isProxy = isProxyStaffNow() || !!phoneNote;
     var targetMem = (isProxy && who) ? (officersOfRole('official').filter(function (m) { return m.memberId === who; })[0] || memberById(who)) : null;
     var targetName = targetMem ? (targetMem.name || targetMem.rep || targetMem.company || '') : '';
-    var byName = isProxy ? (targetName ? (targetName + '·' + proxyStaffLabel() + '대리반려') : (proxyStaffLabel() + '·대리반려')) : (accessDisplay().name || '2주공문승인팀');
+    var actorR = accessDisplay() || {};
+    var byName = isProxy ? (targetName ? (targetName + '·' + proxyActorTxt() + ' 대리반려') : ((actorR.name || proxyStaffLabel()) + '·대리반려')) : (actorR.name || '2주공문승인팀');
     o.approvals = o.approvals || [];
     o.approvals.push({ k: 'official_reject', memberId: targetMem ? (targetMem.memberId || targetMem.id) : '', label: '대리 반려', by: byName, byName: byName, at: nowStamp(), phoneProxy: isProxy, phoneTarget: targetName, phoneNote: String(phoneNote || '') });
     o.status = 'rejected';
@@ -3201,7 +3211,7 @@
     toast(o.org + ' 2주 공문을 ' + (isProxy ? '대리 ' : '') + '반려 처리했습니다.');
     return o;
   }
-  function proxyCandidateOfficers(kind, id) {
+  function proxyCandidateOfficers(kind, id, includeSelf) {
     var teamKey = kind === 'off' ? 'official' : (kind === 'pol' ? 'political' : (kind === 'event' ? 'event' : ''));
     if (!teamKey) return [];
     var list = officersOfRole(teamKey) || [];
@@ -3217,7 +3227,14 @@
       var ae = findApp(id);
       ((ae && ae.eventVotes) || []).forEach(function (x) { if (x.id) doneIds[x.id] = 1; });
     }
-    return list.filter(function (m) { return !doneIds[m.memberId]; });
+    /* r156 — 대리하는 본인 몫은 후보에서 뺀다 (2026-12-11 애플파이 검수)
+       · 부재 결재권자를 고르는 기본값에 본인이 그대로 있어 자기 몫을 자기가 대리결재할 수 있었다. */
+    var selfId = '';
+    if (!includeSelf && isProxyStaffNow()) {
+      var me = currentMember();
+      selfId = (me && me.id) ? me.id : '';
+    }
+    return list.filter(function (m) { return !doneIds[m.memberId] && (!selfId || m.memberId !== selfId); });
   }
   function openPhoneProxyModal(kind, id, who, defDecision) {
     var kindMap = { review: '시안 심사', off: '2주 공문 심사', pol: '정치행정 심사', event: '행사 심사' };
@@ -3225,6 +3242,8 @@
     var actorLabel = isProxyStaffNow() ? proxyStaffLabel() : '협회직원';
     var dec = (defDecision === 'reject') ? 'reject' : 'approve';
     var cands = proxyCandidateOfficers(kind, id);
+    /* r156 — 팀원이 본인뿐이면(본인 몫만 남음) 대리결재 대상이 없다 — 안내하고 확정 버튼을 잠근다 */
+    var selfOnly = !cands.length && proxyCandidateOfficers(kind, id, true).length > 0;
     var candHTML = cands.length
       ? ('<div class="field"><label for="phoneProxyOnBehalf">누구 몫의 대리 결재인가요? (부재 결재권자)*</label>' +
          '<select class="input" id="phoneProxyOnBehalf">' +
@@ -3235,7 +3254,9 @@
              esc(c.name) + ' · ' + esc((tm && tm.label) || '') + ' (미결재)</option>';
          }).join('') +
          '</select><span class="hint-txt">선택한 팀원 몫으로 결재가 기록되며, 해당 팀원은 중복 결재할 수 없습니다.</span></div>')
-      : '';
+      : (selfOnly
+        ? '<div class="callout warn" style="margin:8px 0"><div><b>대리할 부재 결재권자가 없습니다.</b><br>본인 몫은 대리 결재할 수 없습니다 — 부재 중인 다른 팀원이 있을 때만 쓰는 기능입니다.</div></div>'
+        : '');
     openModal({
       title: '📞 ' + actorLabel + ' 대리 결재 (' + kindLabel + ')',
       sub: '부재 중인 승인팀 결재권자 몫을 위임·유선 확인 후 대신 결재합니다.',
@@ -3251,7 +3272,7 @@
         '<input class="input ko-ime" id="phoneProxyNote" lang="ko" value="' + esc(actorLabel + ' 유선 확인 후 대리 결재 처리') + '" placeholder="예: 담당 팀원 부재로 유선 통화 후 대리 결재 확인"></div>' +
         '<div class="callout warn" style="margin-top:8px"><div>확정 시 감사 로그에 <b>누구 몫을 누가 대리 결재했는지</b>와 사유가 함께 기록됩니다.</div></div>',
       foot: '<button class="btn ghost" type="button" data-close>취소</button>' +
-        '<button class="btn primary" type="button" id="btnPhoneProxyConfirm" data-pxkind="' + esc(kind) + '" data-pxid="' + esc(id) + '" data-pxwho="' + esc(who || '') + '">📞 대리 결재 확정</button>'
+        '<button class="btn primary" type="button" id="btnPhoneProxyConfirm" data-pxkind="' + esc(kind) + '" data-pxid="' + esc(id) + '" data-pxwho="' + esc(who || '') + '"' + (selfOnly ? ' disabled' : '') + '>📞 대리 결재 확정</button>'
     });
   }
   /* ── 📋 2주 공문 심사 ─────────────────────────────────────────────────────── */
@@ -3440,7 +3461,7 @@
           '<td class="sm">' + esc(o.text) + '</td>' +
           '<td class="sm">' + esc(names.join(', ')) + ' <b>(' + names.length + '면)</b></td>' +
           '<td class="sm">' + period + '</td>' +
-          '<td class="sm">' + (o.status === 'rejected' ? '<span class="sm">기간을 다시 골라 다시 올리면 결재가 새로 시작됩니다</span>' : '<b>결재 ' + done + '/' + need + '</b> · ' + esc(officialChainTxt(o))) + '</td>' +
+          '<td class="sm">' + (o.status === 'rejected' ? '<span class="sm">기간을 다시 골라 다시 올리면 결재가 새로 시작됩니다</span>' : '<b>결재 ' + done + '/' + need + '</b> · <span class="nw">' + esc(officialChainTxt(o)) + '</span>') + '</td>' +
           '<td style="text-align:center;white-space:nowrap">' + btns + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
@@ -3481,7 +3502,7 @@
           '<td class="sm"><b>' + esc(a.text || '—') + '</b>' +
             '<div class="sm">' + (a.polDocs ? '📎 증빙 ' + esc(a.polDocs) : '<span style="color:#b23b3b">증빙 미첨부</span>') + '</div>' +
             (a.rejectReason ? '<div class="sm">반려 사유: ' + esc(a.rejectReason) + '</div>' : '') + '</td>' +
-          '<td>' + statusBadge(a.status) + '<div class="sm">' + esc(polChainTxt(a)) + '</div></td>' +
+          '<td>' + statusBadge(a.status) + '<div class="sm"><b>결재 ' + polDoneCount(a) + '/' + need + '</b> · <span class="nw">' + esc(polChainTxt(a)) + '</span></div></td>' +
           '<td>' + (btns || '<span class="sm">' + esc(polChainTxt(a)) + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
@@ -4937,7 +4958,7 @@
         '<div><h4>' + weekRangeTxt(s) + ' · ' + rangeTag + '</h4>' +
         '<div class="sub">' + esc(wd(s)) + '요일 게첨 시작 · ' + esc(wd(addDays(s, 6))) + '요일 게시 종료 (7일) · 추첨 ' + dfmt(w.drawDate) + ' ' + w.drawTime + '</div></div>' +
         '<span style="flex:1"></span>' +
-        (opts.noApply ? '' : '<button class="btn sm primary" type="button" data-weekapply="' + s + '">이 주차로 접수하러 가기</button>') +
+        (opts.noApply || !weekStateOf(s).openNow ? '' : '<button class="btn sm primary" type="button" data-weekapply="' + s + '">이 주차로 접수하러 가기</button>') +
       '</div>' +
       weekOpsHTML(s) +
       '<div class="wk-kpi"><span>전체 접수 <b>' + st.n + '건</b></span><span>신청 <b>' + st.qty + '매</b></span>' +
@@ -8607,6 +8628,10 @@
   function mapPopupHTML(pt) {
     var p = pt.p, kind = pt.kind, special = (kind !== 'normal');
     var wk = weekStartOf(ui.statusWeek || ROUND.postStart);
+    /* r156 — 접수 버튼은 지금 접수 중인 회차만 (2026-12-11 애플파이 검수)
+       · 전에는 지도 핀 팝업의 [접수]가 보고 있는 주(이미 추첨 끝난 게시 주)로 보내
+         '접수 마감 · 추첨 완료' 화면으로 갔다. */
+    var canApplyWk = (!special) && weekStateOf(wk).openNow;
     var cap = Math.max(1, Number(p.cap) || 1);
     var assigned = weekAssignedSeatsOf(p.id, wk) || 0;
     /* r148 — 핀 팝업에 총 면수·신청 경쟁률 배지를 한 줄로. 공문전용·정치행정은 배정 면수를 보여 준다. */
@@ -8624,7 +8649,7 @@
       '<div class="map-pop-btns">' +
         '<button type="button" class="btn sm ghost" data-mappop="road" data-mp="' + esc(p.id) + '" data-ml="' + esc(pt.letter) + '">📷 로드뷰</button>' +
         '<button type="button" class="btn sm ghost" data-mappop="detail" data-mp="' + esc(p.id) + '">상세 보기</button>' +
-        (special ? '' : '<button type="button" class="btn sm primary" data-mappop="apply" data-mp="' + esc(p.id) + '">접수</button>') +
+        (canApplyWk ? '<button type="button" class="btn sm primary" data-mappop="apply" data-mp="' + esc(p.id) + '">접수</button>' : '') +
         '<button type="button" class="btn sm ghost" data-mappop="kakao" data-mp="' + esc(p.id) + '" data-ml="' + esc(pt.letter) + '">🗺️ 카카오맵</button>' +
       '</div></div>';
   }
@@ -8766,7 +8791,9 @@
        (2026-12-11 김재봉 님 지시 "게시대 현황에서 담기, 잔여석접수 버튼 삭제")
        · 게시 중(진행 주간)은 현황에서 접수 버튼을 두지 않는다 — 잔여석은 ⚡ 미배정 상시접수(remain.html)에서 접수한다.
        · 앞으로의 회차 [접수]는 주간 추첨 접수(apply.html)로 그대로 둔다. */
-    var liveBtn = (special || isLive) ? ''
+    /* r156 — 접수 버튼은 지금 접수 중인 회차만 (이미 추첨이 끝난 지난·게시 주에는 두지 않는다)
+       · 지난 주차 [접수]는 apply.html에서 '접수 마감 · 추첨 완료'로 끝나는 빈길이었다. */
+    var liveBtn = (special || !weekStateOf(wk).openNow) ? ''
         : '<button class="btn sm primary" data-apply="' + esc(p.id) + '" data-week="' + wk + '" type="button"' + (off ? ' disabled' : '') + '>' + (off ? '불가' : '접수') + '</button>';
     var countHtml = special
       ? '<div class="fcount"><b>' + (assigned || 0) + '/' + p.cap + '</b><span>' + (kind === 'political' ? '정치행정 배정' : '공문 배정') + '</span></div>'
@@ -17962,7 +17989,7 @@
       toast((targetName || actor.name) + ' 님 몫은 이미 승인되었습니다. 다른 팀원 몫을 선택해 주세요.', true);
       return null;
     }
-    var byName = isPhoneProxy ? (targetName ? (targetName + '·' + proxyStaffLabel() + '대리') : (officer.name + '·유선대리')) : officer.name;
+    var byName = isPhoneProxy ? (targetName ? (targetName + '·' + proxyActorTxt() + ' 대리') : (actor.name + '·유선대리')) : officer.name;
     o.approvals.push({
       k: 'official', memberId: actorKey, label: '2주공문승인팀 승인', by: actor.label, byName: byName,
       byRole: actor.label, at: nowStamp(),
@@ -20482,7 +20509,7 @@
        · 게시주소·위치설명 열은 기본 접힘(전체 토글 + 행별 토글) */
     var table = '<div class="table-wrap"><table class="loc-table' + (ui.locAddrOpen ? '' : ' addr-off') + '"><thead><tr>' +
       '<th style="width:44px">순번</th><th style="width:52px">설치요일</th><th>게시동</th><th style="width:86px">게시열</th>' +
-      '<th class="loc-addr">게시주소 · 위치설명</th><th style="width:150px">게시기간</th><th style="width:104px">입고확인</th></tr></thead><tbody>' +
+      '<th class="loc-addr">게시주소 · 위치설명</th><th style="width:150px">게시기간</th><th class="loc-deliver-th" style="width:122px">입고확인</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (r, i) {
         var rowOn = !!ui.locAddrRows[i];
         var colTxt = r.slot
@@ -28402,6 +28429,17 @@
     statusRequestCount: weekRequestCount,
     statusGrid: function () { renderStatus(); return String($('#kindGrid-normal') ? $('#kindGrid-normal').innerHTML : ''); },
     statusStats: function () { renderStatus(); return String($('#statusStats') ? $('#statusStats').innerHTML : ''); },
+    /* r156 — 게시대현황 지도 핀 팝업의 [접수] 노출 규칙 검증용 */
+    statusWeekSet: function (w) { ui.statusWeek = weekStartOf(w || ROUND.postStart); try { renderStatus(); } catch (e) { } return ui.statusWeek; },
+    applyWeekInfo: function () {
+      var wk = weekStartOf(ui.statusWeek || ROUND.postStart);
+      return { viewWeek: wk, openWeek: applyOpenWeek(), liveWeek: weekStartOf(CUR.start), openNow: weekStateOf(wk).openNow };
+    },
+    mapPopup: function (pid, letter) {
+      var pt = null;
+      mapPointsOf().forEach(function (x) { if (x.p.id === pid && (!letter || x.letter === letter)) { if (!pt) pt = x; } });
+      return pt ? mapPopupHTML(pt) : '';
+    },
     homeHero: function () {
       renderHomeHero();
       return {
