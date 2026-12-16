@@ -187,6 +187,7 @@ def main():
             pseed.wait_for_timeout(1600)
             seed = pseed.evaluate("() => JSON.parse(JSON.stringify(window.SEOSAN_VERIFY.state()))")
             cseed.close()
+            seed.pop('session', None)   # 공용 state 에는 기기 세션을 넣지 않는다 
             seed_apps = len(seed.get('apps', []))
             chk('깨끗한 r158 초기 시드 확보', seed_apps > 100 and 'reclaimAt' in seed, seed_apps)
 
