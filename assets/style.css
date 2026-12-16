@@ -3227,3 +3227,12 @@ html.big-text .tabs{flex-wrap:wrap}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap{position:absolute !important;inset:auto !important;
     top:0 !important;left:0 !important;width:210mm !important;height:auto !important}
 }
+
+/* ---------- r158 공용 서버 동기화 상태 배지 (하단 푸터) ---------- */
+.sync-row{margin-top:10px}
+.sync-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;border:1px solid transparent;line-height:1.4}
+.sync-badge.ok{background:#e9f7ef;color:#0f6b3a;border-color:#b7e2c8}
+.sync-badge.saving{background:#eef4ff;color:#1d4ed8;border-color:#c2d6ff}
+.sync-badge.off{background:#fff1ec;color:#b4421a;border-color:#f5c9b6}
+@media print{.sync-row{display:none !important}}

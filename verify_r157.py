@@ -128,7 +128,7 @@ def main():
             browser = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
             ctx = browser.new_context(viewport={'width': 1600, 'height': 1000})
             ctx.add_init_script(
-                "try{if(!localStorage.getItem('seosan-demo-now'))localStorage.setItem('seosan-demo-now','2026-12-16');"
+                "try{localStorage.setItem('seosan-sb-sync-off','1');if(!localStorage.getItem('seosan-demo-now'))localStorage.setItem('seosan-demo-now','2026-12-16');"
                 "if(!localStorage.getItem('seosan-demo-time'))localStorage.setItem('seosan-demo-time','10:00')}catch(e){}")
             page = ctx.new_page()
             page.on('console', lambda m: errors.append('console:' + m.text) if m.type == 'error' else None)
@@ -315,7 +315,7 @@ def main():
 
             # ── 24) 실제 접수 흐름 (4단계 제출) — 다음 주 / 이번 주 · 새 프로필(12-21 기준)
             ctx2 = browser.new_context(viewport={'width': 1500, 'height': 1100})
-            ctx2.add_init_script("try{localStorage.setItem('seosan-demo-now','2026-12-21');localStorage.setItem('seosan-demo-time','10:30')}catch(e){}")
+            ctx2.add_init_script("try{localStorage.setItem('seosan-sb-sync-off','1');localStorage.setItem('seosan-demo-now','2026-12-21');localStorage.setItem('seosan-demo-time','10:30')}catch(e){}")
             p2 = ctx2.new_page()
             p2.on('console', lambda m: errors.append('console2:' + m.text) if m.type == 'error' else None)
             p2.on('pageerror', lambda e: errors.append('pageerror2:' + str(e)))

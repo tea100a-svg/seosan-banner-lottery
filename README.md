@@ -107,3 +107,23 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. 상태 이름 `선착순확정` → `잔여석확정`(저장분 자동 이전), 캐시 버스터 `20261216r157`.
 
 검증: `python3 verify_r157.py` (로컬 55/55 · 라이브 55/55). r156 회귀 `verify_r156.py` 55/57 — 실패 2건은 r156 스크립트가 자기 버전 문자열(`20261212r156`)을 요구하는 캐시 버스터 검사뿐입니다.
+
+---
+
+## r158 개정 (2026-12-16) — Supabase 공용 실서버 DB 동기화
+
+브라우저별 `localStorage`에만 있던 업무 데이터를 **공용 실서버 DB(Supabase PostgREST)** 와 동기화합니다. 여러 기기(PC·휴대폰)에서 같은 접수·취소·입고·정책 상태를 봅니다.
+
+1. **공용 DB** — 프로젝트 `bnkxjvetecaumnqotijw.supabase.co`
+   - `public.lottery_state` (`id='main'` 한 행에 `state jsonb`·`version`·`updated_at`·`updated_by`)
+   - `public.lottery_audit` (주요 변경 감사 기록 — 추가·조회만, 수정·삭제 불가)
+   - 실행한 테이블·RLS·Realtime SQL: [`docs/supabase-sync-setup.sql`](docs/supabase-sync-setup.sql)
+2. **순수 `fetch` 구현** — 외부 CDN(`supabase-js`) 없이 PostgREST 를 직접 호출합니다. 브라우저에는 publishable 공개키만 쓰며 관리자 비밀키는 넣지 않습니다.
+3. **부팅 순서** — 페이지 진입 시 `lottery_state?id=eq.main` 을 먼저 조회합니다. 행이 있으면 서버 상태로 시작하고(낡은 localStorage 가 덮어쓰지 않음), 없으면 현재 시드 상태를 `POST` 로 초기 업로드합니다.
+4. **저장 큐** — 화면은 로컬 캐시를 즉시 갱신하고, 직렬화된 비동기 큐가 `state`·`version+1`·`updated_at`·`updated_by` 를 조건부 `PATCH` 로 저장합니다. 주요 변경(접수·취소·추첨·입고·정책 등)은 `lottery_audit` 에도 기록합니다.
+5. **기기 간 동기화** — 9초 폴링(`select=version,updated_at` 만 조회 → 바뀐 경우에만 전체 `state`) + 탭 복귀(`visibilitychange`)·포커스 시 즉시 확인. 폼 입력 중이거나 모달을 편집 중이면 화면을 다시 그리지 않고 입력값을 보호한 뒤, 입력을 마치면 조용히 반영합니다.
+6. **세션 분리** — 로그인 세션은 기기별 `localStorage`(`seosan-banner-session`)에만 두고 서버 `state` 에는 넣지 않습니다. 시연 기준일·접힘 상태도 기기별입니다. `applications`·`draws`·`reclaimAt`·`policy`·`members`·`logs` 등 업무 데이터는 모두 공유합니다.
+7. **상태 배지** — 하단 푸터에 `🟢 공용 서버 연결됨 · vN` / `🔄 공용 서버 동기화 중…` / `🔴 공용 서버 오프라인` 을 표시합니다.
+8. 캐시 버스터 `20261216r158`.
+
+검증: `python3 verify_r158.py` (로컬 44/44 · 라이브 44/44). 검증용 더미 데이터는 종료 시 깨끗한 r158 초기 시드(v1)로 원복합니다.

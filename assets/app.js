@@ -101,6 +101,22 @@
     return null;
   }
   var STORE_KEY = 'seosan-banner-lottery-v6';
+  /* ── r158 · Supabase 공용 실서버 DB 동기화 설정 ────────────────────────────
+     · 공개키(publishable)만 쓴다 — 관리자 전용 비밀키는 절대 넣지 않는다.
+     · 핵심 업무 데이터(db 전체, session 제외)는 lottery_state(id='main') 행으로 공유한다.
+     · 로그인 세션·시연 기준일·화면 접힘 상태는 이 브라우저의 localStorage 에만 둔다. */
+  var SB_URL = 'https://bnkxjvetecaumnqotijw.supabase.co';
+  var SB_KEY = 'sb_publishable_CLsMSWbAfXtSaaWTlprtTg_22oK0RkF';
+  var SB_STATE_EP = '/rest/v1/lottery_state';
+  var SB_AUDIT_EP = '/rest/v1/lottery_audit';
+  var SB_MAIN = 'main';
+  var SB_SESSION_KEY = 'seosan-banner-session';   /* 이 기기의 로그인 세션(공유하지 않음) */
+  var SB_SYNC_OFF_KEY = 'seosan-sb-sync-off';     /* '1' 이면 공용 서버 동기화를 끈다(자동 검증 격리용) */
+  var SB_ACTOR_KEY = 'seosan-sb-actor';           /* 감사 기록 작성자 표시 덮어쓰기(검증용) */
+  var SB_POLL_MS = 9000;
+  var SYNC = { enabled: true, ready: false, online: false, version: 0, updatedAt: '', updatedBy: '',
+    saving: false, pending: false, lastJson: '', pollTimer: null, pollBusy: false,
+    auditQ: [], auditBusy: false, auditSeq: 0, auditFail: 0, pendingRender: false, creating: false };
   var WEEK_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var ADMIN_KEY = 'seosan-banner-admin';
 
@@ -8010,48 +8026,57 @@
     return n;
   }
 
+  /* 화면·브라우저 저장용으로 db 사본을 다듬는다 (원본은 건드리지 않는다) */
+  function trimDbCopy(copy) {
+    /* 시안 저장 (r134) — 원본 dataURL(preview)은 localStorage 에 넣지 않는다(전용 저장 공간에 보관).
+       파일명(a.file)과 경량 썸네일(a.thumb)만 남겨 이전 접수 불러오기에서 시안을 그대로 복원한다. */
+    var thumbBudget = 1200000, thumbUsed = 0;
+    for (var ti = (copy.apps || []).length - 1; ti >= 0; ti--) {
+      var th = copy.apps[ti];
+      if (!th.thumb) continue;
+      var len = String(th.thumb).length;
+      if (len > 90000 || thumbUsed + len > thumbBudget) { th.thumb = ''; continue; }   /* 넘치면 원본 저장소에서 복원 */
+      thumbUsed += len;
+    }
+    (copy.apps || []).forEach(function (a) {
+      a.preview = null;
+      if (a.file && String(a.file).length > 120) a.file = String(a.file).slice(0, 120);
+      if (a.licenseData && String(a.licenseData).length > 40000) a.licenseData = '';
+    });
+    (copy.members || []).forEach(function (m) {
+      if (m && m.licenseFile && m.licenseFile.data && String(m.licenseFile.data).length > 40000) {
+        m.licenseFile = { name: m.licenseFile.name || '', data: '', mime: m.licenseFile.mime || '' };
+      }
+    });
+    return copy;
+  }
+  function writeLocalStore(copy) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(copy));
+    } catch (quotaErr) {
+      /* 용량 초과 시 대용량 첨부 데이터만 비우고 회원·접수 기본 정보는 반드시 보존 */
+      (copy.apps || []).forEach(function (a) { a.licenseData = ''; });
+      (copy.members || []).forEach(function (m) {
+        if (m && m.licenseFile) m.licenseFile = { name: m.licenseFile.name || '', data: '', mime: m.licenseFile.mime || '' };
+      });
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(copy));
+      } catch (quotaErr2) {
+        /* 마지막 단계 — 시안 썸네일까지 비운다. 원본은 전용 저장 공간(IndexedDB)에 남아 있어 draftId 로 복원된다. */
+        (copy.apps || []).forEach(function (a) { a.thumb = ''; });
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(copy)); } catch (quotaErr3) { }
+      }
+    }
+  }
   function save() {
     weekAggReset();
     seatCacheClear();   /* r151 — 잔여석(slotPlan) 계산 캐시도 함께 비운다 */
     try {
-      var copy = JSON.parse(JSON.stringify(db));
-      /* 시안 저장 (r134) — 원본 dataURL(preview)은 localStorage 에 넣지 않는다(전용 저장 공간에 보관).
-         파일명(a.file)과 경량 썸네일(a.thumb)만 남겨 이전 접수 불러오기에서 시안을 그대로 복원한다. */
-      var thumbBudget = 1200000, thumbUsed = 0;
-      for (var ti = (copy.apps || []).length - 1; ti >= 0; ti--) {
-        var th = copy.apps[ti];
-        if (!th.thumb) continue;
-        var len = String(th.thumb).length;
-        if (len > 90000 || thumbUsed + len > thumbBudget) { th.thumb = ''; continue; }   /* 넘치면 원본 저장소에서 복원 */
-        thumbUsed += len;
-      }
-      (copy.apps || []).forEach(function (a) {
-        a.preview = null;
-        if (a.file && String(a.file).length > 120) a.file = String(a.file).slice(0, 120);
-        if (a.licenseData && String(a.licenseData).length > 40000) a.licenseData = '';
-      });
-      (copy.members || []).forEach(function (m) {
-        if (m && m.licenseFile && m.licenseFile.data && String(m.licenseFile.data).length > 40000) {
-          m.licenseFile = { name: m.licenseFile.name || '', data: '', mime: m.licenseFile.mime || '' };
-        }
-      });
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(copy));
-      } catch (quotaErr) {
-        /* 용량 초과 시 대용량 첨부 데이터만 비우고 회원·접수 기본 정보는 반드시 보존 */
-        (copy.apps || []).forEach(function (a) { a.licenseData = ''; });
-        (copy.members || []).forEach(function (m) {
-          if (m && m.licenseFile) m.licenseFile = { name: m.licenseFile.name || '', data: '', mime: m.licenseFile.mime || '' };
-        });
-        try {
-          localStorage.setItem(STORE_KEY, JSON.stringify(copy));
-        } catch (quotaErr2) {
-          /* 마지막 단계 — 시안 썸네일까지 비운다. 원본은 전용 저장 공간(IndexedDB)에 남아 있어 draftId 로 복원된다. */
-          (copy.apps || []).forEach(function (a) { a.thumb = ''; });
-          try { localStorage.setItem(STORE_KEY, JSON.stringify(copy)); } catch (quotaErr3) { }
-        }
-      }
+      var copy = trimDbCopy(JSON.parse(JSON.stringify(db)));
+      writeLocalStore(copy);
+      sbRememberSession();
     } catch (e) { /* 저장 실패는 무시 (시연) */ }
+    try { if (SYNC.enabled && SYNC.ready) sbQueueSave(); } catch (e2) { }
   }
   function load() {
     try {
@@ -8065,6 +8090,7 @@
   function audit(type, text) {
     db.audit.unshift({ at: nowStamp(), type: type, text: text });
     if (db.audit.length > 60) db.audit.length = 60;
+    try { sbQueueAudit(type, text); } catch (e) { }
   }
 
   /* ---------------------------------------------------------------
@@ -8115,6 +8141,7 @@
     ui.modalNoBackdrop = false;
     if ($('#modal')) $('#modal').classList.remove('no-backdrop');
     $('#modal').classList.remove('open');
+    try { if (SYNC.pendingRender) setTimeout(function () { try { if (!sbIsEditing()) sbSafeRerender(); } catch (eR) { } }, 60); } catch (e) { }
     /* r138 — 접수 완료 잠금 해제(접수증을 닫은 뒤에만 다시 접수할 수 있다) */
     if (ui.submitting) {
       ui.submitting = false;
@@ -26868,14 +26895,441 @@
     renderOuterPostGuide();   /* r153 — 공개 규정의 외곽·원거리 후순위 게시대 목록 */
   }
 
-  function init() {
+  /* =====================================================================
+     r158 — Supabase 공용 실서버 DB 동기화 (외부 CDN 없이 순수 fetch)
+     · lottery_state(id='main'): { state jsonb, version bigint, updated_at, updated_by }
+     · lottery_audit: 주요 변경 감사 기록 (actor, action, detail)
+     · 로그인 세션(db.session)은 localStorage 전용 — 기기끼리 섞이지 않는다.
+     ===================================================================== */
+  function sbSyncDisabled() {
+    try {
+      if (/[?&]sync=off(?:&|$)/.test(String(location.search || ''))) return true;
+      if (localStorage.getItem(SB_SYNC_OFF_KEY) === '1') return true;
+    } catch (e) { }
+    return false;
+  }
+  function sbHasLocalSessionKey() {
+    try { return localStorage.getItem(SB_SESSION_KEY) !== null; } catch (e) { return false; }
+  }
+  function sbLocalSession() {
+    try { var s = localStorage.getItem(SB_SESSION_KEY); return (s === null || s === '') ? null : s; } catch (e) { return null; }
+  }
+  function sbRememberSession() {
+    try { localStorage.setItem(SB_SESSION_KEY, (db && db.session) ? String(db.session) : ''); } catch (e) { }
+  }
+  function sbActorName() {
+    try { var o = localStorage.getItem(SB_ACTOR_KEY); if (o) return String(o); } catch (e) { }
+    try { if (db && db.session) { var m = memberById(db.session); if (m) return m.company || m.owner || m.name || '회원'; } } catch (e) { }
+    try { return accessDisplay().label || '방문자'; } catch (e) { return '방문자'; }
+  }
+  function sbHeaders(extra) {
+    var h = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function sbFetch(path, opts, timeoutMs) {
+    opts = opts || {};
+    var ctrl = null;
+    try { if (typeof AbortController !== 'undefined') ctrl = new AbortController(); } catch (e0) { }
+    var tm = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) { } }, timeoutMs || 8000);
+    var o = { method: opts.method || 'GET', headers: sbHeaders(opts.headers), cache: 'no-store' };
+    if (ctrl) o.signal = ctrl.signal;
+    if (opts.body !== undefined) o.body = JSON.stringify(opts.body);
+    return fetch(SB_URL + path, o).then(function (res) {
+      clearTimeout(tm);
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+        return { ok: res.ok, status: res.status, data: data };
+      });
+    }, function (err) { clearTimeout(tm); throw err; });
+  }
+  /* 서버에 올릴 상태 스냅샷 — 이 기기의 로그인 세션(session)은 뺀다 */
+  function sbServerSnapshot() {
+    var copy = trimDbCopy(JSON.parse(JSON.stringify(db)));
+    delete copy.session;
+    return copy;
+  }
+  function sbTimeTxt(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+  function sbEnsureBadge() {
+    var el = document.getElementById('syncBadge');
+    if (el) return el;
+    var host = document.querySelector('.footer .fi') || document.querySelector('footer.footer');
+    if (!host) return null;
+    var row = document.createElement('div');
+    row.className = 'wrap sync-row';
+    row.innerHTML = '<span id="syncBadge" class="sync-badge" role="status" aria-live="polite">⏳ 공용 서버 연결 중…</span>';
+    if (host.parentNode && host.classList && host.classList.contains('fi')) host.parentNode.appendChild(row);
+    else host.appendChild(row);
+    return document.getElementById('syncBadge');
+  }
+  function sbRenderBadge(mode) {
+    var el = sbEnsureBadge();
+    if (!el) return;
+    if (!SYNC.enabled) {
+      el.className = 'sync-badge off';
+      el.textContent = '⚪ 로컬 모드 (공용 서버 미연결)';
+      return;
+    }
+    if (!SYNC.ready) {
+      el.className = 'sync-badge saving';
+      el.textContent = '⏳ 공용 서버 연결 중…';
+      return;
+    }
+    if (mode === 'saving' || SYNC.saving) {
+      el.className = 'sync-badge saving';
+      el.textContent = '🔄 공용 서버 동기화 중… · v' + (SYNC.version || 0);
+      return;
+    }
+    if (!SYNC.online) {
+      el.className = 'sync-badge off';
+      el.textContent = '🔴 공용 서버 오프라인' + (SYNC.version ? ' · 마지막 v' + SYNC.version : '') + ' · 로컬 저장 중';
+      return;
+    }
+    el.className = 'sync-badge ok';
+    el.textContent = '🟢 공용 서버 연결됨 · v' + (SYNC.version || 0) + (SYNC.updatedAt ? ' · ' + sbTimeTxt(SYNC.updatedAt) : '');
+  }
+
+  /* ── 저장 큐 — 직렬화된 비동기 PATCH (version 조건부, 충돌 시 최신 version 으로 재시도) ── */
+  function sbQueueSave() {
+    if (!SYNC.enabled || !SYNC.ready) return;
+    SYNC.pending = true;
+    sbFlushSave();
+  }
+  function sbFlushSave() {
+    if (!SYNC.enabled || !SYNC.ready || SYNC.saving || !SYNC.pending) return;
+    var json = '';
+    try { json = JSON.stringify(sbServerSnapshot()); } catch (e) { SYNC.pending = false; return; }
+    if (json === SYNC.lastJson) { SYNC.pending = false; sbRenderBadge(); return; }
+    SYNC.pending = false;
+    SYNC.saving = true;
+    sbRenderBadge('saving');
+    var jsonObj = null;
+    try { jsonObj = JSON.parse(json); } catch (eP) { SYNC.saving = false; return; }
+    var attempt = 0;
+    function fail() { SYNC.saving = false; SYNC.pending = true; SYNC.online = false; sbRenderBadge(); }
+    function send(ver) {
+      var nextVer = ver + 1;
+      var nowIso = new Date().toISOString();
+      var body = { state: jsonObj, version: nextVer, updated_at: nowIso, updated_by: sbActorName() };
+      sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&version=eq.' + ver, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+        body: body
+      }, 15000).then(function (r) {
+        if (r.ok && r.data && r.data[0]) {
+          var row = r.data[0];
+          SYNC.version = Number(row.version) || nextVer;
+          SYNC.updatedAt = row.updated_at || nowIso;
+          SYNC.updatedBy = row.updated_by || sbActorName();
+          SYNC.lastJson = json;
+          SYNC.online = true;
+          SYNC.saving = false;
+          sbRenderBadge();
+          if (SYNC.pending) sbFlushSave(); else { sbFlushAudit(); if (SYNC.pendingRender) sbSafeRerender(); }
+        } else if (r.ok || r.status === 409) {
+          /* 다른 기기가 먼저 저장해 version 이 달라졌다 — 최신 version 을 받아 다시 올린다 */
+          attempt += 1;
+          if (attempt > 3) { fail(); return; }
+          sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=version', {}, 8000).then(function (r2) {
+            if (!r2.ok) { fail(); return; }
+            var v = (r2.data && r2.data[0]) ? (Number(r2.data[0].version) || 0) : ver;
+            if (v === ver) { fail(); return; }
+            send(v);
+          }, fail);
+        } else {
+          fail();
+        }
+      }, fail);
+    }
+    send(Number(SYNC.version) || 0);
+  }
+
+  /* ── 감사 기록 큐 (주요 변경 시 lottery_audit 에 POST) ── */
+  function sbQueueAudit(type, text) {
+    if (!SYNC.enabled || !SYNC.ready) return;
+    SYNC.auditSeq += 1;
+    SYNC.auditQ.push({ actor: sbActorName(), action: String(type || '변경'),
+      detail: { text: String(text == null ? '' : text), at: nowStamp(), seq: SYNC.auditSeq, page: PAGE } });
+    if (SYNC.auditQ.length > 80) SYNC.auditQ.splice(0, SYNC.auditQ.length - 80);
+    sbFlushAudit();
+  }
+  function sbFlushAudit() {
+    if (!SYNC.enabled || !SYNC.ready || SYNC.auditBusy || SYNC.saving) return;
+    if (!SYNC.auditQ.length) return;
+    var item = SYNC.auditQ[0];
+    SYNC.auditBusy = true;
+    sbFetch(SB_AUDIT_EP, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: item
+    }, 10000).then(function (r) {
+      SYNC.auditBusy = false;
+      if (r.ok) { SYNC.auditQ.shift(); SYNC.auditFail = 0; sbFlushAudit(); }
+      else { SYNC.auditQ.shift(); sbFlushAudit(); }
+    }, function () {
+      SYNC.auditBusy = false;
+      SYNC.auditFail += 1;
+      if (SYNC.auditFail > 3) { SYNC.auditQ.shift(); SYNC.auditFail = 0; }
+    });
+  }
+
+  /* ── 서버 상태 반영 + 조용한 다시 그리기 ── */
+  function sbIsEditing() {
+    try {
+      var ae = document.activeElement;
+      if (ae && ae !== document.body) {
+        var tag = String(ae.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return true;
+      }
+      var mdl = document.getElementById('modal');
+      if (mdl && mdl.classList && mdl.classList.contains('open')) return true;
+      if (SYNC.userTyping) return true;
+    } catch (e) { }
+    return false;
+  }
+  function sbWriteLocalCache() {
+    try {
+      var copy = trimDbCopy(JSON.parse(JSON.stringify(db)));
+      writeLocalStore(copy);
+      sbRememberSession();
+    } catch (e) { }
+  }
+  function sbApplyRemote(row) {
+    if (!row || !row.state || typeof row.state !== 'object' || !Array.isArray(row.state.apps)) return false;
+    var keepSession = db ? db.session : sbLocalSession();
+    db = row.state;
+    if (!db.placements) db.placements = [];
+    if (db.roundStart && /^\d{4}-\d{2}-\d{2}$/.test(String(db.roundStart))) {
+      try { setRoundStart(weekStartOf(db.roundStart)); } catch (e0) { }
+    }
+    try { hydrate(); } catch (e1) { }
+    if (!Array.isArray(db.apps)) db.apps = [];
+    if (!Array.isArray(db.draws)) db.draws = [];
+    if (!db.audit) db.audit = [];
+    if (!db.penalties) db.penalties = [];
+    if (!Array.isArray(db.members)) db.members = [];
+    if (!Array.isArray(db.officers)) db.officers = seedOfficers();
+    if (!Array.isArray(db.themeCourses) || !db.themeCourses.length) db.themeCourses = defaultThemeCourses();
+    try { applyThemeCourses(); } catch (e2) { }
+    try { realignCalendar(); } catch (e3) { }
+    db.session = (keepSession && memberById(keepSession)) ? keepSession : null;
+    SYNC.version = Number(row.version) || 0;
+    SYNC.updatedAt = row.updated_at || '';
+    SYNC.updatedBy = row.updated_by || '';
+    try { SYNC.lastJson = JSON.stringify(sbServerSnapshot()); } catch (e4) { SYNC.lastJson = JSON.stringify(row.state); }
+    SYNC.online = true;
+    seatCacheClear();
+    sbWriteLocalCache();
+    sbRenderBadge();
+    sbSafeRerender();
+    return true;
+  }
+  function sbSafeRerender() {
+    if (!SYNC.enabled) return false;
+    if (sbIsEditing()) { SYNC.pendingRender = true; return false; }
+    SYNC.pendingRender = false;
+    SYNC.userTyping = false;
+    try { renderAuth(); } catch (e0) { }
+    try { renderRoundChip(); } catch (e1) { }
+    try { renderTopButton(); } catch (e2) { }
+    try { renderDemoNowBar(); } catch (e3) { }
+    try { updateNoticeLink(); } catch (e4) { }
+    if (PAGE === 'home') { try { renderHomeHero(); } catch (e5) { } }
+    else if (PAGE === 'status') { try { renderStatus(); } catch (e6) { } }
+    else if (PAGE === 'board-schedule') { try { renderBoardSchedulePage(); } catch (e7) { } }
+    else if (PAGE === 'apply' || PAGE === 'apply-event') { try { renderApply(); } catch (e8) { } }
+    else if (PAGE === 'first' || PAGE === 'remain') { try { seatCacheClear(); renderFirst(); } catch (e9) { } }
+    else if (PAGE === 'mypage') { try { renderMypage(); } catch (e10) { } }
+    else if (PAGE === 'mypage-detail') { try { renderMypageDetail(); } catch (e11) { } }
+    else if (PAGE === 'guide' || PAGE === 'guide-rules' || PAGE === 'guide-faq' || PAGE === 'members') { try { renderGuideStatic(); } catch (e12) { } }
+    else if (isAdminPage()) {
+      try { renderNoticePanel(); renderAdminRoleBar(); renderAdmin(); } catch (e13) { }
+      try { renderAutoDrawPanels(); } catch (e14) { }
+      try { renderAdminNotice(); } catch (e15) { }
+      try { renderPermMatrix(); applySubtabPerms(); enforcePagePermission(); } catch (e16) { }
+    }
+    if (SYNC.pendingRender && sbIsEditing()) return true;
+    return true;
+  }
+
+  /* ── 폴링: version,updated_at 만 가볍게 보고 바뀐 경우에만 전체 state 재조회 ── */
+  function sbFetchStateAndApply() {
+    if (!SYNC.enabled || SYNC.saving || SYNC.pending) return;
+    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=state,version,updated_at,updated_by', {}, 15000).then(function (r) {
+      if (!r.ok || !r.data || !r.data[0]) return;
+      var row = r.data[0];
+      if (SYNC.saving || SYNC.pending) return;
+      if ((Number(row.version) || 0) === SYNC.version) { SYNC.online = true; sbRenderBadge(); return; }
+      sbApplyRemote(row);
+    }, function () { if (SYNC.online) { SYNC.online = false; sbRenderBadge(); } });
+  }
+  function sbUploadInitial() {
+    if (!SYNC.enabled || !SYNC.ready || SYNC.creating || SYNC.saving) return;
+    SYNC.creating = true;
+    var snap = sbServerSnapshot();
+    var json = JSON.stringify(snap);
+    var nowIso = new Date().toISOString();
+    var body = { id: SB_MAIN, state: snap, version: 1, updated_at: nowIso, updated_by: sbActorName() };
+    sbFetch(SB_STATE_EP, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: body
+    }, 15000).then(function (r) {
+      SYNC.creating = false;
+      if (r.ok && r.data && r.data[0]) {
+        SYNC.version = Number(r.data[0].version) || 1;
+        SYNC.updatedAt = r.data[0].updated_at || nowIso;
+        SYNC.updatedBy = r.data[0].updated_by || sbActorName();
+        SYNC.lastJson = json;
+        SYNC.online = true;
+        SYNC.pending = false;
+        sbRenderBadge();
+        sbFlushAudit();
+      } else if (r.status === 409) {
+        /* 다른 기기가 먼저 main 행을 만들었다 — 그 상태를 받아온다 */
+        sbFetchStateAndApply();
+      } else {
+        SYNC.online = false;
+        sbRenderBadge();
+      }
+    }, function () { SYNC.creating = false; SYNC.online = false; sbRenderBadge(); });
+  }
+  function sbPollOnce(force) {
+    if (!SYNC.enabled || !SYNC.ready || SYNC.pollBusy) return;
+    if (document.hidden && !force) return;
+    sbFlushAudit();
+    if (SYNC.pendingRender && !sbIsEditing()) { try { sbSafeRerender(); } catch (e) { } }
+    if (SYNC.saving) return;
+    if (SYNC.pending) sbFlushSave();
+    SYNC.pollBusy = true;
+    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=version,updated_at', {}, 7000).then(function (r) {
+      SYNC.pollBusy = false;
+      if (!r.ok) { if (SYNC.online) { SYNC.online = false; sbRenderBadge(); } return; }
+      var row = (r.data && r.data[0]) || null;
+      if (!row) {
+        if (!SYNC.creating) sbUploadInitial();
+        return;
+      }
+      var sv = Number(row.version) || 0;
+      if (!SYNC.online) { SYNC.online = true; SYNC.updatedAt = row.updated_at || SYNC.updatedAt; sbRenderBadge(); }
+      if (sv !== SYNC.version) {
+        if (SYNC.saving || SYNC.pending) return;
+        sbFetchStateAndApply();
+      }
+    }, function () { SYNC.pollBusy = false; if (SYNC.online) { SYNC.online = false; sbRenderBadge(); } });
+  }
+  function sbStartPolling() {
+    if (!SYNC.enabled) return;
+    if (SYNC.pollTimer) clearInterval(SYNC.pollTimer);
+    SYNC.pollTimer = setInterval(function () { sbPollOnce(false); }, SB_POLL_MS);
+    try {
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) sbPollOnce(true); });
+      window.addEventListener('focus', function () { sbPollOnce(true); });
+      window.addEventListener('online', function () { sbPollOnce(true); });
+      document.addEventListener('input', function (ev) {
+        try { if (ev.target && ev.target.closest && ev.target.closest('main')) SYNC.userTyping = true; } catch (eI) { }
+      }, true);
+      document.addEventListener('focusout', function () {
+        setTimeout(function () {
+          try {
+            var ae = document.activeElement;
+            var tag = ae && ae !== document.body ? String(ae.tagName || '').toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ae && ae.isContentEditable)) return;
+            var mdl = document.getElementById('modal');
+            if (mdl && mdl.classList && mdl.classList.contains('open')) return;
+            SYNC.userTyping = false;
+            if (SYNC.pendingRender) sbSafeRerender();
+          } catch (eF) { }
+        }, 350);
+      }, true);
+    } catch (e) { }
+  }
+  function sbAfterInit(preloaded) {
+    if (!SYNC.enabled) { sbEnsureBadge(); sbRenderBadge(); return; }
+    sbEnsureBadge();
+    if (preloaded && preloaded.mode === 'remote' && preloaded.row) {
+      SYNC.ready = true;
+      SYNC.online = true;
+      SYNC.version = Number(preloaded.row.version) || 0;
+      SYNC.updatedAt = preloaded.row.updated_at || '';
+      SYNC.updatedBy = preloaded.row.updated_by || '';
+      try { SYNC.lastJson = JSON.stringify(sbServerSnapshot()); } catch (e) { SYNC.lastJson = ''; }
+      sbRenderBadge();
+      sbStartPolling();
+    } else if (preloaded && preloaded.mode === 'seed') {
+      SYNC.ready = true;
+      SYNC.version = 0;
+      sbUploadInitial();
+      sbStartPolling();
+    } else {
+      SYNC.ready = true;
+      SYNC.online = false;
+      SYNC.version = 0;
+      try { SYNC.lastJson = JSON.stringify(sbServerSnapshot()); } catch (e2) { SYNC.lastJson = ''; }
+      sbRenderBadge();
+      sbStartPolling();
+      try { setTimeout(function () { sbPollOnce(true); }, 600); } catch (e3) { }
+    }
+  }
+  function sbBoot() {
+    if (sbSyncDisabled()) {
+      SYNC.enabled = false;
+      initCore(null);
+      return;
+    }
+    SYNC.enabled = true;
+    sbEnsureBadge();
+    sbRenderBadge();
+    /* 예전 브라우저의 로그인 세션(localStorage 안 db.session)을 기기 전용 키로 옮긴다 */
+    try {
+      if (localStorage.getItem(SB_SESSION_KEY) === null) {
+        var raw = localStorage.getItem(STORE_KEY);
+        var oldSess = '';
+        if (raw) { var o0 = JSON.parse(raw); if (o0 && o0.session) oldSess = String(o0.session); }
+        localStorage.setItem(SB_SESSION_KEY, oldSess);
+      }
+    } catch (e) { }
+    var begun = false;
+    var guard = setTimeout(function () { begin({ mode: 'local' }); }, 5000);
+    function begin(pre) {
+      if (begun) return;
+      begun = true;
+      clearTimeout(guard);
+      try { initCore(pre); } catch (e) { try { console.info('[r158] 초기화 오류 — ' + (e && e.message)); } catch (e2) { } }
+    }
+    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=state,version,updated_at,updated_by', {}, 4500).then(function (r) {
+      if (begun) return;
+      if (r.ok && r.data && r.data[0]) begin({ mode: 'remote', row: r.data[0] });
+      else if (r.ok) begin({ mode: 'seed' });
+      else begin({ mode: 'local' });
+    }, function () { begin({ mode: 'local' }); });
+  }
+
+  function initCore(preloaded) {
     initDeviceView();                 /* PC/모바일 버전을 화면을 그리기 전에 먼저 정한다 */
     applyDemoMode(demoModeOn());      /* 시연 모드 본문 클래스 — 샘플·테스트 버튼 노출 여부 (r128) */
     applyDemoToolsVisibility();       /* r146 — 🛠️ 시연·테스트 도구는 기본 숨김 (?demo=1 일 때만) */
     /* r146 — 시드·저장 데이터를 만들기 전에 오늘이 속한 게첨 주(CUR)를 먼저 맞춘다 */
     try { setCurWeek(getNowISO()); } catch (e) { }
-    var saved = load();
-    db = saved || seedDatabase();
+    /* r158 — 부팅 순서: 공용 서버(main 행)를 먼저 받아 db 로 삼는다.
+       localStorage 의 낡은 저장분이 서버 상태를 덮어쓰지 않게, 서버 상태가 있으면 load() 를 부르지 않는다. */
+    if (preloaded && preloaded.mode === 'remote' && preloaded.row && preloaded.row.state && typeof preloaded.row.state === 'object') {
+      db = preloaded.row.state;
+      if (!db.apps) db.apps = [];
+      db.session = sbLocalSession();
+    } else if (preloaded && preloaded.mode === 'seed') {
+      /* main 행이 아직 없을 때 — 현재 seedDB() 기본 상태로 시작해 서버에 올린다 */
+      db = seedDatabase();
+      db.session = sbLocalSession();
+    } else {
+      var saved = load();
+      db = saved || seedDatabase();
+      if (saved && saved.session && !sbHasLocalSessionKey()) { try { localStorage.setItem(SB_SESSION_KEY, String(saved.session)); } catch (eS) { } }
+      db.session = sbLocalSession();
+    }
     if (!db.placements) db.placements = [];
     /* 전산 추첨으로 넘어간 회차 복원 (2026-12-01) — 다시 열어도 ROUND·ROUND_NEXT 가 그대로 이어진다 */
     if (db.roundStart && /^\d{4}-\d{2}-\d{2}$/.test(String(db.roundStart))) {
@@ -27135,9 +27589,11 @@
     save();
     /* r154 — 매주 월요일 10:00 자동 추첨: 시각이 지났고 아직 안 뽑은 회차면 시스템이 실행한다 */
     try { setTimeout(function () { autoDrawTick(); }, 0); } catch (e) { }
+    /* r158 — 공용 서버 동기화 시작 (배지·폴링·첫 업로드) */
+    try { sbAfterInit(preloaded); } catch (e) { }
   }
 
-  init();
+  sbBoot();
 
   /* 외부에서 상태를 확인할 수 있도록 (시연·검증용 디버그 훅) */
   window.SEOSAN_PAGE = function () { return { page: PAGE, href: location.pathname, admin: isAdminPage() }; };
@@ -27150,6 +27606,8 @@
   };
   window.SEOSAN_VERIFY = {
     state: function () { return db; },
+    syncState: function () { return { enabled: SYNC.enabled, ready: SYNC.ready, online: SYNC.online, version: SYNC.version, updatedAt: SYNC.updatedAt, updatedBy: SYNC.updatedBy, saving: SYNC.saving, pending: SYNC.pending, auditQ: SYNC.auditQ.length, pendingRender: !!SYNC.pendingRender, lastJsonLen: (SYNC.lastJson || '').length }; },
+    syncNow: function () { sbPollOnce(true); return true; },
     apps: function () { return db.apps; },
     round: function () { return { ROUND: ROUND, CUR: CUR, NEXT: ROUND_NEXT, FEE: FEE, QTY_MIN: QTY_MIN, QTY_MAX: QTY_MAX }; },
     freeSeat: function (pid) { return freeOf(placementById(pid)); },
