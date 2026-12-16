@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>규격·안내 · 대지·실명제 파일 다운로드 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261212r156">
+<link rel="stylesheet" href="assets/style.css?v=20261216r157">
 </head>
 <body data-page="guide">
 <header class="site-header">
@@ -59,10 +59,7 @@
       행사 우선접수
     </a>
     <a class="tab" href="remain.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      미배정 상시접수
-    </a>
-    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      취소분 선착순
+      잔여석 접수
     </a>
     <a class="tab active on" href="guide-rules.html" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
       규격·안내
@@ -100,7 +97,7 @@
     </div>
 <div class="callout warn" style="margin-bottom:16px">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-      <div><b>주간 운영 안내</b> — 전산 추첨은 <b>매주 월요일 10:00</b>, 당첨 현수막은 <b>수요일 18:00까지 협회 입고</b>입니다. 수요일 18:00까지 입고되지 않은 건은 <b>자동 취소(반려)</b>되고, 그 매는 <b>목요일 하루 선착순</b> 또는 차순위 신청자에게 즉시 배정됩니다. <b>금요일은 목요일 취소분 선착순 접수가 제한됩니다</b>(현수막 분류·게첨 준비일) — <b>미배정 잔여석은 ⚡ 미배정 상시접수에서 요일·시간 제한 없이</b> 접수할 수 있습니다. <b>게첨(현장 설치)은 월요일에 시작해 월~일 1주일</b> 게시합니다. <b>추첨 가산점</b>은 <b>시한임박 현수막(인정 범위 차차주까지)</b>·<b>협회 등록 회원사</b>에 협회가 정한 기준에 따라 사무국이 부여하며, 부여 내역은 추첨 가중치에 반영됩니다 — 자세한 규칙은 <b>규격·안내</b> 페이지에 있습니다.</div>
+      <div><b>주간 운영 안내</b> — 전산 추첨은 <b>매주 월요일 10:00</b>, 당첨 현수막은 <b>수요일 18:00까지 협회 입고</b>입니다. 수요일 18:00까지 입고되지 않은 건은 <b>자동 취소(반려)</b>되고, 그 매는 차순위 신청자에게 즉시 배정되거나 <b>잔여석 접수</b>로 공개됩니다(취소마다 다른 랜덤 시각). <b>잔여석 접수(⚡ 잔여석 접수)는 요일·시간 제한 없이</b> 열려 있으며, <b>목요일 18:00까지 입고하면 협회가 설치</b>, 그 이후 입고는 직접 설치입니다. <b>게첨(현장 설치)은 월요일에 시작해 월~일 1주일</b> 게시합니다. <b>추첨 가산점</b>은 <b>시한임박 현수막(인정 범위 차차주까지)</b>·<b>협회 등록 회원사</b>에 협회가 정한 기준에 따라 사무국이 부여하며, 부여 내역은 추첨 가중치에 반영됩니다 — 자세한 규칙은 <b>규격·안내</b> 페이지에 있습니다.</div>
     </div>
 <div class="panel" id="guideSpecPanel" style="margin-top:16px">
       <div class="panel-head"><h3>📐 표준 규격 및 표시 기준</h3><span class="sub">7,100 × 900mm (880mm 권장) · 제출요령 기준</span></div>
@@ -203,7 +200,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(월 10:00 추첨 · 수 18:00 입고 마감 · 잔여석 접수 상시) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -229,7 +226,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261212r156"></script>
-  <script src="assets/app.js?v=20261212r156"></script>
+<script src="assets/data-excel-seed.js?v=20261216r157"></script>
+  <script src="assets/app.js?v=20261216r157"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 테마 추천코스 · 제작업체 금지 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261212r156">
+<link rel="stylesheet" href="assets/style.css?v=20261216r157">
 </head>
 <body data-page="admin-course">
 <header class="site-header">
@@ -59,10 +59,7 @@
       행사 우선접수
     </a>
     <a class="tab" href="remain.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      미배정 상시접수
-    </a>
-    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      취소분 선착순
+      잔여석 접수
     </a>
     <a class="tab" href="guide-rules.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
       규격·안내
@@ -117,7 +114,7 @@
       </div>
       <div class="callout info" style="margin-bottom:10px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-        <div>여기서 저장한 테마 코스는 <b>게시대 현황 · 3단계 게시대 선택 · 미배정 선착순</b>의 테마 필터에 <b>바로</b> 나타나고, 새로고침해도 유지됩니다. 기본 3종(학교·통학로 / 통근버스·정류소 / 산업단지 인근)도 게시대를 추가·해제할 수 있고, 새로 만든 테마는 삭제할 수 있습니다. <b>테마</b>는 광고주에게 보이는 추천 묶음일 뿐이며 <b>추첨·배정·수수료에는 영향이 없습니다</b>.</div>
+        <div>여기서 저장한 테마 코스는 <b>게시대 현황 · 3단계 게시대 선택 · 잔여석 접수</b>의 테마 필터에 <b>바로</b> 나타나고, 새로고침해도 유지됩니다. 기본 3종(학교·통학로 / 통근버스·정류소 / 산업단지 인근)도 게시대를 추가·해제할 수 있고, 새로 만든 테마는 삭제할 수 있습니다. <b>테마</b>는 광고주에게 보이는 추천 묶음일 뿐이며 <b>추첨·배정·수수료에는 영향이 없습니다</b>.</div>
       </div>
       <div class="table-wrap" id="themeAdminTable"></div>
       <div class="place-add" id="themeAdd">
@@ -147,7 +144,7 @@
       </div>
       <div class="callout info" style="margin-bottom:10px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-        <div>제작업체(<b>업체명</b> 또는 <b>옥외광고업 등록번호</b>)를 지정하고 금지할 게시대를 고르면, 그 업체가 접수한 건은 <b>3단계 선택 · 무작위 담기 · 선착순 · 추첨 배정</b>에서 그 게시대가 자동으로 빠집니다. 일반업체가 그 출력업체 등록번호로 접수한 경우도 함께 적용됩니다.</div>
+        <div>제작업체(<b>업체명</b> 또는 <b>옥외광고업 등록번호</b>)를 지정하고 금지할 게시대를 고르면, 그 업체가 접수한 건은 <b>3단계 선택 · 무작위 담기 · 잔여석 · 추첨 배정</b>에서 그 게시대가 자동으로 빠집니다. 일반업체가 그 출력업체 등록번호로 접수한 경우도 함께 적용됩니다.</div>
       </div>
       <div class="place-add" id="makerBlockAdd">
         <div class="pa-head"><b>금지 게시대 등록</b><span>업체명·등록번호 중 하나는 꼭 입력하세요.</span></div>
@@ -205,7 +202,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(월 10:00 추첨 · 수 18:00 입고 마감 · 잔여석 접수 상시) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -231,7 +228,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261212r156"></script>
-  <script src="assets/app.js?v=20261212r156"></script>
+<script src="assets/data-excel-seed.js?v=20261216r157"></script>
+  <script src="assets/app.js?v=20261216r157"></script>
 </body>
 </html>

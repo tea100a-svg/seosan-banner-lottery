@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>규격·일정·수수료·실명제 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261212r156">
+<link rel="stylesheet" href="assets/style.css?v=20261216r157">
 </head>
 <body data-page="guide-rules">
 <header class="site-header">
@@ -59,10 +59,7 @@
       행사 우선접수
     </a>
     <a class="tab" href="remain.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      미배정 상시접수
-    </a>
-    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      취소분 선착순
+      잔여석 접수
     </a>
     <a class="tab active on" href="guide-rules.html" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
       규격·안내
@@ -100,12 +97,12 @@
     </div>
 <div class="callout warn" style="margin-bottom:16px">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-      <div><b>주간 운영 요약</b> — <b>월 10:00 전산 추첨 → 수 18:00 입금·입고 마감 → 목 취소분 선착순 → 금 취소분 선착순 접수 제한(미배정 잔여석은 상시접수 가능) → 다음 주 월요일 게첨(월~일 1주일)</b>. 수요일 18:00까지 입금·입고되지 않으면 <b>자동 취소(반려)</b>됩니다. 요일별 세부 일정은 아래 <a href="#guideWeekPanel"><b>주간 운영 일정 ↓</b></a>에 있습니다.</div>
+      <div><b>주간 운영 요약</b> — <b>월 10:00 전산 추첨 → 수 18:00 입금·입고 마감 → 목 18:00까지 입고 시 협회 설치(그 이후는 직접 설치) → 취소 자리는 랜덤 시간 후 잔여석 접수로 공개(요일·시간 제한 없음) → 다음 주 월요일 게첨(월~일 1주일)</b>. 수요일 18:00까지 입금·입고되지 않으면 <b>자동 취소(반려)</b>됩니다. 요일별 세부 일정은 아래 <a href="#guideWeekPanel"><b>주간 운영 일정 ↓</b></a>에 있습니다.</div>
     </div>
 <div id="guidePeakNote"></div>
 <div class="callout info" style="margin-bottom:16px" id="guideRemainInstall">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-      <div><b>미배정 상시접수 — 설치 구분</b> — 추첨 후 남은 자리를 받는 미배정 상시접수는 <b>입고 시점</b>에 따라 설치 주체가 나뉩니다. <b>월·화·수요일 중 수요일 18:00까지 입고를 마치면 협회가 설치</b>하고, <b>목요일 이후에 입고하면 직접 설치</b>하셔야 합니다. 수수료는 1매 10,700원으로 같습니다.</div>
+      <div><b>잔여석 접수 — 설치 구분</b> — 추첨 후 남은 자리와 취소로 회수된 자리를 받는 <b>잔여석 접수</b>는 <b>입고 시점</b>에 따라 설치 주체가 나뉩니다. <b>목요일 18:00까지 입고를 마치면 협회가 설치</b>하고, <b>그 이후(금요일 이후)에 입고하면 직접 설치</b>하셔야 합니다. 수수료는 1매 10,700원으로 같습니다.</div>
     </div>
 <div class="callout info" style="margin-bottom:16px" id="guideTermGloss">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
@@ -191,14 +188,14 @@
           <div class="panel-head"><h3>주간 운영 일정</h3><span class="sub">매주 반복</span></div>
           <div class="proc">
             <div class="proc-item"><span class="n wide">월</span><div><b>10:00 정기 전산 추첨 · 당첨자 가상계좌 발급</b><span>그 주 접수분(시안 승인 완료)을 게시대별로 무작위 배정 · 시드·결과 해시 기록 · 당첨자별 가상계좌 즉시 발급</span></div></div>
-            <div class="proc-item"><span class="n wide">수</span><div><b>18:00 접수비 입금 · 현수막 실물 입고 마감</b><span>가상계좌 입금과 협회 사무국 실물 입고를 <b>수요일 18:00까지</b> 모두 마칩니다 · <b>미입금·미입고 시 자동 취소(반려)</b> → 목요일 선착순·차순위로 즉시 전환</span></div></div>
+            <div class="proc-item"><span class="n wide">수</span><div><b>18:00 접수비 입금 · 현수막 실물 입고 마감</b><span>가상계좌 입금과 협회 사무국 실물 입고를 <b>수요일 18:00까지</b> 모두 마칩니다 · <b>미입금·미입고 시 자동 취소(반려)</b> → 차순위 승계 또는 <b>잔여석 접수</b>로 전환(랜덤 시각 공개)</span></div></div>
             <div class="callout warn" style="margin:14px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
             <div><b>🏥 의료광고 심의 안내</b> — 의료기관(병원·의원·치과·한의원 등) 현수막에 <b>의료광고 심의필 번호</b>가 표기되지 않은 경우, 관련 법령에 따라 <b>게첨 중이라도 조기 철거</b>될 수 있습니다. 의료 광고는 사전 심의를 받은 뒤 심의필 번호(예: 제2026-123호)를 현수막에 표기해 주세요.</div></div>
             <div class="proc-item"><span class="n wide">취</span><div><b>본인 취소는 수요일 18:00까지 · 페널티 없음</b><span>추첨 전에는 마이페이지 <b>[접수 취소(페널티 없음)]</b>로 자유 취소(같은 회차 재접수 가능). 당첨 후에도 <b>수요일 18:00 입고 마감 전까지 본인 사유 취소는 페널티가 없습니다</b>. 마감 후의 <b>미입금·미입고와 고의적 미이행은 협회 강제 취소</b>로 정리되며 <b>차기 1개 주 회차 접수 제한(페널티)</b>이 적용됩니다.</span></div></div>
-            <div class="proc-item" id="guideFirstProc"><span class="n wide">목</span><div><b>미입고 잔여석 실시간 선착순 접수</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b><span data-fcdue="1">금요일 10:00</span>까지 입고</b>(미입고 자동 취소)</span></div></div>
+            <div class="proc-item" id="guideFirstProc"><span class="n wide">목</span><div><b>취소 자리 랜덤 공개 · 현수막 입고 마감 18:00</b><span>취소 자리는 매번 다른 랜덤 시간(30분~3시간)이 지난 뒤 잔여석 접수로 열립니다 · <b>목요일 18:00까지 입고하면 협회 설치</b>, 그 이후 입고는 직접 설치</span></div></div>
             <div class="callout warn" id="guideHolidayNote" style="margin:10px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-            <div><b>🗓️ 목요일이 공휴일인 주간 안내</b> — 이번 주 목요일이 공휴일이면 <b>취소분 선착순 접수는 금요일 09:00~18:00</b>로, <b>선착순 당첨분 현수막 입고 마감은 그 주 금요일 14:00까지</b>로 변경됩니다. (수요일 18:00 입금·입고 마감은 그대로입니다. 금요일에도 <b>미배정 잔여석은 상시접수</b>할 수 있습니다.)</div></div>
-            <div class="proc-item"><span class="n wide">금</span><div><b>취소분 선착순 접수 제한 (미배정 잔여석은 상시접수 가능)</b><span>현장 게첨 작업 준비일 — 목요일 취소분 선착순은 금요일에는 운영하지 않습니다. 선착순 당첨분 입고 마감은 <b><span data-fcdue="1">금요일 10:00</span></b>입니다. <b>미배정 잔여석(⚡ 미배정 상시접수)은 요일·일과시간 제한 없이 상시 접수</b>할 수 있습니다.</span></div></div>
+            <div><b>🗓️ 목요일이 공휴일인 주간 안내</b> — <b>잔여석 접수와 취소 자리 랜덤 공개는 공휴일과 관계없이 24시간 운영</b>됩니다. <b>수요일 18:00 입금·입고 마감과 목요일 18:00 협회 설치 기준</b>은 그대로이며, 협회 사무국 휴무로 입고·검인은 다음 일과일로 미뤄질 수 있습니다.</div></div>
+            <div class="proc-item"><span class="n wide">금</span><div><b>잔여석 접수 계속 (요일·시간 제한 없음)</b><span>금요일 이후 입고분은 <b>접수자 직접 설치</b>입니다. 잔여 자리·취소 자리는 <b>⚡ 잔여석 접수</b>에서 계속 접수할 수 있습니다.</span></div></div>
             <div class="proc-item"><span class="n wide">월</span><div><b>월요일 현장 게첨 · 게시 시작</b><span>입고 확인된 현수막을 게시대에 부착 · <b>월~일 1주일</b> 게시 후 협회 일괄 철거</span></div></div>
             <div class="callout warn" data-skipweek style="margin:14px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
             <div><b>⏸️ 한 주 쉬어가기(연속 접수 제한) 적용 중</b> — 협회가 이 정책을 켠 동안에는 <b>같은 업소·같은 내용의 현수막을 2회 연속 게시할 수 없고</b>, 자동 반복접수도 <b>격주(2주 간격)</b>으로만 접수됩니다. 직전 게첨 주에 접수·당첨한 광고주는 한 주 쉬고 그다음 주부터 접수할 수 있습니다.</div></div>
@@ -288,7 +285,7 @@
       <div class="panel-head"><h3>인접 게시대 택1 제한 (18개 구역)</h3><span class="sub">같은 광고주 동시 신청 불가</span></div>
       <div class="callout warn" style="margin-bottom:14px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-        <div>인접한 게시대는 <b>같은 광고주가 동시에 신청할 수 없습니다.</b> 아래 <b>18개 구역</b>은 한 접수에서 <b>두 곳 중 한 곳만</b> 선택할 수 있고, 접수 화면에서 충돌하는 게시대는 <b>택1 제한</b>으로 선택이 막힙니다. 전산 추첨에서도 같은 광고주가 한 회차에 두 곳에 동시 배정되지 않으며, 선착순·미배정 상시접수에서도 이번 회차에 한 곳이 확정된 광고주는 다른 한 곳을 신청할 수 없습니다.<br><span class="sm"><b>미배정 상시접수</b>는 인접 교차로(①~⑭)를 함께 담을 수 있지만, <b>같은 위치를 나눈 분리 게시대(⑮ 의료원 · ⑯ 석지제 · ⑰ 세무서사거리 · ⑱ 테크노밸리)</b>는 한 접수에 1곳만 담을 수 있습니다.</span></div>
+        <div>인접한 게시대는 <b>같은 광고주가 동시에 신청할 수 없습니다.</b> 아래 <b>18개 구역</b>은 한 접수에서 <b>두 곳 중 한 곳만</b> 선택할 수 있고, 접수 화면에서 충돌하는 게시대는 <b>택1 제한</b>으로 선택이 막힙니다. 전산 추첨에서도 같은 광고주가 한 회차에 두 곳에 동시 배정되지 않으며, 잔여석 접수에서도 이번 회차에 한 곳이 확정된 광고주는 다른 한 곳을 신청할 수 없습니다.<br><span class="sm"><b>잔여석 접수</b>는 인접 교차로(①~⑭)를 함께 담을 수 있지만, <b>같은 위치를 나눈 분리 게시대(⑮ 의료원 · ⑯ 석지제 · ⑰ 세무서사거리 · ⑱ 테크노밸리)</b>는 한 접수에 1곳만 담을 수 있습니다.</span></div>
       </div>
       <div class="table-wrap" style="border:0">
         <table class="adj-table">
@@ -317,7 +314,7 @@
       </div>
       <ul class="rule-list" style="margin-top:12px">
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><div><b>같은 지망 안에서만 판단합니다.</b> 1지망에서 의료원사거리를 골랐다면 1지망에서는 예천사거리·호수공원사거리를 함께 고를 수 없습니다. 지망을 바꾸면 그 지망의 선택 목록 기준으로 다시 판단합니다.</div></li>
-        <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><div><b>같은 위치를 나눈 분리 게시대(⑮⑯⑰⑱)는 따로 봅니다.</b> 의료원사거리·의료원담장, 석지제사거리 양대·증흥, 세무서사거리 석남·수석, 테크노밸리 주거·상업지역은 설치 위치가 같아 <b>주간 추첨·선착순·미배정 상시접수 모두</b> 한 접수에 1곳만 담을 수 있고, 같은 회차에 한쪽이 확정된 광고주는 다른 쪽을 신청할 수 없습니다.</div></li>
+        <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><div><b>같은 위치를 나눈 분리 게시대(⑮⑯⑰⑱)는 따로 봅니다.</b> 의료원사거리·의료원담장, 석지제사거리 양대·증흥, 세무서사거리 석남·수석, 테크노밸리 주거·상업지역은 설치 위치가 같아 <b>주간 추첨·잔여석 접수에서도</b> 한 접수에 1곳만 담을 수 있고, 같은 회차에 한쪽이 확정된 광고주는 다른 쪽을 신청할 수 없습니다.</div></li>
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><div><b>의료원은 ①·②에서도 묶입니다.</b> 의료원사거리와 의료원담장(담장 F·G동)은 예천사거리(①)·호수공원사거리(②)와도 택1 대상입니다.</div></li>
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><div><b>중앙고·코아루사거리도 중복 게시할 수 없습니다(⑭).</b> 서산중앙고사거리와 코아루삼거리(후문)는 같은 광고주가 같은 지망·같은 회차에 함께 신청하거나 배정받을 수 없습니다.</div></li>
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg><div><b>제출 시 다시 검증하고, 추첨에서도 지킵니다.</b> 접수 제출 때 같은 지망에 충돌 쌍이 들어 있으면 차단되며, 추첨 엔진도 같은 광고주에게 한 회차에 충돌하는 두 게시대를 동시에 배정하지 않습니다.</div></li>
@@ -339,7 +336,7 @@
       <div class="panel-head"><h3>실무 예외 · 반려 기준</h3><span class="sub">현장에서 자주 걸리는 사례</span></div>
       <div class="callout warn" style="margin-bottom:14px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-        <div><b>미승인 현수막 게첨 시 과태료</b> — 협회 배정(추첨·선착순·상시접수) 없이 지정게시대에 현수막을 걸면 <b>옥외광고물법에 따라 500만 원 이하의 과태료</b>가 부과될 수 있고, 현장에서 <b>즉시 철거</b>됩니다. 다른 사람이 배정받은 자리에 겹쳐 거는 행위도 같습니다.</div>
+        <div><b>미승인 현수막 게첨 시 과태료</b> — 협회 배정(추첨·잔여석 접수) 없이 지정게시대에 현수막을 걸면 <b>옥외광고물법에 따라 500만 원 이하의 과태료</b>가 부과될 수 있고, 현장에서 <b>즉시 철거</b>됩니다. 다른 사람이 배정받은 자리에 겹쳐 거는 행위도 같습니다.</div>
       </div>
       <ul class="rule-list">
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
@@ -351,7 +348,7 @@
             · <b>허위·과장</b>: “최고”, “1위”, “100% 보장”처럼 근거를 확인할 수 없는 표현<br>
             · <b>청소년 유해</b>: 주류·담배·성인업소 홍보는 학교·유치원 초인접 게시대에 배정하지 않습니다.</span></div></li>
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
-          <div><b>신청자와 입금자(입고자)가 다를 때</b> — 광고대행사가 대신 접수한 경우처럼 <b>신청 업체와 입금자·입고자가 다르면 사무국에서 전화로 확인</b>합니다. 확인이 되지 않거나 <b>수요일 18:00까지 입금이 없으면 자동 취소(반려)</b>되고, 그 매는 목요일 취소분 선착순으로 넘어갑니다. 입금자명에는 <b>접수번호(예: 2026-W49-01)나 광고주명</b>을 적어 주세요.</div></li>
+          <div><b>신청자와 입금자(입고자)가 다를 때</b> — 광고대행사가 대신 접수한 경우처럼 <b>신청 업체와 입금자·입고자가 다르면 사무국에서 전화로 확인</b>합니다. 확인이 되지 않거나 <b>수요일 18:00까지 입금이 없으면 자동 취소(반려)</b>되고, 그 매는 잔여석 접수로 넘어갑니다(랜덤 시각 공개). 입금자명에는 <b>접수번호(예: 2026-W49-01)나 광고주명</b>을 적어 주세요.</div></li>
         <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
           <div><b>취소 · 수수료 정산</b> — <b>추첨 후 입금 전</b>에 취소하면 <b>납부할 금액이 없습니다</b>(가상계좌는 그대로 소멸). <b>입금 후</b> 취소하면 <b>시청 인지대 3,000원은 시청에 납부된 금액이라 환불되지 않고</b>, 탈부착·관리비 7,700원(부가세 포함)은 <b>게첨 전(수요일 18:00까지) 취소에 한해 환불</b>합니다. 게첨이 시작된 뒤에는 환불하지 않습니다. 본인 사유 취소는 <b>수요일 18:00까지 페널티 없음</b>, 마감 후 미입금·미입고는 <b>협회 강제 취소</b>로 차기 1주 접수 제한이 붙습니다.</div></li>
         <li class="yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
@@ -405,7 +402,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(월 10:00 추첨 · 수 18:00 입고 마감 · 잔여석 접수 상시) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -431,7 +428,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261212r156"></script>
-  <script src="assets/app.js?v=20261212r156"></script>
+<script src="assets/data-excel-seed.js?v=20261216r157"></script>
+  <script src="assets/app.js?v=20261216r157"></script>
 </body>
 </html>

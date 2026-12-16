@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>📦 현수막 입고 | 협회 관리자 · 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261212r156">
+<link rel="stylesheet" href="assets/style.css?v=20261216r157">
 </head>
 <body data-page="admin-deliver">
 <header class="site-header">
@@ -59,10 +59,7 @@
       행사 우선접수
     </a>
     <a class="tab" href="remain.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      미배정 상시접수
-    </a>
-    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      취소분 선착순
+      잔여석 접수
     </a>
     <a class="tab" href="guide-rules.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
       규격·안내
@@ -112,7 +109,7 @@
   <a class="btn sm ghost" href="admin-pay.html">💰 입금 확인</a>
   <a class="btn sm ghost" href="admin-photos.html">📸 게첨사진</a>
 </div>
-<div class="callout info" style="margin-bottom:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><div><b>현수막 입고 확인</b>은 <b>협회직원 · 마스터</b> 화면입니다. <b>본인 또는 대리인이 직접 방문 입고</b>한 현수막만 실명제·규격 검수 후 수령 확인하며, <b>택배 및 광고도매상 입고분은 수령 거부(미입고 처리)</b>합니다.<br><b>설치 구분</b> — 주간 추첨 당첨·공문은 <b>협회 설치</b>, 진행 중 주간 잔여석·명절·연휴·휴가 주간은 <b>직접 설치</b>입니다. 미배정 상시접수는 <b>수요일 18:00까지 입고하면 협회 설치</b>, <b>목요일 이후 입고하면 직접 설치</b>로 표에 표시됩니다.</div></div>
+<div class="callout info" style="margin-bottom:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><div><b>현수막 입고 확인</b>은 <b>협회직원 · 마스터</b> 화면입니다. <b>본인 또는 대리인이 직접 방문 입고</b>한 현수막만 실명제·규격 검수 후 수령 확인하며, <b>택배 및 광고도매상 입고분은 수령 거부(미입고 처리)</b>합니다.<br><b>설치 구분</b> — 주간 추첨 당첨·공문은 <b>협회 설치</b>, 진행 중 주간 잔여석·명절·연휴·휴가 주간은 <b>직접 설치</b>입니다. 잔여석 접수는 <b>목요일 18:00까지 입고하면 협회 설치</b>, <b>그 이후(금요일 이후) 입고하면 직접 설치</b>로 표에 표시됩니다.</div></div>
 <div class="callout warn hidden" id="deliverLocked"></div>
 <div class="panel" id="deliverPanel">
       <div class="admin-head">
@@ -136,10 +133,25 @@
       </div>
       <div class="callout warn" style="margin-bottom:10px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-        <div>입고 마감은 <b>수요일 18:00</b>입니다. 일괄 취소를 실행하면 미입고 당첨 건이 <b>자동 취소(반려 · 사유: 현수막 실물 미제출)</b>되고, 그 매는 차순위 신청자 또는 <b>목요일 선착순 접수</b>로 즉시 전환됩니다. 목요일에 남은 매는 금요일부터 접수가 제한되며 다음 주 회차로 이월됩니다.</div>
+        <div>입고 마감은 <b>수요일 18:00</b>입니다. 일괄 취소를 실행하면 미입고 당첨 건이 <b>자동 취소(반려 · 사유: 현수막 실물 미제출)</b>되고, 그 매는 차순위 신청자 또는 <b>잔여석 접수</b>로 전환됩니다 — 취소마다 다른 <b>랜덤 시각</b>에 자동 공개되며, 아래 <b>⏱ 취소석 오픈 대기</b> 표에서 확인할 수 있습니다.</div>
       </div>
       <div class="chips" id="deliverSortChips" style="margin:0 0 8px"></div>
       <div class="table-wrap" id="deliverTable"></div>
+    </div>
+
+<div class="panel" id="cancelWaitPanel">
+      <div class="admin-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+          ⏱ 취소석 오픈 대기
+        </h3>
+        <span class="sub" id="cancelWaitInfo"></span>
+      </div>
+      <div class="callout info" style="margin-bottom:10px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+        <div>취소로 회수된 자리는 <b>부정 접수 방지를 위해 매번 다른 랜덤 시간</b>이 지난 뒤 <b>잔여석 접수</b>로 자동 공개됩니다 — 개별 취소는 <b>30분~3시간</b>, 수요일 18:00 미입고 일괄 취소분은 <b>목요일 09:00~12:00</b> 사이로 분산됩니다. 18:00 이후 야간 취소는 다음 일과시간(09:00~18:00) 중 랜덤 시각에 열립니다. 오픈 전에는 잔여 면으로 잡히지 않습니다.</div>
+      </div>
+      <div class="table-wrap" id="cancelWaitTable"></div>
     </div>
 </section>
 <button class="to-top" id="btnTop" type="button" hidden>▲ 맨 위로</button>
@@ -177,7 +189,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(월 10:00 추첨 · 수 18:00 입고 마감 · 잔여석 접수 상시) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -203,7 +215,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261212r156"></script>
-  <script src="assets/app.js?v=20261212r156"></script>
+<script src="assets/data-excel-seed.js?v=20261216r157"></script>
+  <script src="assets/app.js?v=20261216r157"></script>
 </body>
 </html>

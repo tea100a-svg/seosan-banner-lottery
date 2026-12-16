@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
-<title>미배정 상시접수 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
+<title>잔여석 접수 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261212r156">
+<link rel="stylesheet" href="assets/style.css?v=20261216r157">
 </head>
 <body data-page="remain">
 <header class="site-header">
@@ -59,10 +59,7 @@
       행사 우선접수
     </a>
     <a class="tab active on" href="remain.html" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      미배정 상시접수
-    </a>
-    <a class="tab" href="first.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
-      취소분 선착순
+      잔여석 접수
     </a>
     <a class="tab" href="guide-rules.html" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5Z"/></svg>
       규격·안내
@@ -89,13 +86,13 @@
 
     <div class="view-head">
       <div>
-        <h2>⚡ 미배정 상시접수</h2>
-        <p id="firstRoundLine">추첨에서 배정되지 않은 잔여 자리를 요일·일과시간 제한 없이 상시 접수합니다.</p>
+        <h2>⚡ 잔여석 접수</h2>
+        <p id="firstRoundLine">추첨에서 배정되지 않은 잔여 자리와 <b>취소로 회수된 자리</b>를 요일·일과시간 제한 없이 상시 접수합니다. 취소 자리는 매번 다른 랜덤 시간이 지난 뒤 자동으로 열립니다.</p>
       </div>
       <span class="badge b-gray" id="fcBadge"><i></i>접수 시간 아님</span>
     </div>
 
-    <!-- 부족 당첨 → 미배정 상시접수 부족분 채우기 안내 (2026-12-04 김재봉 님 지시) -->
+    <!-- 부족 당첨 → 잔여석 접수 부족분 채우기 안내 (2026-12-04 김재봉 님 지시) -->
     <div id="fcShortageNote"></div>
 
     <ol class="stepper" id="fcStepper">
@@ -164,8 +161,8 @@
         <div id="fcLicWrapEl" class="hidden"></div>
         <div class="callout info" id="fcAdjInfo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-          <div><b>미배정 상시접수는 인접 교차로 게시대도 함께 담을 수 있습니다.</b> — 근접 게시대 동시 접수 제한(택1)은 <b>주간 추첨 접수</b>에만 적용됩니다.<br>
-            <span class="sm">단, <b>같은 위치를 나눈 분리 게시대</b>(의료원사거리·의료원담장 / 석지제사거리 양대·증흥 / 세무서사거리 석남·수석 / 테크노밸리 주거·상업지역)는 미배정 상시접수에서도 <b>한 접수에 1곳만</b> 담을 수 있고, 같은 회차에 한쪽이 이미 확정된 광고주는 다른 쪽을 신청할 수 없습니다.</span></div>
+          <div><b>잔여석 접수는 인접 교차로 게시대도 함께 담을 수 있습니다.</b> — 근접 게시대 동시 접수 제한(택1)은 <b>주간 추첨 접수</b>에만 적용됩니다.<br>
+            <span class="sm">단, <b>같은 위치를 나눈 분리 게시대</b>(의료원사거리·의료원담장 / 석지제사거리 양대·증흥 / 세무서사거리 석남·수석 / 테크노밸리 주거·상업지역)는 잔여석 접수에서도 <b>한 접수에 1곳만</b> 담을 수 있고, 같은 회차에 한쪽이 이미 확정된 광고주는 다른 쪽을 신청할 수 없습니다.</span></div>
         </div>
         <div class="divider"></div>
         <label class="check" id="fcAgree1"><input type="checkbox" id="fcChkRule"> <span><b>[필수]</b> 지정게시대 표시 기준을 준수합니다. — 적색·흑색 배경 금지, 타인 비방·허위 내용 없음, 규격 <b>7,100×900mm(880mm 권장)</b> · <b>실명제 박스(200×125mm)</b> 표기 준수</span></label>
@@ -180,7 +177,7 @@
 
       <!-- 2단계 · 접수 창구 · 신청 수량 -->
       <div class="step-body" id="fcStep2">
-        <div class="sect-label">접수 창구 선택 <span>진행 중 주간 잔여석 / 이번 회차 목요일 선착순</span></div>
+        <div class="sect-label">접수 창구 선택 <span>미배정 잔여 자리 + 취소 회수 자리 (랜덤 공개)</span></div>
         <div class="chips" id="fcModeChips" style="margin-bottom:10px"></div>
         <div class="toolbar" style="margin-bottom:12px">
           <div class="chips" id="fcDayChips"></div>
@@ -207,11 +204,8 @@
         <div class="step-notes" id="fcNotes2">
           <div class="callout info">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-            <div><b>🔥 진행 중 주간 잔여석</b> — 협회 일괄 게첨이 끝난 주간의 남은 면을 <b>요일·일과시간 제한 없이</b> 지금 접수합니다. <b>수요일 18:00까지 입고를 마치면 협회가 설치</b>하고, <b>목요일 이후 입고분은 직접 설치</b>하셔야 합니다.</div>
-          </div>
-          <div class="callout info">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
-            <div><b>목요일 선착순</b> — 미입고 회수 면을 목요일 일과시간 <b>09:00 ~ 18:00</b>에만 접수합니다. 금요일은 현장 게첨 준비일로 <b>취소분 선착순 접수를 운영하지 않습니다</b> — 이 화면의 <b>미배정 잔여석은 요일·일과시간 제한 없이 상시 접수</b>할 수 있습니다. 선착순 당첨분은 <b><span data-fcdue="1">금요일 10:00</span>까지 입고</b>해야 합니다 (미입고 시 자동 취소).</div>
+            <div><b>잔여석 접수</b> — 추첨에서 배정되지 않은 잔여 자리와 <b>취소로 회수된 자리</b>를 <b>요일·일과시간 제한 없이</b> 접수합니다. 취소 자리는 부정 접수 방지를 위해 <b>매번 다른 랜덤 시간</b>(개별 30분~3시간 · 수요일 일괄 취소분은 목요일 오전)이 지난 뒤 자동으로 열립니다.<br>
+            <b>설치</b> — <b>목요일 18:00까지 입고하면 협회가 설치</b>하고, <b>그 이후(금요일 이후) 입고는 직접 설치</b>입니다. 이번 주 진행 중 주간의 남은 면은 이미 협회 게첨이 끝나 <b>직접 설치</b>입니다.</div>
           </div>
         </div>
       </div>
@@ -243,7 +237,7 @@
           </div>
           <div class="callout warn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
-            <div><b>풀가림</b>(가로수·잡초 등 시야 가림) 단수는 정기 추첨 접수에서 제외되고 <b>목요일 선착순에서만</b> 안내를 확인하고 담을 수 있습니다 — [풀가림·기타 자리] 버튼으로 고릅니다. <b>인접 게시대 택1 제한</b> 구역은 한 접수에 두 곳을 함께 담을 수 없습니다.</div>
+            <div><b>풀가림</b>(가로수·잡초 등 시야 가림) 단수는 정기 추첨 접수에서 제외되고 <b>잔여석 접수에서만</b> 안내를 확인하고 담을 수 있습니다 — [풀가림·기타 자리] 버튼으로 고릅니다. <b>인접 게시대 택1 제한</b> 구역은 한 접수에 두 곳을 함께 담을 수 없습니다.</div>
           </div>
         </div>
       </div>
@@ -254,7 +248,7 @@
         <div class="summary" id="fcSummary"></div>
         <div class="fee-box">
           <div>
-            <span>선착순 접수 수수료 (1매 · 주간 7일 기준)</span>
+            <span>잔여석 접수 수수료 (1매 · 주간 7일 기준)</span>
             <b id="fcFeeTotal">10,700원</b>
             <div class="fee-lines" id="fcFeeLines"></div>
           </div>
@@ -315,7 +309,7 @@
       업무시간 평일 09:00 ~ 18:00 (점심 12:00 ~ 13:00)
     </div>
     <div class="links">
-      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(목 선착순·금 마감) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
+      <span>현수막 지정게시대 통합관리 시스템 · 주간 운영(월 10:00 추첨 · 수 18:00 입고 마감 · 잔여석 접수 상시) · 서산시 지정게시대 일반 77개소(575면) + 공문전용·정치행정 32개소(32면) = 전체 109개소(607면)</span>
       <span>·</span>
       <span>운영 시스템 v1.5</span>
       <span>·</span>
@@ -341,7 +335,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261212r156"></script>
-  <script src="assets/app.js?v=20261212r156"></script>
+<script src="assets/data-excel-seed.js?v=20261216r157"></script>
+  <script src="assets/app.js?v=20261216r157"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@
      · 탭·서브탭은 실제 <a href> 이동이므로 location.pathname 이 바뀐다. */
   var PAGE = (document.body && document.body.getAttribute('data-page')) || 'home';
   /* r142 — 첫 화면(index.html)과 게시대 현황(status.html)을 분리. 현황 렌더는 status 페이지만. */
-  var PAGE_HREF = { home: 'index.html', status: 'status.html', 'board-schedule': 'board-schedule.html', apply: 'apply.html', 'apply-event': 'apply-event.html', first: 'first.html', remain: 'remain.html',
+  var PAGE_HREF = { home: 'index.html', status: 'status.html', 'board-schedule': 'board-schedule.html', apply: 'apply.html', 'apply-event': 'apply-event.html', first: 'remain.html', remain: 'remain.html',
     guide: 'guide.html', members: 'members.html', mypage: 'mypage.html', admin: 'admin-draw.html' };
   var ADMIN_PAGES = ['admin-draw', 'admin-review', 'admin-event', 'admin-official', 'admin-official-review',
     'admin-political', 'admin-loc',
@@ -32,7 +32,7 @@
   /* ── 주간 운영 규칙 ────────────────────────────────────────────
      · 월 10:00 : 정기 전산 추첨 · 당첨자 가상계좌 발급
      · 수 18:00 : 현수막 실물 입고 마감 (미입고 시 자동 취소·반려)
-     · 목       : 미입고 잔여석 실시간 선착순 접수 (09:00~18:00 일과시간)
+     · 목       : 미입고 잔여석 실시간 잔여석 접수 (09:00~18:00 일과시간)
      · 금       : 잔여석 접수 제한 (현수막 분류·게첨 준비일)
      · **다음 주 월요일** : 현장 게첨 · 게시 시작 (월~일 1주일 게시)
 
@@ -47,7 +47,7 @@
     open: '2026-11-30', close: '2026-12-06',          // 접수 상시 · 추첨 전날(일) 24:00 마감
     drawDate: '2026-12-07', drawTime: '10:00',        // 월요일 10:00 추첨 + 가상계좌 발급
     deliverBy: '2026-12-09', deliverTime: '18:00',    // 수요일 18:00 현수막 실물 입고 마감
-    firstComeDate: '2026-12-10',                     // 목요일 선착순 접수 (하루)
+    firstComeDate: '2026-12-10',                     // 잔여석 접수 (하루)
     cutoffDate: '2026-12-11',                        // 금요일 잔여석 접수 제한
     postStart: '2026-12-14', postEnd: '2026-12-20',  // ★ 추첨 **다음 주** 월요일 게첨 · 월~일 1주일
     periodStart: '2026-12-14', periodEnd: '2026-12-20'
@@ -331,7 +331,7 @@
   /* ── 게시동 우선순위 (김재봉 님 지시 2026-11-21) ────────────────────────────
      · 오토밸리입구 : B동(B1~B5) 우선 → B동이 다 차면 A동(A1~A5). 'A동 비추천'
      · 테크노밸리   : C동 → A동 우선 → C·A가 다 차면 B동. 'B동 비선호'
-     · 위치 무관·공문·추첨·선착순이 모두 같은 순서를 따르고, 화면에는 안내 배지를 답니다. */
+     · 위치 무관·공문·추첨·잔여석이 모두 같은 순서를 따르고, 화면에는 안내 배지를 답니다. */
   var DONG_PRIORITY = { '오토밸리입구': ['B', 'A'], '테크노밸리 주거지역': ['C', 'A'] };
   function dongPriorityOf(p) {
     if (!p) return null;
@@ -449,7 +449,7 @@
      · 3단계 접수: 같은 지망 안에서 두 곳을 함께 선택할 수 없습니다.
      · 제출: 같은 지망에 충돌 쌍이 들어 있으면 2차 검증에서 차단합니다.
      · 추첨: 같은 광고주가 한 회차에 충돌하는 두 게시대에 동시 배정되지 않습니다.
-     · 목요일 선착순: 이번 회차에 한 곳이 확정된 광고주는 다른 한 곳을 신청할 수 없습니다.
+     · 잔여석 접수: 이번 회차에 한 곳이 확정된 광고주는 다른 한 곳을 신청할 수 없습니다.
      · 미배정 상시접수(remain.html): 인접 교차로(①~⑭)는 함께 담을 수 있지만,
        **같은 위치를 나눈 분리 게시대(⑮ 의료원 · ⑯ 석지제 · ⑰ 세무서사거리 · ⑱ 테크노밸리)**는 한 접수에 1곳만 담을 수 있고
        이미 한쪽이 확정된 광고주는 다른 쪽을 담거나 제출할 수 없습니다. (2026-12-04 김재봉 님 지시 · r126에서 ⑱ 추가)
@@ -536,7 +536,7 @@
     }
     return out;
   }
-  /* 이번 회차에 광고주가 이미 확정(당첨·선착순)한 게시대 ID */
+  /* 이번 회차에 광고주가 이미 확정(당첨·잔여석)한 게시대 ID */
   function confirmedPlacesOfAdv(adv) {
     var out = [];
     db.apps.forEach(function (a) {
@@ -548,7 +548,7 @@
     });
     return out;
   }
-  /* 목요일 선착순 — 이번 회차 확정 게시대와 택1 충돌하는지 */
+  /* 잔여석 접수 — 이번 회차 확정 게시대와 택1 충돌하는지 */
   function adjFirstComeBlock(adv, pid) {
     return adjConflictIn(pid, confirmedPlacesOfAdv(adv));
   }
@@ -567,7 +567,7 @@
     if (p.baseName && p.baseName !== p.name) out.push(p.baseName);
     return out;
   }
-  /* 이번 게첨 주(wk)에 광고주가 이미 확정(당첨·선착순·게시중)한 게시대 — 미배정 상시접수용 */
+  /* 이번 게첨 주(wk)에 광고주가 이미 확정(당첨·잔여석·게시중)한 게시대 — 미배정 상시접수용 */
   function confirmedPlacesOfAdvWeek(adv, wk) {
     var out = [];
     if (!adv || !String(adv.name || '').trim()) return out;
@@ -855,7 +855,7 @@
 
   /* ── 공문전용·정치행정 게시대 32개소(공문전용 저단 30 + 정치행정 2) (관리자 전용 · 2026-11-21 김재봉 님 PDF) ─────
      · 시청 공문 현수막만 배정하는 저단 게시대입니다.
-     · 일반 화면(게시대 현황·주간 추첨 접수·목요일 선착순·통계 77개소)에는 절대 노출하지 않고,
+     · 일반 화면(게시대 현황·주간 추첨 접수·잔여석 접수·통계 77개소)에는 절대 노출하지 않고,
        관리자 모드의 ‘시청 공문 현수막 우선 접수’·‘현장 게첨 작업지시서’에서만 보입니다. */
   var LOW_BOARD_RAW = [
     ['월', '저)국가데이터처(통계청)', '서산-저단-13', '서산시 석림동 794', '국가데이터처 입구'],
@@ -916,7 +916,7 @@
     return null;
   }
   /* ── 게시대 구분 (김재봉 님 2026-11-28 지시: 게시대현황·게시현황에 정치행정·공문전용 추가) ──
-     · normal    = 일반 지정게시대(카드 81장 = 위치 기준 77개소·575면) — 주간 추첨·상시·선착순 접수 대상
+     · normal    = 일반 지정게시대(카드 81장 = 위치 기준 77개소·575면) — 주간 추첨·상시·잔여석 접수 대상
      · official  = 공문전용 저단게시대(저) … 30개소) — 시청 공문 현수막만 배정
      · political = 정치행정 게시대(정치행정) … 2개소) — 정치행정 현수막만 배정(정치행정승인팀 승인) */
   function boardKindOf(p) {
@@ -1247,7 +1247,7 @@
 
   /* ── 시연용 지난 회차 추첨 결과 (2026-11-23 김재봉 님 지시) ────────────────────
      "시연데이터에 11월 1,2,3 주차도 임의로 추첨된 결과 반영해줘"
-     · 회차(게첨 주)마다 **전주 월요일 10:00 추첨 → 수 18:00 입고 → 목 선착순 → 월요일 게첨**
+     · 회차(게첨 주)마다 **전주 월요일 10:00 추첨 → 수 18:00 입고 → 목 잔여석 → 월요일 게첨**
        11월 1주차 11.02~11.08 (추첨 10.26) · 2주차 11.09~11.15 (추첨 11.02)
        11월 3주차 11.16~11.22 (추첨 11.09) · 4주차 11.23~11.29 (추첨 11.16 · 이번 주 게첨)
      · 1~3주차는 게시가 끝나 '게시종료', 4주차는 이번 주 게첨이라 '게시중'으로 둔다.
@@ -4209,7 +4209,7 @@
      **다음 주차(+7일)** 로 넘어가고, 저장값(db.roundStart)으로 다시 열어도 전환된 회차에서 시작한다.
      · 주간 규칙(월 10:00 추첨 → 다음 주 월요일 게첨)에서 모든 날짜가 게첨 주 하나로 파생된다.
      · 접수 시작 = 게첨 2주 전 월요일 / 마감 = 추첨 전날(일) 24:00 / 추첨 = 게첨 전주 월 10:00
-     · 입고 마감 = 추첨 +2일(수) 18:00 / 선착순 = 목 / 잔여석 접수 제한 = 금 */
+     · 입고 마감 = 추첨 +2일(수) 18:00 / 잔여석 = 목 / 잔여석 접수 제한 = 금 */
   var ROUND_ANCHOR = { start: '2026-12-14', id: '2026-W49' };   /* id 계산 기준 회차 */
   function weekMajorMonth(s) {
     var cnt = {}, best = '', bn = 0;
@@ -4310,9 +4310,9 @@
   function resetCurToSeed() { var k; for (k in CUR_SEED) { if (Object.prototype.hasOwnProperty.call(CUR_SEED, k)) CUR[k] = CUR_SEED[k]; } return CUR; }
   /* 지금 접수를 받고 있는 게첨 주 — 오늘 + 2주 (오늘이 그 주 접수 창 안에 있다) */
   function applyOpenWeek() { return addDays(weekStartOf(getNowISO()), 14); }
-  /* 이번 주에 추첨·입고·취소분 선착순이 돌아가는 게첨 주 = 오늘 + 1주
-     (월 10:00 추첨 → 수 18:00 입고 → 목 선착순 → 다음 주 월요일 게첨)
-     · 취소분 선착순(first.html)·입고 마감은 이 주를 기준으로 한다 (r146) */
+  /* 이번 주에 추첨·입고·취소 자리 잔여석이 돌아가는 게첨 주 = 오늘 + 1주
+     (월 10:00 추첨 → 수 18:00 입고 → 목 잔여석 → 다음 주 월요일 게첨)
+     · 취소 자리 잔여석(first.html)·입고 마감은 이 주를 기준으로 한다 (r146) */
   function processWeek() { return addDays(weekStartOf(CUR.start), 7); }
   function processRound() { return buildRound(processWeek()); }
   function drawTimeMinutes() {
@@ -4541,8 +4541,8 @@
   }
   /* ── 목요일 공휴일 예외 (2026-11-23 김재봉 님 지시) ──────────────────────
      "목요일이 공휴일일 경우 취소접수는 금요일로 변경하고 현수막 입고는 금요일 14시로"
-     · 이번 회차 목요일(ROUND.firstComeDate, 선착순 접수일)이 법정공휴일이면
-       취소분 선착순 → **금요일 09:00~18:00**, 선착순분 현수막 입고 마감 → **금요일 14:00**
+     · 이번 회차 목요일(ROUND.firstComeDate, 잔여석 접수일)이 법정공휴일이면
+       취소 자리 잔여석 → **금요일 09:00~18:00**, 잔여석분 현수막 입고 마감 → **금요일 14:00**
      · 실제 법정공휴일 목록 + 상단 시연 바의 '목요일 공휴일' 토글로 시연 즉시 전환 */
   var THU_HOLIDAY_KEY = 'seosan-thu-holiday';
   var KR_HOLIDAYS = {
@@ -4566,7 +4566,7 @@
   function isThuHoliday() { return thuHolidayToggle() || !!holidayNameOf(ROUND.firstComeDate); }
   function isThuHolidayWeek() { return isThuHoliday(); }
   function thuHolidayLabel() { return holidayNameOf(ROUND.firstComeDate) || '공휴일(시연)'; }
-  /* 취소분 선착순이 열리는 요일 — 평시 목요일(4) · 목요일 공휴일이면 금요일(5) */
+  /* 취소 자리 잔여석이 열리는 요일 — 평시 목요일(4) · 목요일 공휴일이면 금요일(5) */
   function fcOpenDow() { return isThuHoliday() ? 5 : 4; }
   function fcOpenDayName() { return isThuHoliday() ? '금요일' : '목요일'; }
   function fcIsOpenDay(now) { return (now || getNow()).getDay() === fcOpenDow(); }
@@ -4574,7 +4574,7 @@
 
   /* ── 시연용 현재 날짜/시각 변경기 (2026-11-23 김재봉 님 지시) ─────────────
      · 상단 시연 바에서 기준일을 고르면 저장(localStorage)되고,
-       요일 판별(주간 타임라인 강조·목요일 선착순 노출·입고/접수 제한)이 모두 이 날짜를 따른다. */
+       요일 판별(주간 타임라인 강조·잔여석 접수 노출·입고/접수 제한)이 모두 이 날짜를 따른다. */
   /* ── 시연 모드 (r128 · 2026-12-04) ──────────────────────────────────
      · 샘플·테스트 버튼(.demo-only)은 민원인 기본 화면에서 숨기고, 하단 🛠️ 시연·테스트 도구의
        [시연 모드] 스위치를 켜면 다시 보인다 (기존 시연·테스트 기능은 그대로 유지). */
@@ -4749,7 +4749,7 @@
         }).join('') +
         '<button type="button" class="dn-btn" data-demodow="" title="실제 오늘로">오늘</button></span>' +
         '<button type="button" class="dn-btn dn-holy' + (isThuHoliday() ? ' on' : '') + '" data-thuholy="1" ' +
-        'title="이번 주 목요일을 공휴일로 보고 취소분 선착순(금요일)·입고 마감(금요일 14:00) 변경을 시연합니다">' +
+        'title="이번 주 목요일을 공휴일로 보고 공휴일 안내 팝업을 시연합니다 (잔여석 접수·랜덤 오픈은 공휴일과 무관)">' +
         '🗓️ 목요일 공휴일 ' + (isThuHoliday() ? 'ON' : 'OFF') + '</button>' +
         '<span class="dn-now" id="demoNowTxt"></span>';
       host.appendChild(box);
@@ -4770,7 +4770,7 @@
     if (document.getElementById('demoNowTime')) document.getElementById('demoNowTime').value = demoNowTime() || '10:00';
     if (document.getElementById('demoNowTxt')) {
       document.getElementById('demoNowTxt').textContent = ' = ' + WEEK_DAYS[d.getDay()] + '요일' + (demoNowISO() ? '' : ' (실제 오늘)') +
-        (isThuHoliday() ? ' · 🗓️ 목요일 공휴일 → 취소분 ' + fcOpenDayName() + ' · 입고 ' + FC_DELIVER.time : '');
+        (isThuHoliday() ? ' · 🗓️ 목요일 공휴일 (잔여석 접수는 그대로 운영)' : '');
     }
   }
   /* 📅 시연 기준일 달력 팝업 (2026-11-23 김재봉 님 지시 "시연 기준일도 달력 클릭하게 만들어줘") */
@@ -4799,7 +4799,7 @@
         return '<span class="' + (i === 0 ? 'sun' : (i === 6 ? 'sat' : '')) + '">' + x + '</span>';
       }).join('') + '</div>' +
       '<div class="dc-grid">' + cells.join('') + '</div>' +
-      '<div class="dc-note">날짜를 누르면 그 날짜로 <b>시연 기준일</b>이 바뀝니다 — 요일 판별·취소분 선착순·입고 마감이 함께 바뀝니다.</div>' +
+      '<div class="dc-note">날짜를 누르면 그 날짜로 <b>시연 기준일</b>이 바뀝니다 — 요일 판별·취소 자리 잔여석·입고 마감이 함께 바뀝니다.</div>' +
       '</div>';
   }
   function openDemoCal(ym) {
@@ -4824,8 +4824,8 @@
     if (!force && !holidayNoticeActive()) return false;
     openModal({
       title: '📢 [공휴일 일정 안내]',
-      sub: '이번 주 목요일이 공휴일입니다 — 일정 변경 안내',
-      body: '<div class="notice-body"><p>📢 <b>[공휴일 일정 안내]</b> 이번 주 목요일이 공휴일인 관계로 <b>취소분 선착순 접수는 금요일(09:00~18:00)</b>로, <b>현수막 입고 마감은 ' + esc(fcDueTxt()) + '까지</b>로 변경됩니다.</p>' +
+      sub: '이번 주 목요일이 공휴일입니다 — 일정 안내',
+      body: '<div class="notice-body"><p>📢 <b>[공휴일 일정 안내]</b> 이번 주 목요일이 공휴일입니다. <b>취소 자리 잔여석 오픈과 잔여석 접수는 공휴일과 관계없이 24시간 운영</b>되며, <b>현수막 입고 마감(목요일 18:00)</b>은 그대로입니다. 협회 사무국 휴무로 입고·검인은 다음 일과일로 미뤄질 수 있습니다.</p>' +
         '<p>대상 주차 — ' + esc(ROUND.label) + ' · 공휴일 사유 — ' + esc(thuHolidayLabel()) + ' (' + esc(dfmt(ROUND.firstComeDate)) + ')</p></div>',
       foot: '<label class="notice-hide" for="holidayNoticeHide"><input type="checkbox" id="holidayNoticeHide"><span>오늘 하루 보지 않기</span></label>' +
         '<button class="btn primary" id="btnHolidayOk" type="button">확인</button>',
@@ -4839,41 +4839,29 @@
     });
     return true;
   }
-  /* 🔥 취소분 선착순은 접수일(평시 목요일 · 목요일 공휴일이면 금요일)에만 상단 메뉴에 노출 */
-  function firstNavAllowed() { return fcIsOpenDay(); }
+  /* r157 — 목요일 하루 잔여석 접수 창구를 없앴으므로 메뉴 노출을 요일로 가리지 않는다.
+     이 함수는 남아 있는 안내문(잔여석 접수 페이지 설명·이용안내 목요일 칸)을 현재 회차에 맞춰 다시 쓰는 역할만 한다. */
+  function firstNavAllowed() { return true; }
   function applyFirstNavVisibility() {
-    var on = firstNavAllowed();
+    /* 옛 first.html 링크가 남아 있어도 숨기지 않는다 — 페이지 자체가 remain.html 로 넘긴다 */
     $$('nav.site-nav a[href="first.html"], #mobileTabbar a[href="first.html"]').forEach(function (a) {
-      a.classList.toggle('hidden', !on);
-      a.setAttribute('aria-hidden', on ? 'false' : 'true');
+      a.classList.add('hidden');
+      a.setAttribute('aria-hidden', 'true');
     });
-    /* first.html — 오늘 접수 창구가 닫혔을 때의 안내문도 요일·공휴일에 맞춰 다시 쓴다 */
     var nd = $('#firstDayNotice');
-    if (nd) {
-      nd.classList.toggle('hidden', on);
-      nd.innerHTML = IC.alert + '<div><b>' + (isThuHoliday()
-        ? '📢 이번 주 목요일은 공휴일(' + esc(thuHolidayLabel()) + ')입니다 — 취소분 선착순 접수는 금요일(09:00~18:00)에 진행합니다.'
-        : '🔥 취소분 선착순 접수는 매주 목요일 09:00~18:00에만 열립니다.') + '</b><br>' +
-        '수요일 18:00까지 입금·입고되지 않은 <b>취소분(회수 면)만</b> 접수합니다. 오늘은 ' + fcOpenDayName() + '이 아니어서 접수 창구가 닫혀 있습니다.<br>' +
-        (isThuHoliday() ? '선착순 당첨분 현수막 입고 마감은 <b>' + fcDueTxt() + '</b>입니다.<br>' : '') +
-        '<span class="sm">하단 <b>🛠️ 시연·테스트 도구</b>의 <b>📅 시연 기준일</b>을 ' + fcOpenDayName() + josaRo(fcOpenDayName()) + ' 바꾸면 바로 체험할 수 있습니다.</span>' +
-        '<div style="margin-top:8px"><button class="btn sm primary" type="button" data-demodow="' + fcOpenDow() + '">' + fcOpenDayName() + '로 전환</button>' +
-        ' <a class="btn sm ghost" href="remain.html">⚡ 미배정 상시접수로 이동</a></div></div>';
-    }
+    if (nd) nd.classList.add('hidden');
     var line = $('#firstRoundLine');
     if (line) {
-      line.innerHTML = esc(ROUND.label) + '(' + esc(dstr(ROUND.postStart)) + '~' + esc(dstr(ROUND.postEnd)) + ') 게시분 · 미입고 회수 면을 <b>' +
-        fcOpenDayName() + ' 일과시간(09:00~18:00)</b>에만 선착순으로 접수합니다.' +
-        (isThuHoliday() ? ' — 이번 주 목요일은 <b>공휴일(' + esc(thuHolidayLabel()) + ')</b>이라 <b>금요일</b>로 변경되었습니다. 입고 마감 <b>' + esc(fcDueTxt()) + '</b>.' : '');
+      line.innerHTML = '추첨에서 배정되지 않은 잔여 자리와 <b>취소로 회수된 자리</b>를 <b>요일·일과시간 제한 없이</b> 상시 접수합니다. ' +
+        '취소 자리는 부정 접수 방지를 위해 <b>매번 다른 랜덤 시간</b>이 지난 뒤 자동으로 열립니다.';
     }
-    /* guide-rules — 목요일 공휴일 주간에는 주간 일정표도 금요일로 바뀐다 */
+    /* guide-rules — 목요일 칸: 취소 자리 랜덤 공개 + 목 18:00 입고 마감 */
     var gp = $('#guideFirstProc');
     if (gp) {
-      gp.innerHTML = isThuHoliday()
-        ? '<span class="n wide">금</span><div><b>미입고 잔여석 실시간 선착순 접수 (목요일 공휴일 → 금요일)</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>' + esc(fcDueTxt()) + '까지 입고</b>(미입고 자동 취소)</span></div>'
-        : '<span class="n wide">목</span><div><b>미입고 잔여석 실시간 선착순 접수</b><span>일과시간 <b>09:00 ~ 18:00</b>에만 운영 · 누르는 즉시 확정 · 당첨분은 <b>' + esc(fcDueTxt()) + '까지 입고</b>(미입고 자동 취소)</span></div>';
+      gp.innerHTML = '<span class="n wide">목</span><div><b>취소 자리 랜덤 공개 · 현수막 입고 마감 18:00</b>' +
+        '<span>취소 자리는 매번 다른 랜덤 시간(30분~3시간)이 지난 뒤 잔여석 접수로 열립니다 · <b>목요일 18:00까지 입고하면 협회 설치</b>, 그 이후 입고는 직접 설치</span></div>';
     }
-    return on;
+    return true;
   }
 
   function todayISO() { return getNowISO(); }
@@ -4934,8 +4922,8 @@
     var items = [
       { k: 'draw', d: '월요일 ' + w.drawTime, b: '전산 추첨', s: dstr(w.drawDate) },
       { k: 'due', d: '수요일 ' + w.deliverTime, b: '입고 마감', s: dstr(w.deliverBy) },
-      { k: 'first', d: fcOpenDayName() + ' 09:00~18:00', b: '잔여 선착순', s: dstr(isThuHoliday() ? addDays(w.firstCome, 1) : w.firstCome) + ' · 입고 금 ' + dstr(FC_DELIVER.date) + ' ' + FC_DELIVER.time },
-      { k: 'off', d: '금요일', b: '취소분 선착순 제한', s: dstr(w.cutoff) },
+      { k: 'first', d: '목요일 18:00까지', b: '취소 자리 랜덤 공개', s: '취소마다 다른 시각 · 입고 시 협회 설치' },
+      { k: 'off', d: '상시', b: '잔여석 접수', s: '목 18:00 이후 입고는 직접 설치' },
       { k: 'post', d: '월요일', b: '게첨 시작', s: dstr(w.start) }
     ];
     return '<div class="wk-ops">' + items.map(function (it) {
@@ -5347,7 +5335,7 @@
     audit('게시대', id + ' ' + name + ' 신규 등록 — ' + dong + ' · ' + day + '요일 설치 · ' + rows + '열 × ' + boards + '대 = ' + cap + '면');
     save();
     refreshPlaces();
-    toast('게시대 추가 — ' + name + ' (' + dong + ' · ' + day + '요일 · ' + cap + '면) · 현황·3단계·추첨·선착순·공문·작업지시서에 바로 반영됩니다.');
+    toast('게시대 추가 — ' + name + ' (' + dong + ' · ' + day + '요일 · ' + cap + '면) · 현황·3단계·추첨·잔여석·공문·작업지시서에 바로 반영됩니다.');
     return place;
   }
   function removePlace(pid) {
@@ -5386,7 +5374,7 @@
     var warn = (nWeek || off)
       ? '<div class="callout warn" style="margin-bottom:12px">' + IC.alert + '<div>이 게시대에 <b>이번 주 접수 ' + nWeek + '건</b>' +
         (off ? ' · <b>공문 사전 배정 ' + off + '면</b>' : '') + '이 걸려 있습니다. 삭제하면 접수 선택·공문 배정에서 함께 빠지고 <b>이번 회차 추첨 대상에서도 제외</b>됩니다.</div></div>'
-      : '<div class="callout info" style="margin-bottom:12px">' + IC.info + '<div>이번 주 접수·공문 배정이 없는 게시대입니다. 삭제하면 현황·3단계·추첨·선착순 목록에서 즉시 빠집니다.</div></div>';
+      : '<div class="callout info" style="margin-bottom:12px">' + IC.info + '<div>이번 주 접수·공문 배정이 없는 게시대입니다. 삭제하면 현황·3단계·추첨·잔여석 목록에서 즉시 빠집니다.</div></div>';
     openModal({
       title: '게시대 삭제', sub: p.name + ' · ' + p.dong,
       body: warn + '<div class="summary"><dl><dt>게시대</dt><dd>' + esc(p.name) + '</dd>' +
@@ -5499,7 +5487,7 @@
      · 공문 우선배정·이번 회차 확정분은 앞 단부터 자리를 차지하고, 추첨·작업지시서·현황 격자가
        모두 같은 slotPlan() 을 쓰기 때문에 어느 화면에서나 같은 자리로 나옵니다. */
   var SLOT_LETTERS = 'ABCDEFG';
-  var SEAT_STATUS = ['입고대기', '입고완료', '게시중', '선착순확정'];
+  var SEAT_STATUS = ['입고대기', '입고완료', '게시중', '잔여석확정'];
   function hasColTiers(p) { return !!(p && p.colTiers && p.colTiers.length); }
   /* 동별 단수 배열 — colTiers 가 없으면 모든 동이 같은 단수(rows) */
   function slotTiersOf(p) {
@@ -5604,11 +5592,11 @@
     });
     return n;
   }
-  /* 풀가림 단수인가 — 목요일 선착순에서만 '풀가림 안내' 확인 후 선택할 수 있다 */
+  /* 풀가림 단수인가 — 잔여석 접수에서만 '풀가림 안내' 확인 후 선택할 수 있다 */
   function slotIsCover(p, code) { return slotFlagOf(p, code) === 'cover'; }
   /* ── 기타사유 (김재봉 님 지시 2026-11-22 "고장 풀가림 기타사유도 추가") ─────────────
      · 관리자가 단수마다 사유 글을 직접 적습니다 (예: 도로공사로 일시 접근 제한).
-     · mode 'block' = 접수 제한 — 추첨·3단계·선착순 어디에도 배정되지 않습니다.
+     · mode 'block' = 접수 제한 — 추첨·3단계·잔여석 어디에도 배정되지 않습니다.
      · mode 'warn'  = 안내 후 선택 가능 — 고객이 사유 팝업을 확인해야 지정·예약할 수 있습니다. */
   function slotNoteOf(p, code) {
     if (!p || !p.slotNotes) return null;
@@ -5691,7 +5679,7 @@
       else { delete p.slotFlags[c]; if (p.slotNotes) delete p.slotNotes[c]; }
     });
     /* 전체 고장(수리중) 게시대에서 일부 층·단수를 정상으로 풀면
-       → 전체 고장 잠금을 자동 해제하고, 나머지 칸은 고장으로 남겨 해제한 칸만 접수·추첨·선착순에 씁니다. */
+       → 전체 고장 잠금을 자동 해제하고, 나머지 칸은 고장으로 남겨 해제한 칸만 접수·추첨·잔여석에 씁니다. */
     if (wholeBroken && !flag) {
       /* 이번에 정상으로 푼 칸만 열고, 나머지 칸은 전부 고장으로 표시한다 */
       var open = codes.filter(function (c) { return slotValid(p, c); });
@@ -5705,7 +5693,7 @@
     }
     var list = codes.filter(function (c) { return slotValid(p, c); });
     audit('게시대', p.id + ' ' + p.name + ' — ' + (list.join('·') || '—') + ' ' +
-      (flag ? (SLOT_FLAG_LABEL[flag] || flag) + ' 지정 (해당 단수 접수·추첨·선착순 배정 제외)' : '정상 복구'));
+      (flag ? (SLOT_FLAG_LABEL[flag] || flag) + ' 지정 (해당 단수 접수·추첨·잔여석 배정 제외)' : '정상 복구'));
     persistLowSlots(p);
     save();
     refreshPlaces();
@@ -5773,11 +5761,13 @@
   function slotPlan(pid, week) {
     var wk0 = weekStartOf(week || activeWeekStart());
     var ck = String(pid) + '|' + wk0;
-    if (SEAT_PLAN_CACHE[ck]) return SEAT_PLAN_CACHE[ck];
+    /* r157 — 회수 면마다 오픈 시각이 달라 분 단위로 다시 계산한다(캐시는 같은 분 안에서만) */
+    var minute = stampNow();
+    if (SEAT_PLAN_CACHE[ck] && SEAT_PLAN_CACHE[ck].minute === minute) return SEAT_PLAN_CACHE[ck];
     var p = boardById(pid);
     var wk = wk0;
     var codes = slotCodeListOf(p);
-    var o = { p: p, week: wk, codes: codes, post: {}, remove: {}, free: [], count: { official: 0, app: 0, lock: 0 } };
+    var o = { p: p, week: wk, codes: codes, post: {}, remove: {}, free: [], minute: minute, count: { official: 0, app: 0, lock: 0 } };
     if (!p) return o;
     /* 고장·설치불가 단수만 빈 자리에서 제외 — 풀가림은 '확인 후 선택' 가능한 자리로 남긴다 */
     var order = slotOrderOf(p);
@@ -5809,7 +5799,7 @@
       if (ca !== cb) return ca - cb;
       return order.indexOf(a) - order.indexOf(b);
     });
-    /* 2) 그 주 확정(당첨·선착순) — 지정 슬롯 우선, 없으면 앞 빈 자리 */
+    /* 2) 그 주 확정(당첨·잔여석) — 지정 슬롯 우선, 없으면 앞 빈 자리 */
     db.apps.forEach(function (a) {
       if (!a || weekStartOf(a.start || ROUND.postStart) !== wk || SEAT_STATUS.indexOf(a.status) < 0) return;
       awardedPlacesOf(a).forEach(function (pl) {
@@ -5821,14 +5811,14 @@
         o.count.app += 1;
       });
     });
-    /* 2-b) 취소·회수분 잠금 (r151) — 그 주 회수분은 목요일 09:00 선착순 창구가 열리기 전까지
-          '점유'로 잡아 두어 미배정 상시접수(remain)·현황 잔여로 새지 않게 한다.
-          창구가 열린 뒤에는 잔여로 풀리고, 실제 판매(선착순확정)만 자리를 채운다. */
-    if (cancelLockOn(wk)) {
-      var lockN = reclaimCountOf(pid, wk);
+    /* 2-b) 취소·회수분 잠금 (r151 → r157) — 그 주 회수분 중 **오픈 시각이 아직 안 온 면**을
+          '점유'로 잡아 두어 잔여석 접수(remain)·현황 잔여로 새지 않게 한다.
+          오픈 시각이 지나면 자동으로 빠져 잔여석 접수로 넘어가고, 실제 판매(잔여석확정)만 자리를 채운다. */
+    var lockN = reclaimLockedCountOf(pid, wk);
+    if (lockN > 0) {
       while (lockN > 0 && free.length) {
         var lc = free[0]; take(lc);
-        o.post[lc] = { kind: 'lock', slot: lc };
+        o.post[lc] = { kind: 'lock', slot: lc, at: reclaimNextAt(pid, wk) };
         o.count.lock += 1;
         lockN -= 1;
       }
@@ -5901,8 +5891,8 @@
         return;
       }
       if (flag === 'cover') {
-        /* 풀가림 — 정기 추첨 접수에서는 선택할 수 없다 (목요일 잔여석 선착순으로만 접수) */
-        map[s.code] = { k: 'cover', label: '풀가림 · 목요일 선착순만 선택' + (slotReasonOf(p, s.code) ? ' · ' + slotReasonOf(p, s.code) : ''), off: true, flag: flag, cover: true, reason: slotReasonOf(p, s.code), rivals: rivalCount(p.id, s.code, wk) };
+        /* 풀가림 — 정기 추첨 접수에서는 선택할 수 없다 (잔여석 접수로만 접수) */
+        map[s.code] = { k: 'cover', label: '풀가림 · 잔여석 접수만 선택' + (slotReasonOf(p, s.code) ? ' · ' + slotReasonOf(p, s.code) : ''), off: true, flag: flag, cover: true, reason: slotReasonOf(p, s.code), rivals: rivalCount(p.id, s.code, wk) };
         return;
       }
       if (flag === 'other') {
@@ -5914,7 +5904,7 @@
       }
       if (it && it.kind === 'official') { map[s.code] = { k: 'official', label: '공문 우선배정', off: true, item: it,
         copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return; }
-      if (it && it.kind === 'lock') { map[s.code] = { k: 'locked', label: '취소 회수 · 목요일 09:00 공개', off: true, item: it }; return; }
+      if (it && it.kind === 'lock') { map[s.code] = { k: 'locked', label: '취소 회수 · 랜덤 공개 대기', off: true, item: it }; return; }
       if (it && it.kind === 'app') { map[s.code] = { k: 'confirmed', label: '이번 회차 확정', off: true, item: it,
         copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return; }
       if (usable > 0) { usable -= 1; map[s.code] = { k: 'free', label: '빈 칸 (가능)', off: false, rivals: rivalCount(p.id, s.code, wk) }; return; }
@@ -6032,7 +6022,7 @@
       '<div class="sm-grid">' + head + body + '</div>' +
       '<div class="sm-legend"><span><i class="free"></i>빈 칸(가능)</span><span><i class="official"></i>공문 우선배정</span>' +
       '<span><i class="confirmed"></i>이번 회차 확정</span><span><i class="inuse"></i>현재 게시 중(차주 자리)</span>' +
-      '<span><i class="fault"></i>고장(단수)</span><span><i class="cover"></i>풀가림(단수·목요일 선착순)</span><span><i class="uninstall"></i>설치불가(단수)</span><span><i class="other"></i>기타사유(단수)</span>' +
+      '<span><i class="fault"></i>고장(단수)</span><span><i class="cover"></i>풀가림(단수·잔여석 접수)</span><span><i class="uninstall"></i>설치불가(단수)</span><span><i class="other"></i>기타사유(단수)</span>' +
       '<span><i class="broken"></i>고장·수리중</span></div></div>';
   }
   /* 3단계 선택칩 안의 세부 위치 버튼 (누르면 동 선택 팝업 → 단수 선택 팝업) */
@@ -6166,7 +6156,7 @@
       var isOn = (cur === s.code);
       /* 공문 배정·이번 회차 확정된 단 — "이번 회차 확정" 대신 현수막 광고문구만 간략히 보여 준다 */
       var isAssigned = (st.k === 'official' || st.k === 'confirmed');
-      var meta = isOn ? '✓ 선택됨' : (isCover ? '풀가림 (목요일 선착순 전용)' : (isAssigned ? '배정 완료' : (st.off ? (st.label || '선택 불가') : (st.rivals ? '경합 ' + st.rivals + '건 · 선택 가능' : '선택 가능'))));
+      var meta = isOn ? '✓ 선택됨' : (isCover ? '풀가림 (잔여석 접수 전용)' : (isAssigned ? '배정 완료' : (st.off ? (st.label || '선택 불가') : (st.rivals ? '경합 ' + st.rivals + '건 · 선택 가능' : '선택 가능'))));
       var subTxt = st.label || (st.k === 'free' ? '빈 칸 · 자동/지정 가능' : '');
       var fullTxt = subTxt;
       if (isAssigned) {
@@ -6350,7 +6340,7 @@
      · ② '~읍' 다음, ③ '~면' 그다음 (읍·면 각각 가나다순: 대산읍 → 고북면 → 부석면 …)
      · ④ 동·읍·면으로 끝나지 않는 값(주소가 비어 '서산시'로 잡힌 게시대 등)은 맨 뒤
      · '전체'·'전체 읍면동' 머리 옵션은 부르는 쪽에서 앞에 붙이므로 여기서는 다루지 않는다.
-     · 이 함수 하나로 게시대 현황·주간 추첨·행사 우선·미배정 상시·취소분 선착순·게시대 관리·
+     · 이 함수 하나로 게시대 현황·주간 추첨·행사 우선·미배정 상시·취소 자리 잔여석·게시대 관리·
        무작위 제외 설정·전체 지도까지 모든 읍면동 목록의 순서를 같게 맞춘다. */
   function dongSortRank(d) {
     var t = String(d || ''), last = t.charAt(t.length - 1);
@@ -6412,7 +6402,7 @@
   }
   function selfCancelOpen(a) {
     if (!a) return false;
-    if (['입고대기', '선착순확정', '입고완료'].indexOf(a.status) < 0) return false;
+    if (['입고대기', '잔여석확정', '입고완료'].indexOf(a.status) < 0) return false;
     return nowStampDemo() <= intakeCloseStampOf(a);
   }
   function selfCancelClosedTxt() { return '본인 취소 기간 종료 (수요일 ' + (ROUND.deliverTime || '18:00') + ' 입고 마감까지)'; }
@@ -6666,7 +6656,7 @@
     var nx = nextRoundOf(last);
     return roundLabelOf(nx) + ' (' + nx + ') 회차부터 접수 가능';
   }
-  /* 이번 회차(ROUND)에 유효한 페널티 — 주간 추첨·목요일 선착순 모두 차단 */
+  /* 이번 회차(ROUND)에 유효한 페널티 — 주간 추첨·잔여석 접수 모두 차단 */
   function activePenaltyFor(adv) {
     if (!adv) return null;
     var hit = null;
@@ -6832,7 +6822,7 @@
       notice: {
         on: true, kind: 'info',
         title: ROUND.label + ' 주간 운영 · 현수막 입고 방식 안내',
-        body: '매주 월요일 10:00 전산 추첨 → 다음 주 월요일부터 게첨(월~일 1주일)입니다. 수요일 18:00 현수막 입고 마감 · 목요일 일과시간(09:00~18:00) 미배정 잔여석 선착순 · 금요일 접수 제한.\n\n🚫 [현수막 입고 방식 제한 안내] 당첨 현수막은 본인(광고주·신청 대행사) 또는 대리인이 협회 사무국(서산시 덕지천로 1, 2층)에 직접 방문하여 입고해야 합니다. 택배 입고 및 광고도매상을 통한 일괄·대리 입고는 금지되며 수령 거부(미입고 처리)됩니다.\n· 사유: ① 택배·도매상 경유 시 분실·파손·배송 지연 책임 확인 불가 및 마감 분쟁 예방 ② 현장 실명제 표기·규격·접기 상태 대면 검수 필수 ③ 신청 업체와 입고 주체 불일치로 인한 접수처 혼선 방지',
+        body: '매주 월요일 10:00 전산 추첨 → 다음 주 월요일부터 게첨(월~일 1주일)입니다. 수요일 18:00 현수막 입고 마감 · 취소 자리는 랜덤 시간 후 잔여석 접수로 공개(요일·시간 제한 없음) · 목요일 18:00까지 입고하면 협회 설치.\n\n🚫 [현수막 입고 방식 제한 안내] 당첨 현수막은 본인(광고주·신청 대행사) 또는 대리인이 협회 사무국(서산시 덕지천로 1, 2층)에 직접 방문하여 입고해야 합니다. 택배 입고 및 광고도매상을 통한 일괄·대리 입고는 금지되며 수령 거부(미입고 처리)됩니다.\n· 사유: ① 택배·도매상 경유 시 분실·파손·배송 지연 책임 확인 불가 및 마감 분쟁 예방 ② 현장 실명제 표기·규격·접기 상태 대면 검수 필수 ③ 신청 업체와 입고 주체 불일치로 인한 접수처 혼선 방지',
         start: '', end: '', updatedAt: '2026-11-30 09:00'
       },
       noticeHiddenOn: '',
@@ -6981,7 +6971,7 @@
       notice: {
         on: true, kind: 'info',
         title: '2026년 12월 2주차 주간 운영 · 현수막 입고 방식 안내',
-        body: '매주 월요일 10:00 전산 추첨 → 다음 주 월요일부터 게첨(월~일 1주일)입니다. 수요일 18:00 현수막 입고 마감 · 목요일 일과시간(09:00~18:00) 미배정 잔여석 선착순 · 금요일 접수 제한.\n\n이번 회차(12월 1주차)는 11.23(월) 10:00 추첨하고 11.30(월)~12.06(일)에 게첨합니다. 수요일 18:00까지 입고되지 않은 현수막은 자동 취소(반려)되고, 그 면은 목요일 선착순으로 공개됩니다.\n\n🚫 [현수막 입고 방식 제한 안내] 당첨 현수막은 본인(광고주·신청 대행사) 또는 대리인이 협회 사무국(서산시 덕지천로 1, 2층)에 직접 방문하여 입고해야 합니다. 택배 입고 및 광고도매상을 통한 일괄·대리 입고는 금지되며 수령 거부(미입고 처리)됩니다.\n· 사유: ① 택배·도매상 경유 시 분실·파손·배송 지연 책임 확인 불가 및 마감 분쟁 예방 ② 현장 실명제 표기·규격·접기 상태 대면 검수 필수 ③ 신청 업체와 입고 주체 불일치로 인한 접수처 혼선 방지',
+        body: '매주 월요일 10:00 전산 추첨 → 다음 주 월요일부터 게첨(월~일 1주일)입니다. 수요일 18:00 현수막 입고 마감 · 취소 자리는 랜덤 시간 후 잔여석 접수로 공개(요일·시간 제한 없음) · 목요일 18:00까지 입고하면 협회 설치.\n\n이번 회차(12월 1주차)는 11.23(월) 10:00 추첨하고 11.30(월)~12.06(일)에 게첨합니다. 수요일 18:00까지 입고되지 않은 현수막은 자동 취소(반려)되고, 그 면은 잔여석 접수로 공개됩니다.\n\n🚫 [현수막 입고 방식 제한 안내] 당첨 현수막은 본인(광고주·신청 대행사) 또는 대리인이 협회 사무국(서산시 덕지천로 1, 2층)에 직접 방문하여 입고해야 합니다. 택배 입고 및 광고도매상을 통한 일괄·대리 입고는 금지되며 수령 거부(미입고 처리)됩니다.\n· 사유: ① 택배·도매상 경유 시 분실·파손·배송 지연 책임 확인 불가 및 마감 분쟁 예방 ② 현장 실명제 표기·규격·접기 상태 대면 검수 필수 ③ 신청 업체와 입고 주체 불일치로 인한 접수처 혼선 방지',
         start: '', end: '', updatedAt: '2026-11-25 09:55'
       },
       noticeHiddenOn: '',
@@ -8166,7 +8156,7 @@
       try { if (sessionStorage.getItem('seosan.applyWarnAck') === '1') return false; } catch (e) { }
     }
     ui.applyWarnShown = true;
-    var subTxt = (PAGE === 'first' || PAGE === 'remain') ? '선착순 · 잔여석 접수' : '주간 추첨 접수';
+    var subTxt = (PAGE === 'first' || PAGE === 'remain') ? '잔여석 · 잔여석 접수' : '주간 추첨 접수';
     openModal({
       title: '접수 전 필수 안내 — 입고 방식 · 부정 접수 제한',
       sub: subTxt,
@@ -8282,7 +8272,7 @@
   /* 일반사업자가 빈 칸을 처음 누르면 로그인/회원가입을 권한다 (김재봉 님 지시) */
   /* 로그아웃 상태에서 접수 화면을 진행하려 할 때 — 로그인 · 회원가입 · 일반사업자 계속 선택 팝업
      (2026-11-23 김재봉 님 지시 "로그아웃에서 접수화면 진행시 로그인팝업하고")
-     · 공란 클릭 · 다음 단계 · 접수 확정 · 선착순/잔여석 접수 버튼에서 모두 뜹니다.
+     · 공란 클릭 · 다음 단계 · 접수 확정 · 잔여석/잔여석 접수 버튼에서 모두 뜹니다.
      · 한 번 '일반사업자로 계속'을 고르면 그 회차 접수 동안 다시 묻지 않습니다. */
   function maybeAskGuest() {
     if (currentMember() || ui.guestAck || ui.guestPromptOpen) return false;
@@ -8313,34 +8303,150 @@
      6. 게시대 현황
      --------------------------------------------------------------- */
   function remainOf(p) { return Math.max(0, p.cap - (p.inUse || 0) - officialSeatsOf(p.id)); }
-  /* ── 회수(취소)분 · 주차별 관리 (r151 · 2026-12-11 애플파이 보고) ──────────────────
-     · 예전에는 db.reclaimed[pid] 한 칸뿐이라 **지난 주 회수분이 다음 주 목요일 창구에 얹혔다**.
-     · 이제 db.reclaimWk['게첨주'][pid] 로 주차를 나눠 센다 — 지난 주 회수분은 그 주에만 남는다.
-     · 그 주 회수분은 목요일 09:00 선착순 창구가 열리기 전까지 slotPlan 점유로 잡혀
-       미배정 상시접수(remain)·현황 잔여로 새지 않는다. */
+  /* ── 회수(취소)분 · 주차별 관리 (r151 · 2026-12-11 애플파이 보고 → r157 재설계) ──────────
+     · db.reclaimWk['게첨주'][pid] = 그 주 그 게시대의 회수 면수(총계).
+     · r157 — 회수 면마다 **오픈 시각**을 따로 둔다(db.reclaimAt['게첨주'][pid] = ['YYYY-MM-DD HH:MM', …]).
+       취소가 생길 때마다 crypto.getRandomValues 로 매번 다른 지연 시간을 뽑아, 그 시각이 지나야
+       잔여석 접수(remain)에 잡힌다. 오픈 전에는 slotPlan 점유(lock)로 잡혀 잔여·현황에 새지 않는다.
+     · 목요일 고정 오픈(r151)은 폐지 — 취소 자리는 매번 다른 랜덤 시각에 열린다. */
   var CANCELED_SEAT_STATUS = ['미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소'];
+  /* 일과시간(평일 09:00~18:00) — 취소석 오픈 시각도 이 안에서 잡는다 */
+  var BIZ_OPEN_MIN = 9 * 60, BIZ_CLOSE_MIN = 18 * 60;
   function stampNow() {
     var d = getNow();
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
+  /* 암호학적 난수 (r157) — 매번 다르게. crypto 가 없으면 Math.random 으로 물러난다. */
+  function cryptoRandInt(n) {
+    n = Math.floor(Number(n) || 0);
+    if (n <= 1) return 0;
+    try {
+      var c = (typeof window !== 'undefined') && (window.crypto || window.msCrypto);
+      if (c && c.getRandomValues) {
+        var a = new Uint32Array(1);
+        c.getRandomValues(a);
+        return a[0] % n;
+      }
+    } catch (e) { }
+    return Math.floor(Math.random() * n);
+  }
+  function isBizDay(iso) { var d = new Date(iso + 'T00:00:00'); var w = d.getDay(); return w >= 1 && w <= 5; }
+  function nextBizDay(iso) {
+    var d = iso;
+    for (var i = 0; i < 10; i++) { d = addDays(d, 1); if (isBizDay(d)) return d; }
+    return d;
+  }
+  function minToHHMM(m) { m = Math.max(0, Math.min(24 * 60 - 1, Math.floor(m))); return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
+  function hhmmToMin(stamp) {
+    var hm = String(stamp || '').slice(11, 16);
+    var h = Number(hm.slice(0, 2)), m = Number(hm.slice(3, 5));
+    return (isFinite(h) && isFinite(m)) ? h * 60 + m : BIZ_OPEN_MIN;
+  }
+  /* ── 취소석 오픈 시각 (r157) ─────────────────────────────────────────────────
+     · 개별 취소 : 취소 시각 + 30분 ~ 3시간 랜덤. 그 시각이 18:00 을 넘거나 주말이면
+                   다음 일과일 09:00~18:00 중 랜덤 시각으로 미룬다.
+     · 일괄 취소(수 18:00 미입고) : 자리마다 목요일 09:00~12:00 중 랜덤 시각으로 분산.
+     · 취소 시각을 모르는 옛 저장분은 그 주 목요일 09:00 을 기준으로 계산한다(이미 지났으면 열린 상태). */
+  function planSeatRelease(week, cancelAt, opts) {
+    var wk = weekStartOf(week || processWeek());
+    var thu = addDays(wk, -4);                       /* 그 게첨 주의 목요일(입고 마감일) */
+    var bulk = !!(opts && opts.bulk);
+    var base = String(cancelAt || (thu + ' 09:00')).slice(0, 16);
+    var bday = base.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bday)) { bday = thu; base = thu + ' 09:00'; }
+    /* 수요일 18:00 이후 취소 = 그날 미입고 일괄 취소분 — 목요일 오전으로 분산 (r157) */
+    if (!bulk && new Date(bday + 'T00:00:00').getDay() === 3 && hhmmToMin(base) >= BIZ_CLOSE_MIN) bulk = true;
+    if (bulk) {
+      var d0 = (bday <= thu) ? thu : nextBizDay(bday);
+      return d0 + ' ' + minToHHMM(BIZ_OPEN_MIN + cryptoRandInt(180));   /* 09:00 ~ 11:59 */
+    }
+    var cand = hhmmToMin(base) + 30 + cryptoRandInt(151);              /* 30 ~ 180분 */
+    var cday = bday;
+    while (cand >= 24 * 60) { cday = addDays(cday, 1); cand -= 24 * 60; }
+    if (isBizDay(cday) && cand >= BIZ_OPEN_MIN && cand < BIZ_CLOSE_MIN) return cday + ' ' + minToHHMM(cand);
+    /* 일과시간 밖 — 같은 날 이른 시각이면 그날 09:00~10:00, 그 밖은 다음 일과일 09:00~18:00 랜덤 */
+    if (isBizDay(cday) && cand < BIZ_OPEN_MIN) return cday + ' ' + minToHHMM(BIZ_OPEN_MIN + cryptoRandInt(60));
+    var d1 = nextBizDay(cday);
+    return d1 + ' ' + minToHHMM(BIZ_OPEN_MIN + cryptoRandInt(BIZ_CLOSE_MIN - BIZ_OPEN_MIN));
+  }
   function reclaimStore() { if (!db.reclaimWk || typeof db.reclaimWk !== 'object') db.reclaimWk = {}; return db.reclaimWk; }
+  function reclaimAtStore() { if (!db.reclaimAt || typeof db.reclaimAt !== 'object') db.reclaimAt = {}; return db.reclaimAt; }
+  function reclaimAtListOf(pid, week) {
+    var s = reclaimAtStore(), wk = weekStartOf(week || processWeek());
+    var a = (s[wk] || {})[pid];
+    return Array.isArray(a) ? a.slice() : [];
+  }
+  function reclaimAtSet(pid, week, list) {
+    var s = reclaimAtStore(), wk = weekStartOf(week || processWeek());
+    if (!s[wk]) s[wk] = {};
+    s[wk][pid] = (list || []).slice();
+  }
   function reclaimCountOf(pid, week) {
     var store = reclaimStore(), wk = weekStartOf(week || processWeek()), m = store[wk] || {};
     return Math.max(0, Number(m[pid]) || 0);
   }
-  function reclaimAdd(pid, week, n) {
-    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), add = Number(n) || 1;
+  /* 이미 오픈된(잔여석 접수로 풀린) 회수 면수 */
+  function reclaimOpenCountOf(pid, week) {
+    var now = stampNow(), n = 0;
+    reclaimAtListOf(pid, week).forEach(function (at) { if (String(at) <= now) n += 1; });
+    return Math.min(n, reclaimCountOf(pid, week));
+  }
+  /* 아직 잠겨 있는(오픈 대기) 회수 면수 — slotPlan 이 점유로 잡는다 */
+  function reclaimLockedCountOf(pid, week) {
+    return Math.max(0, reclaimCountOf(pid, week) - reclaimOpenCountOf(pid, week));
+  }
+  /* 다음 오픈 시각 — 관리자 화면·안내용 (없으면 '') */
+  function reclaimNextAt(pid, week) {
+    var now = stampNow(), list = reclaimAtListOf(pid, week).filter(function (at) { return String(at) > now; }).sort();
+    return list[0] || '';
+  }
+  function reclaimAdd(pid, week, n, at, opts) {
+    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), add = Math.max(1, Number(n) || 1);
     if (!store[wk]) store[wk] = {};
     store[wk][pid] = Math.max(0, (Number(store[wk][pid]) || 0) + add);
+    var list = reclaimAtListOf(pid, wk);
+    for (var i = 0; i < add; i++) list.push(String(at || planSeatRelease(wk, stampNow(), opts)).slice(0, 16));
+    reclaimAtSet(pid, wk, list);
   }
   function reclaimAll(pid) {
     var store = reclaimStore(), n = 0;
     Object.keys(store).forEach(function (w) { n += Math.max(0, Number((store[w] || {})[pid]) || 0); });
     return n;
   }
+  /* 판매·소진 — 오픈된 면부터, 이른 시각부터 지운다 (잠긴 면은 팔릴 수 없다) */
   function reclaimTake(pid, week, n) {
-    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), take = Number(n) || 1;
-    if (store[wk] && store[wk][pid]) store[wk][pid] = Math.max(0, Number(store[wk][pid]) - take);
+    var store = reclaimStore(), wk = weekStartOf(week || processWeek()), take = Math.max(1, Number(n) || 1);
+    if (!(store[wk] && store[wk][pid])) return;
+    store[wk][pid] = Math.max(0, Number(store[wk][pid]) - take);
+    var now = stampNow(), list = reclaimAtListOf(pid, wk), left = take;
+    list.sort();
+    for (var i = 0; i < list.length && left > 0; i++) {
+      if (String(list[i]) <= now) { list.splice(i, 1); i -= 1; left -= 1; }
+    }
+    for (var j = 0; j < list.length && left > 0; j++) { list.splice(j, 1); j -= 1; left -= 1; }
+    reclaimAtSet(pid, wk, list);
+  }
+  /* 저장분 정합 — 회수 면수와 오픈 시각 목록의 길이를 맞춘다 (한 번만 계산되고 이후 유지) */
+  function syncReclaimReleases() {
+    var store = reclaimStore(), fixed = 0;
+    Object.keys(store).forEach(function (wk) {
+      var m = store[wk] || {};
+      Object.keys(m).forEach(function (pid) {
+        var cnt = Math.max(0, Number(m[pid]) || 0), list = reclaimAtListOf(pid, wk);
+        if (list.length === cnt) return;
+        if (list.length > cnt) { reclaimAtSet(pid, wk, list.sort().slice(list.length - cnt)); fixed += 1; return; }
+        /* 부족분 — 그 주 그 게시대 취소 건의 취소 시각을 기준으로 오픈 시각을 만든다 */
+        var cancelAt = '';
+        (db.apps || []).forEach(function (a) {
+          if (cancelAt || !a || CANCELED_SEAT_STATUS.indexOf(a.status) < 0) return;
+          if (weekStartOf(a.start || ROUND.postStart) !== wk) return;
+          if (awardedPlacesOf(a).some(function (pl) { return pl && pl.pid === pid; })) cancelAt = a.cancelledAt || a.seatReclaimAt || '';
+        });
+        while (list.length < cnt) list.push(planSeatRelease(wk, cancelAt || '', null));
+        reclaimAtSet(pid, wk, list); fixed += 1;
+      });
+    });
+    return fixed;
   }
   /* 예전 저장분 호환 (r151) — db.reclaimed[pid] 한 칸짜리 카운터를 이번 회차(게첨 주) 회수분으로 옮긴다.
      · 한 번만 옮긴다(db.reclaimMigrated). 이후 회수·소진은 db.reclaimWk 에서만 센다. */
@@ -8358,13 +8464,20 @@
     db.reclaimMigrated = 1;
     return true;
   }
+  /* r157 — 상태 이름 이전: '선착순확정' → '잔여석확정' (목요일 선착순 폐지·잔여석 접수 통합) */
+  function migrateStatusNames() {
+    var n = 0;
+    (db.apps || []).forEach(function (a) {
+      if (a && a.status === '선착순확정') { a.status = '잔여석확정'; n += 1; }
+    });
+    return n;
+  }
   /* 시드·이전 저장분 정합 (r152 · 2026-12-11 애플파이 보고 '구멍 1') ─────────────────────
      · 시연 시드와 r151 이전 저장분은 취소 건의 상태만 '본인취소' 등으로 바꾸고 배정 자리(assignedPlaces)를
        남겨 두어, 회수 카운터(reclaimWk)에 잡히지 않은 채 그 자리가 잔여석으로 새어 나갔다.
      · 여기서 그런 취소 건의 배정 면을 **그 게첨 주(a.start)의 회수분으로 한 번만** 옮긴다(표식 a.seatReclaimAt).
      · 실제 취소(releaseSeatOf)는 배정 자리를 지우고 reclaimAdd 로 세므로 여기서 다시 세지 않는다.
-     · 이미 선착순으로 다시 팔린 자리는 판매 때 reclaimTake 로 카운터가 줄어 있어 이중 잠금이 생기지 않는다.
-       (목요일 09:00 이 지난 주의 회수분은 잠금이 꺼져 있으므로 잔여석 계산은 그대로다.) */
+     · r157 — 오픈 시각은 그 취소 건의 취소 시각(cancelledAt)을 기준으로 만든다. 이미 지난 시각이면 열린 상태다. */
   function reconcileCanceledSeats() {
     var moved = 0, marked = 0;
     (db.apps || []).forEach(function (a) {
@@ -8374,25 +8487,36 @@
       var wk = weekStartOf(a.start || ROUND.postStart);
       awardedPlacesOf(a).forEach(function (pl) {
         if (!pl || !pl.pid || !placementById(pl.pid)) return;
-        reclaimAdd(pl.pid, wk, 1);
+        reclaimAdd(pl.pid, wk, 1, planSeatRelease(wk, a.cancelledAt || '', null));
         moved += 1;
       });
     });
     if (marked) seatCacheClear();
     return moved;
   }
-  /* 회수분이 풀리는 순간 — 게첨 주 월요일 4일 전(목) 09:00 = 그 회차 firstComeDate */
-  function cancelReleaseAt(week) { return addDays(weekStartOf(week || processWeek()), -4) + ' 09:00'; }
-  function cancelLockOn(week) { return stampNow() < cancelReleaseAt(week); }
+  /* 회수분이 풀리는 시각 (r157) — 그 주에 남은 오픈 대기 중 가장 이른 시각.
+     · 잠긴 회수 면이 없으면 '' → 잠금 없음. 관리자 화면·안내문이 이 값을 보여 준다. */
+  function cancelReleaseAt(week) {
+    var wk = weekStartOf(week || processWeek()), now = stampNow(), best = '';
+    Object.keys(reclaimAtStore()[wk] || {}).forEach(function (pid) {
+      var at = reclaimNextAt(pid, wk);
+      if (at && (!best || at < best)) best = at;
+    });
+    return best;
+  }
+  function cancelLockOn(week) {
+    var wk = weekStartOf(week || processWeek()), m = reclaimAtStore()[wk] || {};
+    return Object.keys(m).some(function (pid) { return reclaimLockedCountOf(pid, wk) > 0; });
+  }
   function reclaimedOf(p) { return reclaimCountOf(p && p.id, processWeek()); }
   function freeOf(p) { return remainOf(p) + reclaimedOf(p); }
-  /* 그 게첨 주의 실제 빈 자리 — 현황 카드·합계·미배정 상시접수·취소분 선착순이 **같은 값**을 쓴다 (r151) */
+  /* 그 게첨 주의 실제 빈 자리 — 현황 카드·합계·미배정 상시접수·취소 자리 잔여석이 **같은 값**을 쓴다 (r151) */
   function weekFreeSeats(pid, week) {
     var p = boardById(pid);
     if (!p || p.broken) return 0;
     return slotPlan(p.id, weekStartOf(week || activeWeekStart())).free.length;
   }
-  /* 가용 면 — 고장(수리중) 게시대는 0 (접수·선착순·추첨 모두 제외) */
+  /* 가용 면 — 고장(수리중) 게시대는 0 (접수·잔여석·추첨 모두 제외) */
   /* 가용 면의 바탕 — 고장·설치불가 단수만 뺀 수 */
   function availCoreOf(p) {
     if (!p || p.broken) return 0;
@@ -8400,11 +8524,11 @@
   }
   /* 가용 면 — 주간 추첨 접수·현황·3단계 기준 (김재봉 님 지시 2026-11-22)
      · 고장·설치불가 단수는 그 면만 빠진다.
-     · 풀가림(가로수·잡초로 시야 가림) 단수는 **정기 추첨 접수에서 제외** — 목요일 잔여석 선착순으로만 접수합니다. */
+     · 풀가림(가로수·잡초로 시야 가림) 단수는 **정기 추첨 접수에서 제외** — 잔여석 접수로만 접수합니다. */
   function availOf(p) {
     return Math.max(0, availCoreOf(p) - slotFlagCount(p, 'cover'));
   }
-  /* 목요일 선착순 가용 면 — 풀가림 단수까지 포함한다 (선택 시 안내 팝업 확인) */
+  /* 잔여석 접수 가용 면 — 풀가림 단수까지 포함한다 (선택 시 안내 팝업 확인) */
   function fcAvailOf(p) { return availCoreOf(p); }
   function brokenCount() {
     var n = 0;
@@ -8439,7 +8563,7 @@
 
   /* 한 줄(compact single-row) 게시대 행 — 게시대현황·주간 현황 공통
      `[게시요일·행정동] 게시대명 · 정원/접수중 · [상세/접수]`
-     · 이번 주 게첨(진행 중 주간)을 보고 있을 때는 접수 버튼을 [잔여석 접수](first.html?mode=live)로 바꾼다. */
+     · 이번 주 게첨(진행 중 주간)을 보고 있을 때는 접수 버튼을 [잔여석 접수](remain.html)로 바꾼다. */
   /* ── 게시대 지도·로드뷰 링크 (카카오맵) ───────────────────────────────
      · 김재봉 님 2026-11-28 직접 찍어 보낸 좌표 엑셀 「서산시_지정게시대_위도경도_입력용」(120행)의
        「수정 위도(입력)·수정 경도(입력)」으로 지도(map.kakao.com/link/map)·로드뷰(roadview)를 전면 재생성.
@@ -8477,7 +8601,7 @@
     return mapBtn + roadBtn;
   }
   /* 게시대 카드 버튼 줄 — 왼쪽에 [🗺️ 지도][📷 로드뷰], 오른쪽에 [상세][선택·접수]
-     (김재봉 님 2026-11-28 지시. 게시대현황·주간추첨·행사·상시·선착순·공문배정 카드 공통) */
+     (김재봉 님 2026-11-28 지시. 게시대현황·주간추첨·행사·상시·잔여석·공문배정 카드 공통) */
   function fcActHTML(p, rightHTML) {
     return '<div class="fc-act">' +
       '<span class="fc-act-l">' + boardMapBtnsHTML(p) + '</span>' +
@@ -8855,7 +8979,7 @@
       '<div class="pc-dong">' + IC.pin + esc(p.dong) + ' · ' + placeSizeHTML(p) + compBadgeHTML(p, cardWk) + '</div>' +
       themeTagHTML(p) + '</div>' + tagHtml + '</div>';
     var note = p.broken
-      ? '<div class="pc-note broken-note">고장(수리중) — 복구 전까지 접수·추첨·목요일 선착순에서 제외됩니다.</div>'
+      ? '<div class="pc-note broken-note">고장(수리중) — 복구 전까지 접수·추첨·잔여석 접수에서 제외됩니다.</div>'
       : (allDown
         ? '<div class="pc-note broken-note">전체 ' + p.cap + '면이 고장·풀가림 — 신청할 수 없습니다. (관리자가 단수를 복구하면 다시 신청할 수 있습니다)</div>'
         : (adjB
@@ -9201,7 +9325,7 @@
     var ws = weekStatsOf(wk);
     var caps = 0, left = 0, capAvail = 0;
     /* r151 — 화면 잔여석을 한 기준으로: 그 주 실제 빈 자리(slotPlan.free)를 그대로 쓴다
-       (카드·미배정 상시접수·취소분 선착순·합계가 같은 숫자를 보도록) */
+       (카드·미배정 상시접수·취소 자리 잔여석·합계가 같은 숫자를 보도록) */
     db.placements.forEach(function (p) {
       caps += p.cap;
       var fr = weekFreeSeats(p.id, wk);
@@ -9277,27 +9401,10 @@
       if (holidayNoDrawOn()) {
         noticeParts.push('<div class="callout warn" id="noDrawNotice">' + IC.alert +
           '<div><b>🎊 명절·연휴·휴가 주간 — 이번 주는 전산 추첨을 하지 않습니다.</b><br>' +
-          '배정·입금·현수막 입고 일정은 사무국 안내를 따릅니다. 남은 잔여 면은 <b>⚡ 미배정 상시접수</b>에서 요일·시간 제한 없이 접수할 수 있습니다.' +
-          '<div style="margin-top:8px"><a class="btn sm primary" href="remain.html">⚡ 미배정 상시접수 열기</a></div></div></div>');
+          '배정·입금·현수막 입고 일정은 사무국 안내를 따릅니다. 남은 잔여 면은 <b>⚡ 잔여석 접수</b>에서 요일·시간 제한 없이 접수할 수 있습니다.' +
+          '<div style="margin-top:8px"><a class="btn sm primary" href="remain.html">⚡ 잔여석 접수 열기</a></div></div></div>');
       }
-      /* 오늘 = 취소분 선착순 접수일(평시 목요일 · 목요일 공휴일이면 금요일) — 바로가기 배너 */
-      var dowN = getNow().getDay();
-      if (isThuHoliday() && dowN === 4) {
-        noticeParts.push('<div class="callout warn" id="holidayFcNotice">' + IC.alert +
-          '<div><b>🗓️ 오늘은 목요일 공휴일(' + esc(thuHolidayLabel()) + ')입니다.</b><br>' +
-          '취소분 선착순 접수는 <b>금요일 09:00~18:00</b>에 진행하며, 선착순 당첨분 현수막 입고 마감은 <b>' + fcDueTxt() + '</b>입니다. ' +
-          '남은 잔여 면은 <b>⚡ 미배정 상시접수</b>에서 요일·시간 제한 없이 접수할 수 있습니다.' +
-          '<div style="margin-top:8px"><a class="btn sm primary" href="remain.html">⚡ 미배정 상시접수 열기</a> ' +
-          '<a class="btn sm ghost" href="first.html">금요일 취소분 안내 보기</a></div></div></div>');
-      } else if (fcIsOpenDay()) {
-        noticeParts.push('<div class="callout warn" id="fcOpenNotice">' + IC.alert +
-          '<div><b>🔥 오늘은 ' + fcOpenDayName() + ' — 취소분 선착순 접수일입니다 (09:00~18:00).</b><br>' +
-          (isThuHoliday() ? '이번 주 목요일은 공휴일(' + esc(thuHolidayLabel()) + ')이라 <b>금요일</b>로 변경되었습니다. ' : '') +
-          '수요일 18:00까지 입금·입고되지 않은 <b>취소분(회수 면)만</b> 선착순으로 접수합니다. 입고 마감 <b>' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + '</b>.' +
-          '<div style="margin-top:8px"><a class="btn sm primary" href="first.html">🔥 취소분 선착순 접수 열기</a></div></div></div>');
-      }
-      /* r143 — 「지금은 … 게첨이 진행 중인 주간입니다」 안내 박스는 뺐다 (김재봉 님 지시 — 중복·군더더기 제거).
-         명절·연휴 주간과 취소분 선착순 당일 안내만 남긴다. */
+      /* r157 — 취소 자리는 매번 다른 랜덤 시각에 잔여석 접수로 자동 공개된다. 요일 안내 배너는 빼고 안내 문구만 남긴다. */
       $('#statusLiveNotice').innerHTML = noticeParts.join('');
     }
     var reqPlacesMap = {};
@@ -9364,35 +9471,25 @@
     renderStatusMap();
   }
 
-  /* 주간 일정 스트립 — 월 추첨 / 수 입고 / 목 선착순 / 금 접수 제한 / 월 게첨 */
-  /* 주간 일정 스트립 — 선택한 게첨 주의 전주 월 추첨 / 수 입고 / 목 선착순 / 금 접수 제한 / 월 게첨 */
+  /* 주간 일정 스트립 — 월 추첨 / 수 입고 마감 / 목 취소 자리 랜덤 공개 / 잔여석 상시접수 / 월 게첨 (r157) */
   function renderWeekStrip(week) {
     if (!has('weekStrip')) return;
-    var st = firstComeState();
     var wk = weekStartOf(week || activeWeekStart()), w = weekInfoOf(wk);
-    var hol = isThuHoliday(), openDow = fcOpenDow(), dayName = fcOpenDayName();
-    /* 목요일 공휴일 주간에는 목요일 카드가 '금요일 09:00~18:00'이 되고 입고 마감도 금요일 14:00 */
     var items = [
       { k: 'draw', d: '월요일 ' + w.drawTime, b: '전산 추첨' },
       { k: 'pay', d: '화요일', b: '당첨자 입금 · 현수막 입고' },
       { k: 'due', d: '수요일 ' + w.deliverTime, b: '입금 · 현수막 입고 마감' },
-      { k: 'first', d: dayName + ' 09:00~18:00', b: hol ? '취소분 선착순 (공휴일→금)' : '취소분 선착순' },
-      { k: 'off', d: '금요일', b: hol ? '취소분 선착순 제한' : '취소분 선착순 제한 · 게첨 준비' }
+      { k: 'first', d: '목요일 18:00까지', b: '취소 자리 랜덤 공개 · 협회 설치' },
+      { k: 'off', d: '상시', b: '잔여석 접수 (그 이후 입고는 직접 설치)' }
     ];
     /* 날짜·부가 안내 줄(s)은 모두 뺐다 — 월~금 5칸 카드에는 요일·시간(d)과 제목(b)만 (2026-12-04 김재봉 님 지시 "날짜 줄 아예 삭제") */
-    /* 6번째 '월요일 현장 게첨·게시 시작' 카드는 뺐다 — 월~금 5칸 한 줄 (2026-11-23 김재봉 님 지시 "삭제") */
     /* 오늘 요일 카드 한 장만 색상 강조 · 나머지는 무채색 (2026-11-23 김재봉 님 지시) */
     var dowToday = getNow().getDay();
     var todayKey = { 1: 'draw', 2: 'pay', 3: 'due', 4: 'first', 5: 'off' }[dowToday] || '';
-    if (hol && dowToday === 5) todayKey = 'first';   /* 공휴일 주 금요일 = 취소분 선착순 접수일 */
-    if (hol && dowToday === 4) todayKey = '';        /* 목요일은 공휴일 — 접수 없음 */
-    /* 목요일(공휴일이면 금요일)에는 주간 타임라인의 선착순 카드가 취소분 페이지로 바로 연결된다 (2026-11-23 김재봉 님 지시) */
-    var fcHref = fcIsOpenDay() ? 'first.html' : 'remain.html';
     $('#weekStrip').innerHTML = items.map(function (it) {
       var isToday = (it.k === todayKey);
       var inner = (isToday ? '<i class="wk-badge">오늘</i>' : '') +
         '<span class="d">' + esc(it.d) + '</span><b>' + esc(it.b) + '</b>';
-      /* 2026-11-23 김재봉 님 지시 "게시대현황에서 목요일 링크 없애는게 조을꺼 같네" — 5칸 모두 안내 카드 */
       return '<div class="wk ' + it.k + (isToday ? ' today' : '') + '">' + inner + '</div>';
     }).join('');
   }
@@ -9404,7 +9501,7 @@
       return { cls: 'off', tag: p.broken ? '수리중' : (SLOT_FLAG_LABEL[st.k] || '사용불가'), adv: '접수 불가', sub: st.label || '' };
     }
     if (st.k === 'cover') {
-      return { cls: 'off', tag: '풀가림', adv: '목요 선착순만', sub: '정기 추첨 제외' };
+      return { cls: 'off', tag: '풀가림', adv: '잔여석 접수만', sub: '정기 추첨 제외' };
     }
     if (st.k === 'other' && st.off) {
       return { cls: 'off', tag: '접수 제한', adv: (st.note && st.note.text) ? st.note.text : '기타사유 제한', sub: '관리자 제한' };
@@ -9552,7 +9649,7 @@
           return;
         }
         if (flag === 'cover') {
-          map[s.code] = { k: 'cover', label: '풀가림 · 목요일 선착순만 선택', off: true, flag: flag, cover: true, rivals: rv };
+          map[s.code] = { k: 'cover', label: '풀가림 · 잔여석 접수만 선택', off: true, flag: flag, cover: true, rivals: rv };
           return;
         }
         if (flag === 'other') {
@@ -10049,7 +10146,7 @@
       (officialFullSeatsOf(p)
         ? '<dt>공문 우선</dt><dd><b>의료원담장(F·G ' + officialFullSeatsOf(p) + '면) 공문 우선 100% 허용</b> — 공문 상한 <b>' + officialCapOf(p) + '면</b> (' + esc(officialCapNote(p)) + ') · 공문 배정 시 담장 F1·F2·G1·G2부터 채웁니다</dd>'
         : '') +
-      '<dt>상태</dt><dd>' + (p.broken ? '<span class="badge b-broken"><i></i>고장·수리중 — 접수·선착순·추첨 제외</span>' : '<span class="badge b-green"><i></i>정상 운영</span>') + '</dd>' +
+      '<dt>상태</dt><dd>' + (p.broken ? '<span class="badge b-broken"><i></i>고장·수리중 — 접수·잔여석·추첨 제외</span>' : '<span class="badge b-green"><i></i>정상 운영</span>') + '</dd>' +
       '</dl></div>' +
       (adminSlots
         ? '<div class="sect-label">세부 위치 · 게시동(A·B·C) × 단(1~5) <span>칸을 눌러 고장·풀가림·설치불가·기타사유를 지정합니다 (상태마다 사유 입력 팝업)</span></div>' +
@@ -10076,16 +10173,14 @@
         ? '<button class="btn ghost" data-close type="button">닫기</button>' +
           '<span class="badge b-navy"><i></i>' + (dKind === 'political' ? '⚖️ 정치행정 전용 — 일반 접수 불가' : '🏛️ 공문 전용 — 일반 접수 불가') + '</span>'
         : ('<button class="btn ghost" data-close type="button">닫기</button>' +
-          (liveWk && liveLeft && !p.broken ? '<button class="btn primary" id="mdlLive" type="button">🔥 진행 주간 잔여석 접수</button>' : '') +
-          '<button class="btn" id="mdlFirst" type="button"' + (p.broken ? ' disabled' : '') + '>선착순 예약 보기</button>' +
+          '<button class="btn" id="mdlFirst" type="button"' + (p.broken ? ' disabled' : '') + '>잔여석 접수 보기</button>' +
           '<button class="btn primary" id="mdlApply" type="button"' + (p.broken ? ' disabled' : '') + '>주간 추첨 접수</button>'),
       after: function () {
         if (p.broken || dSpecial) return;
-        onEl('#mdlLive', 'click', function () { closeModal(); goPage('remain.html?place=' + encodeURIComponent(id)); });
         onEl('#mdlApply', 'click', function () {
           closeModal(); goPage('apply.html?place=' + encodeURIComponent(id));
         });
-        onEl('#mdlFirst', 'click', function () { closeModal(); goPage('first.html'); });
+        onEl('#mdlFirst', 'click', function () { closeModal(); goPage('remain.html'); });
       }
     });
   }
@@ -10675,10 +10770,10 @@
     var guide = isOther
       ? '고장·풀가림·설치불가 외에 <b>도로공사·민원·안전점검</b> 같은 사유를 직접 적어 둡니다. 고객 화면에는 <b>기타사유 배지</b>와 함께 이 내용이 팝업으로 안내됩니다.'
       : (f === 'fault'
-        ? '이 단수를 <b>고장</b>으로 막습니다. 고장 단수는 추첨·선착순·현장 접수 어디에도 배정되지 않습니다.'
+        ? '이 단수를 <b>고장</b>으로 막습니다. 고장 단수는 추첨·잔여석·현장 접수 어디에도 배정되지 않습니다.'
         : (f === 'cover'
-          ? '이 단수를 <b>풀가림</b>으로 표시합니다. 정기 추첨에서는 빠지고 목요일 잔여석 선착순에서만 확인 후 선택됩니다.'
-          : '이 단수를 <b>설치불가</b>로 막습니다. 추첨·선착순·현장 접수 어디에도 배정되지 않습니다.'));
+          ? '이 단수를 <b>풀가림</b>으로 표시합니다. 정기 추첨에서는 빠지고 잔여석 접수에서만 확인 후 선택됩니다.'
+          : '이 단수를 <b>설치불가</b>로 막습니다. 추첨·잔여석·현장 접수 어디에도 배정되지 않습니다.'));
     var ph = isOther ? '예) 도로공사로 12월 1일까지 접근 제한'
       : (f === 'fault' ? '예) 게시틀 파손으로 교체 전까지 사용 중지'
         : (f === 'cover' ? '예) 가로수 가지가 현수막을 가려 게시 불가'
@@ -10697,7 +10792,7 @@
         (isOther
           ? '<div class="field"><label for="sloMode">고객 안내 방식</label>' +
             '<select class="input" id="sloMode">' +
-            '<option value="block"' + (prev.mode === 'block' ? ' selected' : '') + '>접수 제한 — 추첨·선착순 모두 배정 제외</option>' +
+            '<option value="block"' + (prev.mode === 'block' ? ' selected' : '') + '>접수 제한 — 추첨·잔여석 모두 배정 제외</option>' +
             '<option value="warn"' + (prev.mode === 'warn' ? ' selected' : '') + '>안내 후 선택 가능 — 사유 확인 팝업 후 접수</option>' +
             '</select><div class="hint-txt">풀가림과 같이 고객이 안내를 확인하고도 접수하려는 자리면 <b>안내 후 선택 가능</b>을 고르세요.</div></div>'
           : ''),
@@ -10740,9 +10835,9 @@
         toast(p.name + ' ' + code + ' — ' + st.label + ' 자리는 지정할 수 없습니다. 다른 칸을 골라 주세요.', true);
         return ui.slots[pid] || '';
       }
-      /* 풀가림 칸 — 정기 추첨 접수에서는 지정할 수 없다 (목요일 선착순 전용) */
+      /* 풀가림 칸 — 정기 추첨 접수에서는 지정할 수 없다 (잔여석 접수 전용) */
       if (slotIsCover(p, code)) {
-        toast(p.name + ' ' + code + ' — 풀가림 단수는 목요일 잔여석 선착순에서만 선택할 수 있습니다.', true);
+        toast(p.name + ' ' + code + ' — 풀가림 단수는 잔여석 접수에서만 선택할 수 있습니다.', true);
         return ui.slots[pid] || '';
       }
       /* 기타사유 '안내 후 선택' 칸 — 관리자가 적은 사유를 확인해야 지정된다 */
@@ -12096,7 +12191,7 @@
         return false;
       }
 
-      /* 2) 페널티(제재) 중인 광고주 차단 — 주간 추첨·목요일 선착순 모두 */
+      /* 2) 페널티(제재) 중인 광고주 차단 — 주간 추첨·잔여석 접수 모두 */
       var pen = activePenaltyFor(advSelf) || (advSelfPhone ? activePenaltyFor(advSelfPhone) : null);
       if (pen) {
         fieldErr('#fAdvertiser', '접수 제한 중인 광고주입니다. (사유: ' + pen.reason + ' · ' + penaltyReleaseTxt(pen) + ')');
@@ -12861,7 +12956,7 @@
     var wk = reportWeekOf(w);
     var gen = {}, order = [], off = {}, oorder = [];
     db.apps.forEach(function (a) {
-      if (['입고대기', '입고완료', '게시중', '선착순확정'].indexOf(a.status) < 0) return;
+      if (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) < 0) return;
       if (weekStartOf(a.start || ROUND.postStart) !== wk) return;
       var seats = awardedOf(a);
       if (seats <= 0) return;
@@ -13899,23 +13994,18 @@
   }
 
   /* ---------------------------------------------------------------
-     8. 미배정(선착순) 예약
+     8. 잔여석 접수 (미배정 잔여 + 취소 회수 자리) — r157 통합
      --------------------------------------------------------------- */
-  /* 선착순 접수 창구 — 목요일 00:00~24:00 하루만, 금요일은 접수 제한 */
-  /* ── 목요일 잔여석 선착순 · 입고 마감 (2026-11-22 김재봉 님 지시로 변경) ──
-     · 접수 가능 시간: 목요일 **일과시간 09:00~18:00** (그 외 시간·금요일은 접수 불가)
-     · 목요일 선착순 당첨분 입고 마감: **금요일 10:00** — 미입고 시 자동 취소(반려)
-     · 시연을 위해 '목요일'·'일과시간/18시 이후'를 화면에서 바꿔 볼 수 있다. */
+  /* r157 — 목요일 하루 잔여석 접수 창구는 폐지. 잔여석 접수는 요일·시간 제한 없이 열리고,
+     취소로 회수된 자리는 회수마다 다른 랜덤 시각(planSeatRelease)이 지나면 자동으로 열린다. */
   var FC_OPEN_FROM = 9, FC_OPEN_TO = 18;
-  /* 선착순(취소분) 당첨분 입고 마감 — 금요일 10:00 / 목요일이 공휴일인 주는 금요일 14:00 */
+  /* 잔여석 접수분 입고 마감 — 그 게첨 주 목요일 18:00 (이 전 입고는 협회 설치 / 이후는 직접 설치).
+     · 날짜는 processWeek()(지금 접수 중인 다음 게첨 주)에서 계산한 값만 쓴다. */
   var FC_DELIVER = {};
-  Object.defineProperty(FC_DELIVER, 'date', { enumerable: true, get: function () { return processRound().cutoffDate; } });
-  Object.defineProperty(FC_DELIVER, 'time', { enumerable: true, get: function () { return isThuHoliday() ? '14:00' : '10:00'; } });
-  /* ── 취소분 선착순 당첨분 입고 마감 — 날짜까지 함께 (r150 · 2026-12-11 애플파이 전달 요청) ─────
-     · 요일만 적으면("금요일 10:00") 어느 금요일인지 알 수 없어 `12.11(금) 10:00` 처럼 날짜를 붙인다.
-     · 날짜는 그 회차에서 계산한 값(processRound().cutoffDate)만 쓰고 지어내지 않는다. */
+  Object.defineProperty(FC_DELIVER, 'date', { enumerable: true, get: function () { return remainDeliverAt(processWeek()).slice(0, 10); } });
+  Object.defineProperty(FC_DELIVER, 'time', { enumerable: true, get: function () { return '18:00'; } });
+  /* 정적 안내문의 [data-fcdue] 칸을 "12.10(목) 18:00" 으로 채운다 (remain.html · guide-*) */
   function fcDueTxt() { return dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time; }
-  /* 정적 안내문의 [data-fcdue] 칸을 "12.11(금) 10:00" 으로 채운다 (first.html · remain.html · guide-*) */
   function applyFcDueTexts() {
     $$('[data-fcdue]').forEach(function (el) { el.textContent = fcDueTxt(); });
   }
@@ -13939,47 +14029,57 @@
   /* 미배정 상시접수(remain.html) 설치 구분 — 2026-12-02 김재봉 님 지시
      · 월·화·수요일 중 **수요일 18:00까지 입고 완료 → 협회 설치**
      · **목요일 이후 입고 → 직접 설치** (수량·수수료는 그대로) */
-  var REMAIN_INSTALL_MSG = '📦 미배정 상시접수 설치 — 월·화·수요일 중 수요일 18:00까지 입고를 마치면 협회가 설치합니다. 목요일 이후에 입고하면 직접 설치하셔야 합니다.';
-  var REMAIN_INSTALL_HTML = '📦 <b>수요일 18:00까지 입고 완료 → 협회 설치</b> · <b>목요일 이후 입고 → 직접 설치</b>';
+  var REMAIN_INSTALL_MSG = '📦 잔여석 접수 설치 — 목요일 18:00까지 입고를 마치면 협회가 설치합니다. 목요일 18:00 이후(금요일 이후)에 입고하면 직접 설치하셔야 합니다.';
+  var REMAIN_INSTALL_HTML = '📦 <b>목요일 18:00까지 입고 완료 → 협회 설치</b> · <b>그 이후 입고 → 직접 설치</b>';
   function remainInstallMsg() { return REMAIN_INSTALL_MSG; }
   function remainInstallHTML() { return REMAIN_INSTALL_HTML; }
-  function remainInstallLabel() { return '수요일 18:00까지 입고 시 협회 설치 · 목요일 이후 입고 시 직접 설치'; }
-  function remainInstallBadge() { return '수, 18:00까지 입고 시 협회 설치'; }
-  /* 그 주 현수막 입고 마감 — **게시 시작 월요일의 지난 수요일 18:00** (2026-12-02 수정)
-     · 예: 12.07~12.13 게시분 → 12.02(수) 18:00 마감 (= 관리자 입고 확인의 '입고 마감'과 같은 날짜)
-     · r112에서는 게시 주의 수요일(+2일)로 계산해 일주일 늦게 잡히던 것을 바로잡았다 */
-  function remainInstallCutoff(a) {
-    var wk = weekStartOf((a && (a.start || a.week)) || (CUR && CUR.start) || ROUND.postStart);
-    return addDays(wk, -5) + ' 18:00';
+  function remainInstallLabel() { return '목요일 18:00까지 입고 시 협회 설치 · 그 이후 입고 시 직접 설치'; }
+  function remainInstallBadge() { return '목, 18:00까지 입고 시 협회 설치'; }
+  /* 잔여석 접수의 현수막 입고 마감 — **그 게첨 주의 목요일 18:00** (r157 김재봉 님 확정)
+     · 예: 12.14~12.20 게시분 → 12.10(목) 18:00 입고 마감 → 협회 설치 / 그 이후 입고는 직접 설치
+     · 예전의 '수요일 18:00까지 협회 설치'(r112) 기준을 목요일로 옮겼다 — 취소 자리도 목요일 낮까지는
+       협회가 설치해 주는 것이 자연스럽기 때문. */
+  function remainDeliverAt(week) {
+    return addDays(weekStartOf(week || (CUR && CUR.start) || ROUND.postStart), -4) + ' 18:00';
   }
-  /* 입고 기록이 있으면 그 시각으로 협회 설치/직접 설치를 가른다 (입고 전이면 '') */
+  function remainInstallCutoff(a) {
+    return remainDeliverAt((a && (a.start || a.week)) || (CUR && CUR.start) || ROUND.postStart);
+  }
+  /* 입고 기록이 있으면 그 시각으로 협회 설치/직접 설치를 가른다.
+     · 입고 전이라도 마감(목 18:00)이 지난 뒤에 접수한 건은 바로 '직접 설치'(late), 그 전이면 '입고 전' */
   function remainInstallBy(a) {
-    var cut = remainInstallCutoff(a);
-    var at = String((a && a.deliveredAt) || '');
-    if (!at) return { by: '', label: '', at: '', cutoff: cut };
-    return { by: (at <= cut ? '협회' : '직접'), label: (at <= cut ? '협회 설치' : '직접 설치'), at: at, cutoff: cut };
+    var cut = remainInstallCutoff(a), at = String((a && a.deliveredAt) || '');
+    if (at) return { by: (at <= cut ? '협회' : '직접'), label: (at <= cut ? '협회 설치' : '직접 설치'), at: at, cutoff: cut };
+    var booked = String((a && (a.appliedAt || a.at)) || '');
+    if ((booked && booked > cut) || stampNow() > cut) return { by: '직접', label: '직접 설치', at: '', cutoff: cut, late: true };
+    return { by: '', label: '', at: '', cutoff: cut };
   }
   function remainInstallTxtOf(a) {
     var r = remainInstallBy(a);
+    if (r.late) return '목요일 18:00 이후 접수 — 직접 설치 (접수자 게첨) · 입고 마감 ' + dfmt(String(r.cutoff).slice(0, 10)) + ' 18:00 (지남)';
     if (!r.by) return remainInstallLabel() + ' — ' + dfmt(String(remainInstallCutoff(a)).slice(0, 10)) + ' 18:00 입고 마감';
     return '입고 ' + r.at + ' → ' + r.label;
   }
-  /* ── 설치 방식 구분 — 협회 설치 / 직접 설치 (2026-12-02 김재봉 님 지시) ────────
+  /* ── 설치 방식 구분 — 협회 설치 / 직접 설치 (2026-12-02 김재봉 님 지시 → r157 기준 변경) ────────
      관리자 입고 확인·현장 작업지시서에서 누가 게첨하는지 한눈에 보이게 한다.
-     · 미배정 상시접수(remainRule) : 수요일 18:00까지 입고 → 협회 설치 / 목요일 이후 입고 → 직접 설치
+     · 잔여석 접수(remainRule) : 목요일 18:00까지 입고 → 협회 설치 / 그 이후 입고·접수 → 접수자 직접 설치
      · 진행 중 주간 잔여석·명절·연휴·휴가 주간(directInstall) : 접수자(광고사) 직접 설치
      · 그 외 주간 추첨 당첨·공문 : 협회 일괄 설치 */
   function installModeOf(a) {
     if (!a) return { k: 'assoc', label: '협회 설치', short: '협회 설치', note: '' };
     if (a.remainRule) {
       var r = remainInstallBy(a);
+      if (r.late) {
+        return { k: 'direct', label: '직접 설치', short: '직접 설치',
+          note: '목요일 18:00 이후 접수 — 접수자가 직접 설치합니다.' };
+      }
       if (!r.by) {
-        return { k: 'pending', label: '입고 전 — 수 18:00까지 입고 시 협회 설치', short: '입고 전',
-          note: '수요일 18:00까지 입고 → 협회 설치 · 목요일 이후 입고 → 직접 설치 (' + dfmt(String(r.cutoff).slice(0, 10)) + ' 18:00 마감)' };
+        return { k: 'pending', label: '입고 전 — 목 18:00까지 입고 시 협회 설치', short: '입고 전',
+          note: '목요일 18:00까지 입고 → 협회 설치 · 그 이후 입고 → 직접 설치 (' + dfmt(String(r.cutoff).slice(0, 10)) + ' 18:00 마감)' };
       }
       return r.by === '협회'
-        ? { k: 'assoc', label: '협회 설치', short: '협회 설치', note: '입고 ' + r.at + ' · 수요일 18:00 이전' }
-        : { k: 'direct', label: '직접 설치', short: '직접 설치', note: '입고 ' + r.at + ' · 수요일 18:00 이후 — 접수자 직접 설치' };
+        ? { k: 'assoc', label: '협회 설치', short: '협회 설치', note: '입고 ' + r.at + ' · 목요일 18:00 이전' }
+        : { k: 'direct', label: '직접 설치', short: '직접 설치', note: '입고 ' + r.at + ' · 목요일 18:00 이후 — 접수자 직접 설치' };
     }
     if (a.directInstall) {
       return { k: 'direct', label: '직접 설치', short: '직접 설치',
@@ -13999,7 +14099,7 @@
   function installBadgeHTML(a) {
     var m = installModeOf(a);
     if (m.k === 'direct') return '<span class="badge b-amber" title="' + esc(m.note) + '"><i></i>직접 설치</span>';
-    if (m.k === 'pending') return '<span class="badge b-gray" title="' + esc(m.note) + '"><i></i>입고 전</span><span class="inst-note">수 18:00까지 입고 시 협회 설치</span>';
+    if (m.k === 'pending') return '<span class="badge b-gray" title="' + esc(m.note) + '"><i></i>입고 전</span><span class="inst-note">목 18:00까지 입고 시 협회 설치</span>';
     return '<span class="badge b-navy" title="' + esc(m.note) + '"><i></i>협회 설치</span>';
   }
   /* 명절·연휴·휴가 주간 직접설치 — 진행 주간 접수와 100% 같은 분기 (2026-11-23 김재봉 님 지시) */
@@ -14056,7 +14156,7 @@
         : '진행 중 주간 접수 기간이 지났습니다',
       msg: open
         ? '협회 일괄 게첨이 끝난 주간입니다 — 남은 잔여 면을 요일·일과시간 제한 없이 지금 바로 접수할 수 있습니다.'
-        : '이번 주 게첨 주간(' + dfmt(CUR.start) + ' ~ ' + dfmt(CUR.end) + ')이 끝나 잔여석 접수를 마감했습니다. 다음 회차는 미배정 선착순(목요일 일과시간)으로 접수합니다.'
+        : '이번 주 게첨 주간(' + dfmt(CUR.start) + ' ~ ' + dfmt(CUR.end) + ')이 끝나 잔여석 접수를 마감했습니다. 다음 회차는 잔여석 접수(목요일 일과시간)으로 접수합니다.'
     };
   }
   function setFcMode(m) {
@@ -14076,33 +14176,33 @@
     var hol = isThuHoliday(), openDow = fcOpenDow(), dayName = fcOpenDayName();
     var fcDayTxt = dfmt(isThuHoliday() ? addDays(ROUND.firstComeDate, 1) : ROUND.firstComeDate);
     if (hol && d === 4) return { open: false, kind: 'holiday', badge: '목요일 공휴일 · 금요일로 변경',
-      title: '목요일 공휴일 — 취소분 선착순은 금요일로 변경',
-      msg: '이번 주 목요일은 공휴일(' + thuHolidayLabel() + ')입니다. 취소분 선착순 접수는 금요일(09:00~18:00)에 진행하며, 선착순 당첨분 현수막 입고 마감은 ' + fcDueTxt() + '입니다.' };
+      title: '목요일 공휴일 — 취소 자리 잔여석은 금요일로 변경',
+      msg: '이번 주 목요일은 공휴일(' + thuHolidayLabel() + ')입니다. 취소 자리 잔여석 접수는 금요일(09:00~18:00)에 진행하며, 잔여석 당첨분 현수막 입고 마감은 ' + fcDueTxt() + '입니다.' };
     if (d === 3) return { open: false, kind: 'wait', badge: '수 18:00 반려 후 공개',
       title: '수요일 · 18:00 미입고 반려 후 공개',
-      msg: '오늘 18:00에 미입고분을 일괄 반려하고, ' + fcDayTxt + ' 09:00(일과시간 시작)부터 선착순 접수를 시작합니다.' };
+      msg: '오늘 18:00에 미입고분을 일괄 반려하고, ' + fcDayTxt + ' 09:00(일과시간 시작)부터 잔여석 접수를 시작합니다.' };
     if (d === openDow) {
       /* 시연에서 접수일(목요일 · 공휴일이면 금요일)을 고르면 기본은 일과시간(접수 가능) — '18시 이후'를 고르면 닫힘 */
       var simKey = (openDow === 4 ? 'thu' : 'fri');
       var open = (ui.daySim === simKey && ui.fcTimeSim !== 'after') || (!ui.daySim && firstComeOpenNow());
-      if (open) return { open: true, kind: 'open', badge: dayName + ' 선착순 접수 중 (09:00~18:00)',
-        title: dayName + ' · ' + (hol ? '취소분 선착순 접수 중 (목요일 공휴일 → 금요일)' : '잔여석 선착순 접수 중') + ' (일과시간 09:00~18:00)',
+      if (open) return { open: true, kind: 'open', badge: dayName + ' 잔여석 접수 중 (09:00~18:00)',
+        title: dayName + ' · ' + (hol ? '취소 자리 잔여석 접수 중 (목요일 공휴일 → 금요일)' : '잔여석 잔여석 접수 중') + ' (일과시간 09:00~18:00)',
         msg: dayName + ' 일과시간(09:00~18:00)에만 접수합니다. 누르는 즉시 확정되며, 수수료 입금과 현수막 실물은 ' + fcDueTxt() + '까지 입고해야 합니다. (미입고 시 자동 취소)' };
       return { open: false, kind: 'offhours', badge: dayName + ' · 일과시간 아님 (09:00~18:00)',
         title: dayName + ' · 일과시간(09:00~18:00)에만 접수합니다',
-        msg: '잔여석 선착순 접수는 ' + dayName + ' 일과시간 09:00~18:00에만 가능합니다. 지금은 접수 시간이 아닙니다. (시연용으로 아래 [일과시간]을 눌러 접수 화면을 확인할 수 있습니다.)' };
+        msg: '잔여석 잔여석 접수는 ' + dayName + ' 일과시간 09:00~18:00에만 가능합니다. 지금은 접수 시간이 아닙니다. (시연용으로 아래 [일과시간]을 눌러 접수 화면을 확인할 수 있습니다.)' };
     }
-    if (d === 5) return { open: false, kind: 'closed', badge: '금요일 · 취소분 선착순 접수 제한',
-      title: '금요일 · 취소분 선착순 접수 제한',
-      msg: '현장 게첨 작업 준비일이라 금요일에는 목요일 취소분 선착순 접수를 운영하지 않습니다. 미배정 잔여석은 <b>⚡ 미배정 상시접수</b>에서 요일·시간 제한 없이 계속 접수할 수 있습니다. 목요일 선착순 당첨분은 ' + fcDueTxt() + '까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다.' };
+    if (d === 5) return { open: false, kind: 'closed', badge: '금요일 · 취소 자리 잔여석 접수 제한',
+      title: '금요일 · 취소 자리 잔여석 접수 제한',
+      msg: '현장 게첨 작업 준비일이라 금요일에는 목요일 취소 자리 잔여석 접수를 운영하지 않습니다. 미배정 잔여석은 <b>⚡ 미배정 상시접수</b>에서 요일·시간 제한 없이 계속 접수할 수 있습니다. 잔여석 접수 당첨분은 ' + fcDueTxt() + '까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다.' };
     return { open: false, kind: 'wait', badge: WEEK_DAYS[d] + '요일 · 접수 시간 아님',
       title: WEEK_DAYS[d] + '요일 · 접수 시간이 아닙니다',
-      msg: '선착순 접수는 ' + fcDayTxt + ' 일과시간 <b>09:00 ~ 18:00</b>에만 운영합니다.' +
+      msg: '잔여석 접수는 ' + fcDayTxt + ' 일과시간 <b>09:00 ~ 18:00</b>에만 운영합니다.' +
         (hol ? ' (이번 주 목요일은 공휴일이라 금요일로 변경되었습니다.)' : '') };
   }
 
   /* ═════════════════════════════════════════════════════════════════════════
-     first.html — 미배정 선착순(잔여석) 접수 · 주간 추첨 접수(apply.html)와 같은 4단계 흐름
+     first.html — 잔여석 접수(잔여석) 접수 · 주간 추첨 접수(apply.html)와 같은 4단계 흐름
      (2026-11-23 김재봉 님 지시 "미배정 잔여 접수도 주간추첨이랑 같은 흐름으로")
        ① 실제 광고주·문구·시안 → ② 창구·수량 → ③ 게시대 선택 → ④ 확인·접수
      · 3단계 = 잔여 게시대 '한 줄 보기' 목록에서 담기 (정치행정 게시대 제외)
@@ -14115,10 +14215,11 @@
     '4단계 · 수수료와 설치 방식을 확인하고 [접수 제출]을 눌러 주세요.'
   ];
 
-  /* 두 창구를 별도 페이지로 분리 (2026-11-23 김재봉 님 지시)
-     · remain.html = ⚡ 미배정 상시접수 — 추첨 미배정 잔여 자리, 요일·시간 제한 없음
-     · first.html  = 🔥 취소분 선착순 — 수요일 18:00 미입금·미입고 취소분만, 목요일 09:00~18:00 */
-  function fcPageRemain() { return PAGE === 'remain'; }
+  /* 두 창구를 별도 페이지로 분리했었으나 (2026-11-23) → r157 에서 **하나로 통합**
+     · remain.html = ⚡ 잔여석 접수 — 추첨 미배정 잔여 자리 + 취소로 회수된 자리(랜덤 오픈 후)를 요일·시간 제한 없이
+     · first.html  = 폐지. 주소로 들어오면 remain.html 로 넘긴다(안내 페이지).
+     · 아래 false 분기가 남아 있는 곳(과거 first 전용 문구)은 실행되지 않는다. */
+  function fcPageRemain() { return true; }
   /* ── 부족 당첨 → 미배정 상시접수 부족분 채우기 (2026-12-04 김재봉 님 지시) ──
      · 마이페이지 [⚡ 미배정 자리에서 N매 채우기] → remain.html?shortage=N&fromApp=접수번호
      · 상단에 부족분 안내 배너를 띄우고, 신청 수량·광고주·문구를 원 접수에서 이어받는다. */
@@ -14209,23 +14310,20 @@
     var p = placementById(pid);
     return { pid: pid, name: (p && p.name) || '', src: src.id, qty: shortageOf(src) };
   }
-  function fcIsLive() { return fcPageRemain() || ui.fcMode === 'live'; }
-  /* 이 접수의 **게첨(게시) 주** — 미배정 상시접수는 사용자가 고른 주차, 취소분 선착순은 진행 중 주간,
-     주간 추첨은 이번 회차. (2026-12-01 김재봉 님 지시 — 12월 2주차를 골라도 최종 단계에서 1주차로 바뀌던 문제) */
-  function fcPickWeek() {
-    if (!fcIsLive()) return processWeek();
-    return fcPageRemain() ? weekStartOf(fcWeek()) : weekStartOf(CUR.start);
-  }
+  /* r157 — '진행 중 주간'(이번 주 게첨) 잔여석인가. 그 주는 협회 일괄 게첨이 이미 끝나 **직접 설치**다.
+     다음 주 이후 게첨분은 목 18:00 입고까지 협회 설치(잔여석 확정). */
+  function fcIsLive() { return weekStartOf(fcWeek()) === weekStartOf(CUR.start) && liveWeekOpenNow(); }
+  /* 이 접수의 **게첨(게시) 주** — 사용자가 고른 주차 (r157 : 창구가 하나로 통합) */
+  function fcPickWeek() { return weekStartOf(fcWeek()); }
   function fcPickWeekInfo() { return weekInfoOf(fcPickWeek()); }
-  function fcPickLabel() { return fcPageRemain() ? fcWeekMeta().label : shortRound(processRound().label); }
-  /* 정치행정(공문 전용 저단) 게시대는 미배정 선착순 목록에서 제외한다 */
+  function fcPickLabel() { return fcWeekMeta().label; }
+  /* 정치행정(공문 전용 저단) 게시대는 잔여석 접수 목록에서 제외한다 */
   function fcBoardOk(p) { return !!p && !p.low && !p.officialOnly; }
-  /* 지금 창구(진행 중 주간 / 목요일 선착순)에서 이 게시대에 남은 면 */
+  /* 지금 창구(잔여석 접수)에서 이 게시대에 남은 면 — 그 주 실제 빈 칸(slotPlan) 수.
+     · 오픈 시각이 지난 취소 자리는 slotPlan 이 자동으로 빈 칸에 넣어 준다(잠금 중인 면만 빠진다). */
   function fcLeftOf(p) {
     if (!p || p.broken || slotAllDown(p) || !fcBoardOk(p)) return 0;
-    if (fcPageRemain()) return weekFreeSeats(p.id, fcWeek());   /* 선택한 게첨 주의 미배정 잔여 면 */
-    /* 취소분 선착순 — 그 회차 회수분 중 실제로 비어 있는 자리만 */
-    return Math.min(fcCancelSeatsOf(p), weekFreeSeats(p.id, processWeek()));
+    return weekFreeSeats(p.id, fcWeek());
   }
   /* ── remain.html — 1단계 게첨 희망 날짜(주차) 선택 (2026-11-23 김재봉 님 지시) ──
      "미배정 접수는 날짜선택이 첫 페이지에 만들어줘." — 이번 주 진행 중 주간 / 다음 주 이후 잔여석 */
@@ -14248,16 +14346,13 @@
     return out;
   }
   function fcWeek() {
-    var list = fcWeekChoices();
-    if (!fcIsLive()) return weekStartOf(CUR.start);
-    var hit = null;
-    if (!fcPageRemain()) { ui.fcWeek = weekStartOf(CUR.start); return ui.fcWeek; }
+    var list = fcWeekChoices(), hit = null;
     for (var i = 0; i < list.length; i++) { if (list[i].wk === ui.fcWeek) hit = list[i]; }
     if (!hit) { ui.fcWeek = list[0].wk; hit = list[0]; }
     return hit.wk;
   }
   function fcWeekMeta() {
-    var list = fcWeekChoices(), wk = fcIsLive() ? fcWeek() : weekStartOf(CUR.start);
+    var list = fcWeekChoices(), wk = fcWeek();
     for (var i = 0; i < list.length; i++) { if (list[i].wk === wk) return list[i]; }
     return list[0];
   }
@@ -14281,7 +14376,7 @@
     renderFirst();
     return ui.fcWeek;
   }
-  /* 취소분 — 수요일 18:00 미입금·미입고·본인취소로 회수된 자리 (목요일 선착순 대상) */
+  /* 취소분 — 수요일 18:00 미입금·미입고·본인취소로 회수된 자리 (잔여석 접수 대상) */
   /* ── 미배정 상시접수 세부 위치(게시동·단) — 3단계 카드의 [📍 동·단수] 팝업 (2026-12-02 김재봉 님 지시)
      · 주간추첨 접수·공문접수와 같은 2단계 팝업(동 선택 → 단수 선택)을 쓰되,
        고를 수 있는 자리는 **선택한 게첨 주의 남은 자리(slotPlan(...).free)** 만이다.
@@ -14305,7 +14400,7 @@
         map[c] = { k: 'official', label: '공문 우선배정', off: true, item: it, copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return;
       }
       if (it && it.kind === 'lock') {
-        map[c] = { k: 'locked', label: '취소 회수 · 목요일 09:00 공개', off: true, item: it }; return;
+        map[c] = { k: 'locked', label: '취소 회수 · 랜덤 공개 대기', off: true, item: it }; return;
       }
       if (it && it.kind === 'app') {
         map[c] = { k: 'confirmed', label: '이번 회차 확정', off: true, item: it, copy: slotAssignedCopy(it), who: slotAssignedName(it) }; return;
@@ -14362,9 +14457,9 @@
   }
   function fcPickedSlotOf(pid) { return (ui.fcSlots && ui.fcSlots[pid]) || ''; }
   function fcCancelSeatsOf(p) {
-    /* r151 — 그 회차(게첨 주) 회수분만 센다 (예전에는 주차 없는 카운터라 지난 주 회수분까지 얹혔다) */
+    /* r151 — 그 회차(게첨 주) 회수분만 센다. r157 — 오픈 시각이 지난 면만 센다(아직 잠금은 제외). */
     var wk = processWeek();
-    var n = reclaimCountOf(p.id, wk);
+    var n = reclaimOpenCountOf(p.id, wk);
     db.apps.forEach(function (a) {
       if (!a || CANCELED_SEAT_STATUS.indexOf(a.status) < 0) return;
       if (a.seatReclaimAt) return;          /* r152 — 회수 카운터로 이미 집계된 취소 건(이중 계산 방지) */
@@ -14393,15 +14488,15 @@
     return isNaN(n) ? 0 : n;
   }
   function fcSessionState() {
-    if (fcIsLive()) {
-      var wm0 = fcWeekMeta();
-      return { open: true, kind: 'open', badge: '상시접수 가능 (요일·시간 제한 없음)',
-        title: '미배정 잔여 자리 상시접수 — ' + wm0.label + ' (' + wm0.range + ')', id: wm0.cur ? CUR.id : weekRoundId(wm0.wk), label: wm0.label,
-        msg: wm0.cur
-          ? '추첨에서 배정되지 않은 이번 주 잔여 자리를 요일·일과시간 제한 없이 지금 바로 접수할 수 있습니다.'
-          : wm0.label + '(' + wm0.range + ') 게첨 주의 미배정 잔여 자리를 사전 접수합니다 — 추첨 없이 잔여 면부터 선착순으로 확정됩니다.' };
-    }
-    return firstComeState();
+    /* r157 — 잔여석 접수는 어떤 주차를 골라도 요일·시간 제한 없이 열려 있다.
+       · 이번 주 진행 중 주간 = 협회 게첨이 끝난 면 → 접수자 직접 설치
+       · 다음 주 이후 = 목 18:00 입고까지 협회 설치(잔여석 확정) */
+    var wm0 = fcWeekMeta();
+    return { open: true, kind: 'open', badge: '상시접수 가능 (요일·시간 제한 없음)',
+      title: '잔여석 접수 — ' + wm0.label + ' (' + wm0.range + ')', id: wm0.cur ? CUR.id : weekRoundId(wm0.wk), label: wm0.label,
+      msg: wm0.cur
+        ? '이번 주 진행 중 주간의 남은 자리를 접수합니다 — 협회 일괄 게첨이 끝난 주간이라 직접 설치입니다.'
+        : wm0.label + '(' + wm0.range + ') 게첨 주의 미배정·취소 자리를 접수합니다 — 추첨 없이 잔여 면부터 확정되고, 목요일 18:00까지 입고하면 협회가 설치합니다.' };
   }
   function fcSessionOpen() { return !!fcSessionState().open; }
   function fcQtyNow() { return (ui.fcQty && ui.fcQty >= QTY_MIN) ? ui.fcQty : QTY_MIN; }
@@ -14415,18 +14510,14 @@
     return ui.fcMode;
   }
 
-  /* 접수 창구 모드 칩 — 진행 중 주간(지금 바로) / 이번 회차 목요일 선착순 */
+  /* 접수 창구 칩 — r157 : 하나로 통합된 잔여석 접수(미배정 + 취소 자리) */
   function fcModeChipsHTML() {
     var lab = '<span style="font-size:12px;color:var(--muted);font-weight:700;align-self:center;margin-right:2px">접수 창구</span>';
-    if (fcPageRemain()) {
-      var wm = fcWeekMeta();
-      return lab + '<button class="chip active" type="button" title="미배정 잔여 자리 — 요일·시간 제한 없이 상시 접수">' +
-        '⚡ 미배정 상시접수 (' + esc(wm.label) + ' ' + esc(wm.range) + ' · ' + (wm.cur ? '제한 없음' : '사전 접수') + ')</button>';
-    }
-    return lab + '<button class="chip active" type="button" title="수요일 18:00 미입금·미입고로 취소된 자리 — ' + fcOpenDayName() + ' 일과시간 선착순">' +
-      '🔥 취소분 선착순 (' + esc(ROUND.label) + ' · ' + fcOpenDayName() + ' 09:00~18:00' + (isThuHoliday() ? ' · 목요일 공휴일' : '') + ')</button>';
+    var wm = fcWeekMeta();
+    return lab + '<button class="chip active" type="button" title="미배정 잔여 자리 + 취소로 회수된 자리(랜덤 공개 후) — 요일·시간 제한 없이 상시 접수">' +
+      '⚡ 잔여석 접수 (' + esc(wm.label) + ' ' + esc(wm.range) + ' · ' + (wm.cur ? '제한 없음' : '사전 접수') + ')</button>';
   }
-  /* 시연 기준일·시간 칩 — 목요일 선착순 창구에서만 노출 */
+  /* 시연 기준일·시간 칩 — 잔여석 접수 창구에서만 노출 */
   function fcDayChipsHTML() {
     return '<span style="font-size:12px;color:var(--muted);font-weight:700;align-self:center;margin-right:2px">시연 기준일</span>' +
       [['', '오늘(' + WEEK_DAYS[getNow().getDay()] + ')'], ['thu', '목요일'], ['fri', '금요일']].map(function (x) {
@@ -14442,7 +14533,7 @@
   /* 창구 상태 배너 — 진행 중 주간이면 설치 주체(검인 후 직접설치/광고사 의뢰)까지 함께 안내 */
   function fcBannerHTML() {
     /* 미배정 상시접수(remain.html) 2단계 — 초록 안내 박스·주황 경고 박스 삭제 (2026-12-02 김재봉 님 지시)
-       · 접수 창구 선택·신청 수량·이전/다음 단계는 그대로 둔다. 취소분 선착순(first.html)은 기존 안내 유지. */
+       · 접수 창구 선택·신청 수량·이전/다음 단계는 그대로 둔다. 취소 자리 잔여석(first.html)은 기존 안내 유지. */
     if (fcPageRemain() && has('fcForm')) return '';
     var st = fcSessionState();
     var icon = st.open ? IC.check : (st.kind === 'closed' ? IC.x : IC.clock);
@@ -14501,14 +14592,14 @@
     var st = fcSessionState();
     if (fcPageRemain()) {
       var pw0 = fcPickWeek();
-      if ($('#firstRoundLine')) $('#firstRoundLine').textContent = fcPickLabel() + ' 게시분 (' + dstr(pw0) + ' ~ ' + dstr(addDays(pw0, 6)) + ') · ' +
-        '추첨에서 배정되지 않은 잔여 자리를 요일·일과시간 제한 없이 상시 접수합니다.';
-      if ($('#roundName')) $('#roundName').textContent = fcPickLabel() + ' 상시접수';
+      if ($('#firstRoundLine')) $('#firstRoundLine').innerHTML = '<b>' + esc(fcPickLabel()) + '</b> 게시분 (' + esc(dstr(pw0) + ' ~ ' + dstr(addDays(pw0, 6))) + ') · ' +
+        '추첨에서 배정되지 않은 잔여 자리와 <b>취소로 회수된 자리</b>를 요일·일과시간 제한 없이 접수합니다 — 취소 자리는 <b>매번 다른 랜덤 시간</b> 후 자동 공개됩니다.';
+      if ($('#roundName')) $('#roundName').textContent = fcPickLabel() + ' 잔여석 접수';
       if ($('#roundDue')) $('#roundDue').textContent = '게첨 ' + dstr(pw0) + '~' + dstr(addDays(pw0, 6));
     } else {
       var pr0 = processRound();
       if ($('#firstRoundLine')) $('#firstRoundLine').textContent = pr0.label + ' 게시분 (' + dfmt(pr0.postStart) + ' ~ ' + dfmt(pr0.postEnd) + ') · ' +
-        '수요일 18:00 미입금·미입고로 취소된 자리만 목요일 일과시간(09:00~18:00)에 선착순 접수합니다.';
+        '잔여석 접수 — 미배정 잔여 자리와 취소로 회수된 자리(랜덤 공개 후)를 요일·시간 제한 없이 접수합니다.';
       if ($('#roundName')) $('#roundName').textContent = pr0.label + ' 주간 추첨';
       if ($('#roundDue')) $('#roundDue').textContent = '입고 마감 ' + dfmt(pr0.deliverBy);
     }
@@ -14558,9 +14649,7 @@
   function renderFcStep2() {
     if ($('#fcModeChips')) $('#fcModeChips').innerHTML = fcModeChipsHTML();
     if ($('#fcDayChips')) {
-      $('#fcDayChips').innerHTML = fcIsLive()
-        ? '<span class="hint-txt" style="margin:0">진행 중 주간은 요일·일과시간 제한 없이 접수합니다.</span>'
-        : fcDayChipsHTML();
+      $('#fcDayChips').innerHTML = '<span class="hint-txt" style="margin:0">잔여석 접수는 요일·일과시간 제한 없이 접수합니다 — 취소 자리는 매번 다른 랜덤 시각에 자동 공개됩니다.</span>';
     }
     if ($('#fcBanner')) $('#fcBanner').innerHTML = fcBannerHTML();
     var mx = fcMaxQty(), left = fcLeftTotal();
@@ -14580,7 +14669,7 @@
           ? '⚡ 미배정 상시접수 — ' + esc(fcWeekMeta().label) + ' (' + dstr(fcPickWeek()) + '~' + dstr(addDays(fcPickWeek(), 6)) + ' · 요일·시간 제한 없음)'
           : (fcIsLive()
             ? '🔥 진행 중 주간 잔여석 (' + dstr(fcPickWeek()) + '~' + dstr(addDays(fcPickWeek(), 6)) + ' · 요일·시간 제한 없음)'
-            : esc(ROUND.label) + ' 선착순 (목요일 일과시간 09:00~18:00)')) + '</dd>' +
+            : esc(ROUND.label) + ' 잔여석 접수')) + '</dd>' +
         '<dt>잔여 매수</dt><dd><b>' + left + '매</b> · 고장 게시대 ' + brokenCount() + '개소 제외</dd>' +
         '</dl>';
     }
@@ -14670,7 +14759,7 @@
         '<span>' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치' +
           (lock ? esc(lockTxt)
             : (p.broken ? ' · 수리중 (가용 면 제외)'
-            : (fsum ? ' · ' + esc(fsum) + (fcIsLive() ? '' : ' · 풀가림·기타는 목요일 선착순만') : ''))) +
+            : (fsum ? ' · ' + esc(fsum) + (fcIsLive() ? '' : ' · 풀가림·기타는 잔여석 접수만') : ''))) +
           (dongPriorityShort(p) ? ' · ' + esc(dongPriorityShort(p)) : '') + '</span></div>' +
         '<div class="fcount' + (rem ? '' : ' sold') + '"><b>' + rem + '</b><span>' + (p.broken ? '가용 면 제외' : (fcIsLive() ? '잔여 면' : '잔여 매')) + '</span></div>' +
         fcActHTML(p, slotBtn + '<button class="btn sm ' + (picked ? 'ok' : (label === '담기' ? 'primary' : '')) + '" data-fcpick="' + p.id + '" type="button"' +
@@ -14716,11 +14805,7 @@
     var v = readFc(), picks = fcPicks(), f = feeFor(v.qty, 7);
     if ($('#fcSummary')) {
       var rows = [
-        ['접수 창구', fcPageRemain()
-          ? '⚡ 미배정 상시접수 — ' + esc(fcWeekMeta().label + ' (' + fcWeekMeta().range + ')') + ' · 요일·시간 제한 없음'
-          : (fcIsLive()
-            ? '🔥 진행 중 주간 잔여석 (' + dstr(fcPickWeek()) + '~' + dstr(addDays(fcPickWeek(), 6)) + ' · 요일·시간 제한 없음)'
-            : esc(ROUND.label) + ' 선착순 (목요일 일과시간 09:00~18:00)')],
+        ['접수 창구', '⚡ 잔여석 접수 — ' + esc(fcWeekMeta().label + ' (' + fcWeekMeta().range + ')') + ' · 미배정 잔여 + 취소 자리 · 요일·시간 제한 없음'],
         ['실제 광고주', esc((v.advertiser || '—') + (v.advertiserBiz ? ' · 사업자 ' + v.advertiserBiz : ''))],
         ['현수막 문구', esc(v.text || '—')],
         ['시안', esc(v.file ? v.file.name : '미첨부')],
@@ -14736,14 +14821,12 @@
         ['게시 기간', esc(fcPickWeek() + ' ~ ' + addDays(fcPickWeek(), 6) + ' (7일 · 월~일)') + (fcPageRemain() && !fcWeekMeta().cur ? ' <b>· ' + esc(fcWeekMeta().label) + '</b>' : '')],
         ['입고 기한', fcIsLive()
           ? (fcPageRemain() && !fcWeekMeta().cur
-            ? esc(dfmt(fcPickWeekInfo().deliverBy) + ' ' + fcPickWeekInfo().deliverTime + '까지 현수막 입고 (미입고 시 자동 취소)') + ' · 수수료는 접수 후 입금'
-            : esc(dstr(addDays(fcPickWeek(), 6)) + '까지 게시 · 수수료는 접수 후 입금'))
-          : esc(dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + '까지 협회 입고 (미입고 시 자동 취소)')],
+            ? esc(dfmt(String(remainDeliverAt(fcPickWeek())).slice(0, 10)) + ' 18:00까지 입고 → 협회 설치 · 그 이후 입고는 직접 설치')
+            : esc(dstr(addDays(fcPickWeek(), 6)) + '까지 게시 · 직접 설치 · 수수료는 접수 후 입금'))
+          : esc(dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + '까지 협회 입고')],
         ['설치 방식', fcPageRemain()
-          ? remainInstallLabel()
-          : (fcIsLive()
-            ? (applicantKind() === 'agency' ? '협회 검인 후 <b>광고사 직접 설치</b>' : '협회 검인 후 <b>광고사 의뢰</b> (일반인 직접설치 금지)')
-            : '협회 일괄 게첨 (당첨분은 목요일 확정 → 월요일 게첨)')],
+          ? remainInstallLabel() + (stampNow() > remainDeliverAt(fcPickWeek()) ? ' — <b>지금은 입고 마감이 지나 직접 설치</b>' : '')
+          : '협회 일괄 게첨'],
         ['등록증 사본', memberKeepsLicense(currentMember())
           ? '<b>회원가입 시 제출한 옥외광고업 등록증으로 자동 적용</b> — ' + esc(memberLicenseLabel(currentMember()))
           : (v.license ? esc(v.license) : '미첨부')]
@@ -14763,11 +14846,9 @@
       var kind = applicantKind();
       $('#fcInstallInfo').innerHTML = fcPageRemain()
         ? '<div class="callout info">' + IC.info + '<div><b>설치 — 입고 시점에 따라 나뉩니다.</b> ' + remainInstallHTML() +
-          '<span class="sm" style="display:block;margin-top:4px">월·화·수요일 중 <b>수요일 18:00까지 입고를 마치면 협회가 설치</b>하고, <b>목요일 이후 입고분은 직접 설치</b>하셔야 합니다. (미배정 상시접수 · 수수료는 그대로)</span></div></div>'
-        : ((fcIsLive() || holidayDirectInstallOn(ui.fcWeek))
-          ? '<div class="callout warn">' + IC.alert + '<div>' + directInstallHTMLOf(kind) + '</div></div>'
-          : '<div class="callout info">' + IC.info + '<div>목요일 선착순으로 확정된 매는 <b>' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time +
-            '까지 협회에 입고</b>해야 하며, 미입고 시 자동 취소(반려)되고 <b>차기 1개 주 회차 접수 제한</b>이 적용됩니다.</div></div>');
+          '<span class="sm" style="display:block;margin-top:4px"><b>목요일 18:00까지 입고를 마치면 협회가 설치</b>하고, <b>그 이후(금요일 이후) 입고는 직접 설치</b>하셔야 합니다. (잔여석 접수 · 수수료는 그대로)</span></div></div>'
+        : '<div class="callout info">' + IC.info + '<div>잔여석 접수로 확정된 매는 <b>' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time +
+            '까지 협회에 입고</b>하면 협회가 설치합니다.</div></div>';
     }
   }
 
@@ -14849,7 +14930,7 @@
     var mb = makerBlockOf(pid, currentMakerInfo());
     if (mb) { toast(p.name + ' — 제작업체 금지 게시대입니다. ' + (mb.block.reason ? '(' + mb.block.reason + ')' : ''), true); return false; }
     if (placeBlocked(p) || !fcLeftOf(p)) { toast(p.name + ' — 지금은 담을 수 없는 게시대입니다.' + (p.broken ? ' (고장·수리중)' : ''), true); return false; }
-    /* 택1 — 주간 추첨·취소분 선착순은 ①~⑱ 전부, 미배정 상시접수(remain)는 같은 위치 분리 게시대(⑮⑯⑰⑱)만 막는다 */
+    /* 택1 — 주간 추첨·취소 자리 잔여석은 ①~⑱ 전부, 미배정 상시접수(remain)는 같은 위치 분리 게시대(⑮⑯⑰⑱)만 막는다 */
     var adj = adjSubmitConflicts(arr.concat([pid]));
     if (adj.length) {
       var ax = adj[0], axa = (ax.a && ax.a.name) || '', axb = (ax.b && ax.b.name) || '';
@@ -15065,7 +15146,7 @@
         if (bad) return;
         var p = placementById(pid);
         if (!p) { bad = { name: String(pid), why: '없는 게시대입니다.' }; return; }
-        if (!fcBoardOk(p)) { bad = { name: p.name, why: '정치행정(공문 전용) 게시대는 미배정 선착순에서 접수할 수 없습니다.' }; return; }
+        if (!fcBoardOk(p)) { bad = { name: p.name, why: '정치행정(공문 전용) 게시대는 잔여석 접수에서 접수할 수 없습니다.' }; return; }
         if (placeBlocked(p)) { bad = { name: p.name, why: '고장·수리중이거나 전체 풀가림입니다.' }; return; }
         if (fcLeftOf(p) <= 0) { bad = { name: p.name, why: '잔여 면이 없습니다.' }; return; }
         if (fcPageRemain()) {
@@ -15120,7 +15201,7 @@
   }
 
   function fcSubmit() {
-    /* r138 — 미배정 상시접수·취소분 선착순도 「접수 완료」 연타로 접수 완료 창이 닫히지 않게 */
+    /* r138 — 잔여석 접수도 「접수 완료」 연타로 접수 완료 창이 닫히지 않게 */
     if (ui.submitting) return null;
     ui.submitting = true;
     if (!validateFcStep(1)) { fcSetStep(1); focusFirstInvalid(); ui.submitting = false; return null; }
@@ -15134,15 +15215,10 @@
     var wkStart = fcPickWeek();
     var assigned = picks.map(function (pid) {
       var p = placementById(pid);
-      /* 진행 중 주간·미배정 상시접수는 사용자가 고른 자리가 그 주 남은 자리일 때 그 자리로, 아니면 앞 빈 자리로 */
-      var slot = '';
-      if (live) {
-        var pool = slotPlan(p.id, wkStart).free;
-        var want = fcPickedSlotOf(pid);
-        slot = (want && pool.indexOf(want) >= 0) ? want : (pool[0] || '');
-      } else {
-        slot = fcSlotOf(p);
-      }
+      /* 잔여석 접수 — 사용자가 고른 자리([📍 동·단수])가 그 주 남은 자리면 그 자리로, 아니면 앞 빈 자리로 */
+      var pool = slotPlan(p.id, wkStart).free;
+      var want = fcPickedSlotOf(pid) || ((ui.fcCover && ui.fcCover[pid]) || '');
+      var slot = (want && pool.indexOf(want) >= 0) ? want : (pool[0] || '');
       return { pid: pid, qty: 1, slot: slot };
     });
     var isCurWeek = live && weekStartOf(wkStart) === weekStartOf(CUR.start);
@@ -15159,20 +15235,20 @@
       placements: picks.slice(), assignedPlaces: assigned,
       priority1: picks.slice(), priority2: [], priority3: [], designatedOnly: false,
       p1: picks[0] || '', p2: '', p3: '',
-      eco: true, status: live ? (isCurWeek ? '게시중' : '선착순확정') : '선착순확정',
+      eco: true, status: isCurWeek ? '게시중' : '잔여석확정',
       text: v.text, appliedAt: nowStamp(), start: wkStart, days: 7,
       file: v.file ? v.file.name : null, preview: ui.fcFilePreview || null,
       license: v.license || '', licenseNo: v.licenseNo || '',
-      mine: true, paid: false, firstCome: !live,
+      mine: true, paid: false, firstCome: false,
       designTone: ui.fcDesignTone || null,
-      liveWeek: isCurWeek, directInstall: live || holidayDirectInstallOn(ui.fcWeek), installType: v.kind,
-      remainRule: fcPageRemain(), installRule: fcPageRemain() ? 'remain-wed18' : '',
+      liveWeek: isCurWeek, directInstall: isCurWeek, installType: v.kind,
+      remainRule: !isCurWeek, installRule: isCurWeek ? '' : 'remain-thu18',
       shortageFrom: shSrcSub ? shSrcSub.id : null,
       shortageSourceQty: shSrcSub ? qtyOf(shSrcSub) : 0,
       shortageSourceAwarded: shSrcSub ? awardedOf(shSrcSub) : 0,
-      directInstallMsg: fcPageRemain() ? remainInstallMsg() : (live ? liveMsgOf(v.kind) : (holidayDirectInstallOn(ui.fcWeek) ? holidayInstallMsg(v.kind) : '')),
+      directInstallMsg: isCurWeek ? liveMsgOf(v.kind) : remainInstallMsg(),
       delivered: false,
-      deliveryDue: isCurWeek ? (CUR.end + ' 18:00') : (live ? (fcPickWeekInfo().deliverBy + ' 18:00') : (FC_DELIVER.date + ' ' + FC_DELIVER.time)),
+      deliveryDue: isCurWeek ? (CUR.end + ' 18:00') : remainDeliverAt(wkStart),
       assignedTo: picks[0] || null, rank: null, reject: null, drawId: null
     };
     db.apps.push(app);
@@ -15180,13 +15256,13 @@
       var p = placementById(pid);
       if (!p) return;
       if (ui.fcCover && ui.fcCover[pid]) delete ui.fcCover[pid];
-      /* r151 — 자리 점유는 위 apps 기록(선착순확정)에서 자동으로 잡힌다.
+      /* r151 — 자리 점유는 위 apps 기록(잔여석확정)에서 자동으로 잡힌다.
          회수분을 팔았으면 그 회차 회수 카운터만 줄이고, p.inUse(이번 주 점유)는 건드리지 않는다. */
-      if (!live) reclaimTake(p.id, wkStart, 1);
+      if (!isCurWeek) reclaimTake(p.id, wkStart, 1);
     });
-    audit(live ? '진행주간' : '선착순', id + ' ' + placeNamesTxt(picks, 3) + ' ' + v.qty + '매 접수 확정 (광고주 ' + v.advertiser + ' · ' +
-      (live ? '진행 중 주간 ' + dstr(wkStart) + '~' + dstr(addDays(wkStart, 6)) + ' · ' + (v.kind === 'agency' ? '광고사 직접 설치' : '광고사 의뢰 · 일반인 직접설치 금지')
-        : ROUND.label + ' 목요일 선착순') + ')');
+    audit(isCurWeek ? '진행주간' : '잔여석', id + ' ' + placeNamesTxt(picks, 3) + ' ' + v.qty + '매 접수 확정 (광고주 ' + v.advertiser + ' · ' +
+      (isCurWeek ? '진행 중 주간 ' + dstr(wkStart) + '~' + dstr(addDays(wkStart, 6)) + ' · ' + (v.kind === 'agency' ? '광고사 직접 설치' : '광고사 의뢰 · 일반인 직접설치 금지')
+        : weekInfoOf(wkStart).label + ' 잔여석 접수') + ')');
     save();
     fcReset();
     if ($('#fcNext')) { $('#fcNext').disabled = true; $('#fcNext').setAttribute('aria-disabled', 'true'); }
@@ -15216,11 +15292,11 @@
 
   /* 접수 완료 — 다음 건 접수는 화면 맨 위(1단계)로 */
   function showFcDone(app) {
-    var live = fcIsLive() || !!app.liveWeek;
+    var live = !!app.liveWeek || (weekStartOf(app.start) === weekStartOf(CUR.start) && liveWeekOpenNow());
     var kind = applicantKind();
-    var tag = fcPageRemain() ? '미배정 상시접수' : '진행 중 주간 잔여석 접수';
+    var tag = live ? '진행 중 주간 잔여석 접수' : '잔여석 접수';
     var body = '<div class="callout ok">' + IC.check +
-      '<div><b>' + (live ? tag : '목요일 잔여석 선착순 접수') + '가 완료되었습니다.</b><br>' +
+      '<div><b>' + tag + '가 완료되었습니다.</b><br>' +
       esc(placeNamesTxt(app.placements || [], 4)) + ' · <b>' + qtyOf(app) + '매</b> · 게시 기간 <b>' + dstr(app.start) + ' ~ ' + dstr(addDays(app.start, 6)) +
       '</b> · 접수번호 <b>' + esc(app.id) + '</b></div></div>' +
       (app.shortageFrom
@@ -15230,14 +15306,12 @@
           '매 중 <b>' + qtyOf(app) + '매</b>를 미배정 자리에서 채웠습니다.</div></div>'
         : '') +
       (live
-        ? (fcPageRemain()
-          ? '<div class="callout info" style="margin-bottom:6px">' + IC.info + '<div>' + remainInstallHTML() +
-            '<span class="sm" style="display:block;margin-top:4px">월·화·수요일 중 <b>수요일 18:00까지 입고를 마치면 협회가 설치</b>하고, <b>목요일 이후 입고분은 직접 설치</b>하십시오.</span></div></div>'
-          : '<div class="callout warn" style="margin-bottom:6px">' + IC.alert + '<div>' + liveMsgHTMLOf(kind) + '</div></div>')
-        : '<div class="callout info" style="margin-bottom:6px">' + IC.info + '<div>현수막 실물은 <b>' + dfmt(app.deliveryDue ? String(app.deliveryDue).slice(0, 10) : FC_DELIVER.date) + ' ' + (app.deliveryDue ? String(app.deliveryDue).slice(11) : FC_DELIVER.time) + '까지</b> 협회로 입고해 주세요. 미입고 시 자동 취소(반려)됩니다.</div></div>') +
+        ? '<div class="callout warn" style="margin-bottom:6px">' + IC.alert + '<div>' + liveMsgHTMLOf(kind) + '</div></div>'
+        : '<div class="callout info" style="margin-bottom:6px">' + IC.info + '<div>' + remainInstallHTML() +
+            '<span class="sm" style="display:block;margin-top:4px">현수막 실물은 <b>' + dfmt(String(remainDeliverAt(app.start)).slice(0, 10)) + ' 18:00까지</b> 협회로 입고해 주세요 — 그 전 입고는 협회 설치, 그 이후 입고는 직접 설치입니다.</span></div></div>') +
       '<div class="hint-txt">수수료 <b>' + won(feeFor(qtyOf(app), 7).total) + '</b>은 접수 후 입금해 주세요. 마이페이지에서 접수 내역과 게시 지정서를 확인하실 수 있습니다.</div>';
     openModal({
-      title: '접수 완료 — ' + (live ? tag : '목요일 선착순'),
+      title: '접수 완료 — ' + tag,
       sub: app.id + ' · ' + (app.advertiser || ''),
       body: body,
       closeOnBackdrop: false,   /* r138 — 연타로 접수 완료 창이 사라지지 않게 */
@@ -15253,11 +15327,11 @@
     return app;
   }
 
-  /* ── first.html 접수창(목요일 선착순·진행 주간 잔여석) — 등록증 사본 분기 ─────
+  /* ── first.html 접수창(잔여석 접수·진행 주간 잔여석) — 등록증 사본 분기 ─────
      (2026-11-23 김재봉 님 지시 "광고대행사 접수 시 등록증 제출 삭제, 일반인은 등록증 요청")
      · 광고대행사 → 칸 없음 (회원가입 때 1회 제출로 갈음)
      · 일반사업자 → 광고사(출력·설치 업체) 등록증 사본 필수 · 첨부하면 등록번호 자동 추출 */
-  /* ── first.html 접수창(목요일 선착순·진행 주간 잔여석) — 등록증 사본 분기 ─────
+  /* ── first.html 접수창(잔여석 접수·진행 주간 잔여석) — 등록증 사본 분기 ─────
      (2026-11-23 김재봉 님 지시 "광고대행사 접수 시 등록증 제출 삭제, 일반인은 등록증 요청")
      · 광고대행사 → 칸 없음 (회원가입 때 1회 제출로 갈음)
      · 일반사업자 → 광고사(출력·설치 업체) 등록증 사본 필수 · 첨부하면 등록번호 자동 추출 */
@@ -15335,7 +15409,7 @@
     });
   }
 
-  /* 목요일 선착순 배정 자리 — 풀가림을 직접 고른 경우 그 칸, 아니면 정상 칸부터 */
+  /* 잔여석 접수 배정 자리 — 풀가림을 직접 고른 경우 그 칸, 아니면 정상 칸부터 */
   function fcSlotOf(p) {
     var plan = slotPlan(p.id);
     var picked = (ui.fcCover && ui.fcCover[p.id]) || '';
@@ -15343,8 +15417,8 @@
     var normal = plan.free.filter(function (c) { return !slotIsCover(p, c) && !slotOtherOf(p, c); });
     return (normal[0] || plan.free[0] || '');
   }
-  /* ── 풀가림 자리 선택 — 목요일 선착순 전용 안내·확인 팝업 (김재봉 님 지시 2026-11-22) ──
-     · 풀가림 단수는 정기 추첨 접수에서 제외되고 목요일 잔여석 선착순에서만 선택할 수 있습니다.
+  /* ── 풀가림 자리 선택 — 잔여석 접수 전용 안내·확인 팝업 (김재봉 님 지시 2026-11-22) ──
+     · 풀가림 단수는 정기 추첨 접수에서 제외되고 잔여석 접수에서만 선택할 수 있습니다.
      · 선택하면 가로수·잡초 등으로 시야가 가려질 수 있다는 안내를 확인한 것으로 봅니다. */
   function askFcCover(pid) {
     var p = placementById(pid);
@@ -15359,8 +15433,8 @@
     if (!seats.length) { toast(p.name + ' — 지금 풀가림·기타사유로 남은 자리가 없습니다.', true); return false; }
     if (!ui.fcCover) ui.fcCover = {};
     openModal({
-      title: '⚠️ 풀가림·기타사유 안내 — 목요일 선착순', sub: p.name + ' · ' + seats.length + '면',
-      body: '<div class="callout warn">' + IC.alert + '<div><b>풀가림</b>은 가로수·잡초 등으로 현수막 일부가 가려질 수 있는 자리이고, <b>기타사유</b>는 관리자가 안내를 등록한 자리입니다. 두 자리 모두 <b>정기 추첨 접수에서는 제외</b>되고 <b>목요일 잔여석 선착순</b>에서만 선택할 수 있습니다.</div></div>' +
+      title: '⚠️ 풀가림·기타사유 안내 — 잔여석 접수', sub: p.name + ' · ' + seats.length + '면',
+      body: '<div class="callout warn">' + IC.alert + '<div><b>풀가림</b>은 가로수·잡초 등으로 현수막 일부가 가려질 수 있는 자리이고, <b>기타사유</b>는 관리자가 안내를 등록한 자리입니다. 두 자리 모두 <b>정기 추첨 접수에서는 제외</b>되고 <b>잔여석 접수</b>에서만 선택할 수 있습니다.</div></div>' +
         '<div class="hint-txt" style="margin:10px 0 6px">접수할 자리를 고르세요. 선택하면 위 안내와 사유를 확인한 것으로 봅니다.</div>' +
         '<div class="fc-cover-list">' + seats.map(function (s2, i) {
           return '<label class="check"><input type="radio" name="fcCoverSlot" value="' + esc(s2.code) + '"' + (i === 0 ? ' checked' : '') + '> <span><b>' +
@@ -15385,44 +15459,46 @@
 
   function doBookFirst(id, adv) {
     var p = placementById(id);
-    var st = firstComeState();
-    if (placeBlocked(p) || !st.open || fcLeftOf(p) <= 0) { toast('지금은 잔여석 접수 시간이 아니거나 고장·풀가림 게시대입니다.', true); return null; }
+    if (!p || placeBlocked(p) || fcLeftOf(p) <= 0) { toast('잔여 면이 없거나 고장·풀가림 게시대입니다.', true); return null; }
     adv = adv || { name: '재봉기획', biz: '', phone: '010-0000-0000' };
     var pen = activePenaltyFor(adv);
     if (pen) {
       toast(adv.name + ' 님은 페널티로 ' + penaltyRoundsTxt(pen) + ' 접수 제한 중입니다. (사유: ' + pen.reason + ' · ' + penaltyReleaseTxt(pen) + ')', true);
       return null;
     }
-    /* 인접 게시대 택1 — 목요일 취소분 선착순(first.html)은 차단,
+    /* 인접 게시대 택1 — 목요일 취소 자리 잔여석(first.html)은 차단,
        미배정 상시접수(remain.html)는 근접 게시대 동시 접수 허용 (2026-11-23 김재봉 님 지시) */
     var adjBlk = (PAGE === 'remain') ? null : adjFirstComeBlock(adv, id);
     if (adjBlk) {
       toast('택1 제한 — 이번 회차에 ' + adjBlk.name + josa(adjBlk.name, '이가') + ' 확정되어 ' + adjBlk.no + ' 구역의 두 게시대를 함께 신청할 수 없습니다. ' + p.name + josa(p.name, '은는') + ' 예약할 수 없습니다.', true);
       return null;
     }
-    /* r151 — 취소분 선착순은 **이번 주 추첨·입고 주간이 만든 다음 주 게시분**(processWeek)을 판다.
+    /* r151 — 취소 자리 잔여석은 **이번 주 추첨·입고 주간이 만든 다음 주 게시분**(processWeek)을 판다.
        예전에는 ROUND.postStart(접수 중인 2주 뒤 회차)로 기록되어, 다음 주 자리를 팔고 엉뚞한 주 잔여가 줄었다. */
-    var wkFirst = processWeek();
+    var wkFirst = fcPickWeek();
+    var isCur = weekStartOf(wkFirst) === weekStartOf(CUR.start);
+    var planFree = slotPlan(p.id, wkFirst).free;
     var app = {
       id: nextAppNo(weekRoundId(wkFirst)), round: weekRoundId(wkFirst), week: wkFirst, company: '재봉기획',
       owner: '김재봉', phone: '010-0000-0000',
       appType: 'agency', advertiser: adv.name, advertiserBiz: adv.biz || '', advertiserPhone: adv.phone || '010-0000-0000',
       license: adv.license || '', licenseNo: adv.licenseNo || '',
-      qty: 1, awardedQty: 1, placements: [p.id], assignedPlaces: [{ pid: p.id, qty: 1, slot: fcSlotOf(p) }],
+      qty: 1, awardedQty: 1, placements: [p.id], assignedPlaces: [{ pid: p.id, qty: 1, slot: (planFree[0] || '') }],
       priority1: [p.id], priority2: [], priority3: [], designatedOnly: false,
       p1: p.id, p2: '', p3: '',
-      eco: true, status: '선착순확정', text: '선착순 예약 (문구는 사무국 확인)',
+      eco: true, status: isCur ? '게시중' : '잔여석확정', text: '잔여석 예약 (문구는 사무국 확인)',
       appliedAt: nowStamp(), start: wkFirst, days: 7,
-      file: null, preview: null, mine: true, paid: false, firstCome: true,
-      delivered: false, deliveryDue: FC_DELIVER.date + ' ' + FC_DELIVER.time,
+      file: null, preview: null, mine: true, paid: false, firstCome: false,
+      liveWeek: isCur, directInstall: isCur, remainRule: !isCur, installRule: isCur ? '' : 'remain-thu18',
+      delivered: false, deliveryDue: isCur ? (CUR.end + ' 18:00') : remainDeliverAt(wkFirst),
       assignedTo: p.id, rank: null, reject: null, drawId: null
     };
     db.seq += 1;
     db.apps.push(app);
     if (ui.fcCover && ui.fcCover[p.id]) delete ui.fcCover[p.id];
     /* r151 — 회수분을 팔았으면 그 회차 회수 카운터만 줄인다 (p.inUse 조작 없음) */
-    reclaimTake(p.id, processWeek(), 1);
-    audit('선착순', app.id + ' ' + p.name + ' 1매 예약 확정 (광고주 ' + adv.name + ' · 목요일 선착순 접수)');
+    reclaimTake(p.id, wkFirst, 1);
+    audit('잔여석', app.id + ' ' + p.name + ' 1매 예약 확정 (광고주 ' + adv.name + ' · 잔여석 접수)');
     save();
     renderFirst(); renderStatus(); renderMypage();
     var slotNow = (app.assignedPlaces[0] && app.assignedPlaces[0].slot) || '';
@@ -15501,7 +15577,7 @@
     '반려': ['b-red', '반려'],
     '게시중': ['b-navy', '게시중'],
     '게시종료': ['b-gray', '게시 종료'],
-    '선착순확정': ['b-purple', '선착순 확정']
+    '잔여석확정': ['b-purple', '잔여석 확정']
   };
   var STATUS_TXT = {
     '시안심사중': '시안 심사중',
@@ -15520,7 +15596,7 @@
     '반려': '반려',
     '게시중': '게시중',
     '게시종료': '게시 종료 (7일 게시 후 협회 일괄 철거)',
-    '선착순확정': '선착순 확정 (입고 대기)'
+    '잔여석확정': '잔여석 확정 (입고 대기)'
   };
   function statusBadge(s) {
     var m = BADGE_MAP[s] || ['b-gray', s];
@@ -15529,7 +15605,7 @@
 
   function timelineHTML(status) {
     var steps = ['접수', '시안 심사', '전산 추첨', '현수막 입고', '게시'];
-    var idxMap = { '시안심사중': 1, '행사심사중': 1, '정치심사중': 1, '반려': 1, '추첨대기': 2, '낙첨': 2, '입고대기': 3, '선착순확정': 3, '미입고취소': 3, '미입금취소': 3, '강제취소': 3, '본인취소': 3, '부족당첨취소': 3, '접수취소': 1, '입고완료': 4, '게시중': 4, '게시종료': 5 };
+    var idxMap = { '시안심사중': 1, '행사심사중': 1, '정치심사중': 1, '반려': 1, '추첨대기': 2, '낙첨': 2, '입고대기': 3, '잔여석확정': 3, '미입고취소': 3, '미입금취소': 3, '강제취소': 3, '본인취소': 3, '부족당첨취소': 3, '접수취소': 1, '입고완료': 4, '게시중': 4, '게시종료': 5 };
     var now = idxMap[status];
     if (now == null) now = 0;
     return '<div class="timeline">' + steps.map(function (s, i) {
@@ -15628,8 +15704,8 @@
           '<dt>게시 기간</dt><dd>' + esc((a.start || ROUND.periodStart) + ' ~ ' + roundPostEnd(a)) + '</dd>' +
           (a.directInstall
             ? (a.remainRule
-              ? '<dt>설치 방식</dt><dd><b>미배정 상시접수 — ' + esc(remainInstallLabel()) + '</b><br>' +
-                esc(remainInstallTxtOf(a)) + ' <span class="sm">(수요일 18:00까지 입고 시 협회가 설치 · 목요일 이후 입고 시 직접 설치)</span></dd>'
+              ? '<dt>설치 방식</dt><dd><b>잔여석 접수 — ' + esc(remainInstallLabel()) + '</b><br>' +
+                esc(remainInstallTxtOf(a)) + ' <span class="sm">(목요일 18:00까지 입고 시 협회가 설치 · 그 이후 입고 시 직접 설치)</span></dd>'
               : '<dt>설치 방식</dt><dd><b>진행 중 주간 잔여석 — ' + liveInstallLabel(liveInstallKindOf(a)) + '</b><br>' +
                 esc(a.directInstallMsg || liveMsgOf(liveInstallKindOf(a))) +
                 '<br><b style="color:#b42318">' + esc(liveSealNote(liveInstallKindOf(a))) + '</b></dd>')
@@ -15650,7 +15726,7 @@
         photoSectionHTML(a) +
         '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
           '<button class="btn sm" data-receipt="' + esc(a.id) + '" type="button">접수증 출력</button>' +
-          (['입고대기', '입고완료', '게시중', '선착순확정'].indexOf(a.status) >= 0
+          (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) >= 0
             ? '<button class="btn sm primary" data-desig="' + esc(a.id) + '" type="button">게시지정서 출력</button>' : '') +
           '<button class="btn sm ghost" data-zoom="' + esc(a.id) + '" type="button">시안 확대</button>' +
           shortageActionsHTML(a) +
@@ -15671,18 +15747,18 @@
     var end = roundPostEnd(a);
     var extra = '';
     if (a.status === '반려') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert + '<div><b>반려 사유</b> ' + esc(a.reject || '규정 미준수') + ' — 문구 수정 후 다시 접수해 주세요.</div></div>';
-    if (a.status === '미입고취소') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.x + '<div><b>미입고 취소(반려)</b> ' + esc(a.reject || '현수막 실물 미제출') + ' — 해당 매는 차순위 신청자에게 배정되거나 목요일 선착순 접수로 전환되었습니다. <b>차기 1개 주 회차 접수 제한(페널티)</b>이 적용됩니다.</div></div>';
+    if (a.status === '미입고취소') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.x + '<div><b>미입고 취소(반려)</b> ' + esc(a.reject || '현수막 실물 미제출') + ' — 해당 매는 차순위 신청자에게 배정되거나 잔여석 접수로 전환되었습니다. <b>차기 1개 주 회차 접수 제한(페널티)</b>이 적용됩니다.</div></div>';
     if (a.status === '미입금취소') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.x + '<div><b>미입금 취소</b> ' + esc(a.reject || '수수료 입금 기한 경과') + ' — <b>차기 1개 주 회차 접수 제한(페널티)</b>이 적용됩니다.</div></div>';
     if (a.status === '강제취소') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.x + '<div><b>협회 강제 취소</b> ' + esc(a.reject || '고의적 미입금·미입고 등 협회 강제 취소') + ' — <b>차기 1개 주 회차 접수 제한(페널티)</b>이 적용됩니다.</div></div>';
-    if (a.status === '본인취소') extra = '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div><b>본인 사유 취소 (무페널티)</b> — 수요일 입고 마감 전에 취소하셨으므로 <b>페널티가 없습니다</b>. 배정됐던 자리는 차순위 승계 또는 목요일 선착순으로 공개되었습니다.</div></div>';
+    if (a.status === '본인취소') extra = '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div><b>본인 사유 취소 (무페널티)</b> — 수요일 입고 마감 전에 취소하셨으므로 <b>페널티가 없습니다</b>. 배정됐던 자리는 차순위 승계 또는 잔여석 접수로 공개되었습니다.</div></div>';
     if (a.status === '접수취소') extra = '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div><b>추첨 전 취소</b> — 추첨 확정 전에 취소하셨으므로 <b>페널티가 없습니다</b>. 같은 회차에 다시 접수할 수 있습니다.</div></div>';
     if (a.status === SHORTAGE_CANCEL_STATUS) extra = '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div><b>부족 당첨 취소 (무페널티)</b> — 신청 수량보다 적게 당첨된 건을 입고 전에 취소하셨으므로 <b>페널티가 없습니다</b>. 배정됐던 자리는 차순위 승계 또는 미배정 상시접수로 돌아갔습니다.</div></div>';
-    if (a.status === '낙첨') extra = '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div>이번 회차 배정에서 제외되었습니다. 잔여 면은 <b>목요일 선착순 접수</b>로 신청할 수 있습니다.</div></div>';
+    if (a.status === '낙첨') extra = '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div>이번 회차 배정에서 제외되었습니다. 잔여 면은 <b>잔여석 접수</b>로 신청할 수 있습니다.</div></div>';
     var ev = eventStateOf(a);
     if (ev.on && ev.status === '심사중') extra += '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div><b>행사 심사 중</b> — ' + esc(a.eventName || '행사') + ' (' + esc(a.eventPeriod || '') + ') · 협회에서 사유·증빙을 확인하고 있습니다. 승인되면 일반 추첨보다 먼저 배정됩니다.</div></div>';
     if (ev.on && ev.status === '승인') extra += '<div class="callout ok" style="margin-top:10px;margin-bottom:0">' + IC.check + '<div><b>행사 우선 승인</b> — ' + esc(a.eventName || '행사') + ' · 이번 추첨에서 <b>공문 다음 · 일반 접수보다 먼저</b> 배정됩니다.</div></div>';
     if (ev.on && ev.status === '미승인') extra += '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert + '<div><b>행사 우선접수 미승인 → 일반 추첨 전환</b> — 협회 심사에서 승인되지 않아 신청한 <b>1·2·3지망 그대로</b> 일반 추첨에 참여합니다.</div></div>';
-    if (a.status === '입고대기' || a.status === '선착순확정') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert +
+    if (a.status === '입고대기' || a.status === '잔여석확정') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert +
       '<div><b>현수막 입고 대기</b> — <b>' + esc(dueOf(a)) + '까지 본인 또는 대리인이</b> 협회 사무국(서산시 덕지천로 1, 2층)에 직접 실물을 입고해 주세요. (<b>택배·광고도매상 입고 금지</b>)' +
       (a.paid ? '' : ' 수수료 <b>' + won(feeFor(awardedOf(a) || qtyOf(a), a.days).total) + '</b>(' + (awardedOf(a) || qtyOf(a)) + '매)도 함께 입금해 주세요.') +
       ' 미입고 시 자동 취소(반려)됩니다.</div></div>';
@@ -15720,9 +15796,9 @@
       timelineHTML(a.status) +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
       '<button class="btn sm" data-receipt="' + a.id + '" type="button">접수증 보기</button>' +
-      (['입고대기', '입고완료', '게시중', '선착순확정'].indexOf(a.status) >= 0
+      (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) >= 0
         ? '<button class="btn sm primary" data-desig="' + a.id + '" type="button">게시 지정서 출력</button>' : '') +
-      (a.status === '낙첨' ? '<button class="btn sm primary" data-goto="first" type="button">선착순 예약</button>' : '') +
+      (a.status === '낙첨' ? '<button class="btn sm primary" data-goto="remain" type="button">잔여석 접수</button>' : '') +
       (a.autoRepeat ? '<button class="btn sm ghost" data-repeatoff="' + a.id + '" type="button">🔁 반복접수 해제</button>' : '') +
       '</div></div>';
   }
@@ -16126,7 +16202,7 @@
   function mpDrawWin(a) {
     if (!a) return false;
     if (awardedOf(a) > 0) return true;
-    return ['입고대기', '입고완료', '게시중', '선착순확정'].indexOf(a.status) >= 0;
+    return ['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) >= 0;
   }
   /* 추첨 결과 폴더의 한 줄 — 당첨이면 배정 게시대·동·단수와 입금·입고 상태, 떨어졌으면 미당첨 */
   function mpAwardLine(a) {
@@ -16161,7 +16237,7 @@
      · 마감 후(목요일~): 비활성 [🔒 본인 취소 기간 종료 (수요일까지)] 안내 */
   function selfCancelBtnHTML(a, opts) {
     var o = opts || {};
-    if (!a || ['입고대기', '선착순확정', '입고완료'].indexOf(a.status) < 0) return '';
+    if (!a || ['입고대기', '잔여석확정', '입고완료'].indexOf(a.status) < 0) return '';
     if (selfCancelOpen(a)) {
       return '<button class="btn sm danger" data-selfcancel="' + esc(a.id) + '" type="button" title="수요일 ' + (ROUND.deliverTime || '18:00') + ' 입고 마감 전 본인 취소는 페널티가 없습니다">' +
         (o.long ? '본인 사유 취소 (무페널티)' : '본인 취소 (무페널티)') + '</button>';
@@ -16209,7 +16285,7 @@
   var MP_STATUS_GROUPS = [
     { k: '', label: '전체', test: function () { return true; } },
     { k: 'wait', label: '추첨대기', test: function (a) { return ['시안심사중', '행사심사중', '정치심사중', '추첨대기'].indexOf(a.status) >= 0; } },
-    { k: 'pay', label: '입금·입고대기', test: function (a) { return ['입고대기', '선착순확정'].indexOf(a.status) >= 0; } },
+    { k: 'pay', label: '입금·입고대기', test: function (a) { return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0; } },
     { k: 'win', label: '당첨·배정확정', test: function (a) { return ['입고완료', '게시중', '게시종료'].indexOf(a.status) >= 0; } },
     { k: 'short', label: '부족당첨', test: function (a) { return isShortageWin(a); } },
     { k: 'cancel', label: '취소·반려', test: function (a) { return CANCELED_STATUS.indexOf(a.status) >= 0; } }
@@ -16324,7 +16400,7 @@
       html += '<div class="panel"><div class="empty">' + IC.empty + '<div>‘' + esc(mpStatusGroup(ui.mpStatus).label) + '’ 상태의 접수가 없습니다.<br><span class="sm">위 <b>전체</b>를 누르면 모든 접수를 다시 볼 수 있습니다.</span></div></div></div>';
     }
 
-    var needPay = mine.filter(function (a) { return (a.status === '입고대기' || a.status === '선착순확정') && !a.paid; });
+    var needPay = mine.filter(function (a) { return (a.status === '입고대기' || a.status === '잔여석확정') && !a.paid; });
     if (needPay.length) {
       var needTotal = 0;
       needPay.forEach(function (a) { needTotal += feeFor(awardedOf(a) || qtyOf(a), a.days).total; });
@@ -16434,7 +16510,7 @@
 
   /* ── 옥외광고업 등록증 — 광고대행사는 회원가입 때 낸 등록증을 계속 쓴다 (2026-12-01 김재봉 님 지시)
      · 협회 등록(assoc)·미등록(agency) 대행사: 가입 때 제출한 사본·등록번호를 회원 정보에 보관하고
-       주간 추첨 · 행사 우선접수 · 미배정 상시접수 · 취소분 선착순 등 모든 접수에 그대로 자동 적용한다.
+       주간 추첨 · 행사 우선접수 · 미배정 상시접수 · 취소 자리 잔여석 등 모든 접수에 그대로 자동 적용한다.
      · 일반광고주(direct)·일반사업자: 접수할 때마다 광고사(출력·설치 업체) 등록증 사본을 새로 첨부한다. */
   function memberKeepsLicense(m) {
     if (!m) return false;
@@ -16572,7 +16648,7 @@
     renderAuth();
     applyAutofill(true);
     if (ui.step !== 1) setStep(ui.step); else renderApply();
-    /* 광고대행사로 로그인하면 미배정 선착순 1단계의 등록증 칸도 즉시 사라져야 한다 (2026-11-23 김재봉 님 지시) */
+    /* 광고대행사로 로그인하면 잔여석 접수 1단계의 등록증 칸도 즉시 사라져야 한다 (2026-11-23 김재봉 님 지시) */
     if (PAGE === 'first' || PAGE === 'remain') { try { renderFirst(); } catch (e) { } }
     renderMypage();
     /* 상세 페이지에서 바로 로그인한 경우 — 새로고침 없이 본문을 다시 그린다 (r131) */
@@ -16705,7 +16781,7 @@
     /* 접수 화면 — 단계·지망·슬롯·첨부·입력값 전부 초기화 */
     if (has('applyForm')) { try { resetApply(); } catch (e) { } }
     clearApplyFields();
-    /* 미배정 선착순(first.html) 4단계 입력·선택·첨부도 비운다 */
+    /* 잔여석 접수(first.html) 4단계 입력·선택·첨부도 비운다 */
     if (has('fcForm')) { try { fcReset(); } catch (e) { } }
     ui.fcLic = null; ui.pendingAdvance = ''; ui.liveKind = ''; ui.liveLic = null;
     if (ui.sms) smsSet(smsBlank());
@@ -17334,7 +17410,7 @@
   /* 접수대장 정렬 — 기본 접수번호순, [업체순]은 대행사·업체 가나다순(같은 업체는 접수번호순)
      (2026-12-01 김재봉 님 지시 "번호순 업체순 볼 수 있게 정렬 버튼") */
   /* ── 접수번호 한 가지 규칙 (2026-12-01 김재봉 님 지시 "2026-W47-01  02  03")
-     · 일반 · 행사 · 정치행정 · 미배정 상시 · 취소분 선착순 · 자동재접수 → 2026-W49-01 (회차별 2자리, 100 이상은 100 · 101)
+     · 일반 · 행사 · 정치행정 · 미배정 상시 · 취소 자리 잔여석 · 자동재접수 → 2026-W49-01 (회차별 2자리, 100 이상은 100 · 101)
      · 시청 공문 사전배정                                            → G-2026-W49-01
      · 시연용 임의추첨 접수도 같은 번호표를 이어서 쓴다 (엑셀 실데이터분 포함).
      · 접수대장·입금·입고 목록은 이 번호를 숫자로 보는 자연 정렬(1 · 2 · … · 10 · 11 · 100)로 보여 준다. */
@@ -17370,7 +17446,7 @@
      · 당첨 확정 접수: 공식 접수번호 2026-W51-01 (전산 추첨이 끝나면 1번부터 새로 부여)
      · 미당첨(낙첨) 건은 대기번호 그대로 남는다 —
        그래야 접수증·접수대장·마이페이지에서 '아직 추첨 전'과 '당첨 확정'이 번호만 봐도 갈린다.
-     · 공식번호는 같은 회차에 이미 있는 번호(미배정 상시·선착순·공문 등) 뒤로 이어서 매겨 겹치지 않는다. */
+     · 공식번호는 같은 회차에 이미 있는 번호(미배정 상시·잔여석·공문 등) 뒤로 이어서 매겨 겹치지 않는다. */
   function waitNoPrefix(roundId) { return 'W-' + String(roundId || '') + '-'; }
   function isWaitNo(id) { return String(id == null ? '' : id).indexOf('W-') === 0; }
   function isPreDrawStatus(st) { return PRE_DRAW_STATUS.indexOf(st) >= 0; }
@@ -17517,7 +17593,7 @@
          · 이 풀에 없는 다른 접수가 그 주에 이미 확정해 둔 자리(엑셀 공문·연장분)도 같은 이유로 잔여 면에서 뺐습니다. */
       var allCodes = p.broken ? [] : slotCodeListOf(p);
       var order = slotOrderOf(p);
-      /* 풀가림 단수는 정기 추첨 배정에서 완전히 제외 — 목요일 잔여석 선착순으로만 접수합니다. */
+      /* 풀가림 단수는 정기 추첨 배정에서 완전히 제외 — 잔여석 접수로만 접수합니다. */
       var codes = allCodes.filter(function (c) { return !slotIsBlocked(p, c) && !slotIsCover(p, c) && slotFlagOf(p, c) !== 'other'; });
       codes.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
       /* 어느 칸이 공문 자리인지는 slotPlan 과 같은 규칙(담장 우선 → 동 우선순위 → 가운데 단)으로 정해진다 */
@@ -19375,7 +19451,7 @@
     var drec = null;
     (db.draws || []).forEach(function (d) { if (d && d.round === weekRoundId(s)) drec = d; });
     var seedTxt = (ar && ar.seed) || (drec && drec.seedHex) || '';
-    var order = ['게시중', '게시종료', '입고완료', '입고대기', '선착순확정', '미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소', '낙첨', '추첨대기', '시안심사중', '반려'];
+    var order = ['게시중', '게시종료', '입고완료', '입고대기', '잔여석확정', '미입고취소', '미입금취소', '강제취소', '본인취소', '부족당첨취소', '낙첨', '추첨대기', '시안심사중', '반려'];
     var stat = order.filter(function (k) { return byStatus[k]; }).map(function (k) {
       return esc(k) + ' <b>' + byStatus[k] + '</b>';
     }).join(' · ');
@@ -19665,6 +19741,7 @@
   }
 
   function renderAdmin() {
+    if (has('cancelWaitTable')) { try { renderCancelWait(); } catch (e) { } }
     var appsR = db.apps.filter(function (a) { return a.round === ROUND.id; });
     var reviewing = db.apps.filter(function (a) { return a.round === ROUND.id && a.status === '시안심사중'; });
     /* 시한임박(행사·긴급) 건을 목록 최상단으로 (2026-11-23 김재봉 님 지시) */
@@ -19675,10 +19752,10 @@
       if (ea !== eb) return eb - ea;
       return String(a.appliedAt || '') < String(b.appliedAt || '') ? 1 : -1;
     });
-    var paying = db.apps.filter(function (a) { return ['입고대기', '선착순확정'].indexOf(a.status) >= 0 && !a.paid; });
+    var paying = db.apps.filter(function (a) { return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0 && !a.paid; });
     /* 입금 확인 화면에는 입금 완료 건도 함께 넘긴다(되돌리기·회차 필터) */
-    var payAll = db.apps.filter(function (a) { return ['입고대기', '선착순확정'].indexOf(a.status) >= 0; });
-    var waiting = db.apps.filter(function (a) { return ['입고대기', '선착순확정'].indexOf(a.status) >= 0 && !a.delivered; });
+    var payAll = db.apps.filter(function (a) { return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0; });
+    var waiting = db.apps.filter(function (a) { return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0 && !a.delivered; });
     var posted = db.apps.filter(function (a) { return a.round === ROUND.id && (a.status === '입고완료' || a.status === '게시중'); });
     var pool = appsR.filter(function (a) { return a.status === '추첨대기'; });
     var draw = currentDraw();
@@ -20393,7 +20470,7 @@
   }
 
   /* ── 📍 게시위치(위치보기) — 게첨 사전작업 화면 ────────────────────────
-     · 왼쪽: 이번 회차 배정(당첨·선착순) 또는 접수 건 목록 (순번·업체·게시내용·장수·입고상태)
+     · 왼쪽: 이번 회차 배정(당첨·잔여석) 또는 접수 건 목록 (순번·업체·게시내용·장수·입고상태)
      · 오른쪽: 그 건의 설치코스 — 설치요일 · 게시장소(게시대+동·단) · 관리번호 · 주소 · 위치설명
      · 게시대를 아직 배정받지 않았으면 신청한 1·2·3지망 게시대를 '신청'으로 표시합니다. */
   function locDayOrder(d) { return ({ '월': 1, '화': 2, '수': 3 })[d] || 9; }
@@ -20846,9 +20923,9 @@
     if (left === 0) return { left: 0, txt: '오늘 마감', cls: 'amber', late: true };
     return { left: left, txt: (-left) + '일 경과', cls: 'red', late: true };
   }
-  /* 입금 확인 후보 — 입고대기·선착순확정 건 전부(입금 완료 포함). 회차 필터·되돌리기를 위해 필요 */
+  /* 입금 확인 후보 — 입고대기·잔여석확정 건 전부(입금 완료 포함). 회차 필터·되돌리기를 위해 필요 */
   function payCandidates() {
-    return db.apps.filter(function (a) { return ['입고대기', '선착순확정'].indexOf(a.status) >= 0; });
+    return db.apps.filter(function (a) { return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0; });
   }
   function renderPay(list) {
     if (!has('payTable')) return;
@@ -20944,7 +21021,7 @@
     var a = findApp(id);
     if (!a) { toast('입금 확인 건을 찾지 못했습니다.', true); return null; }
     if (!a.paid) { toast('이미 입금 대기 상태입니다.', true); return null; }
-    if (['입고대기', '선착순확정'].indexOf(a.status) < 0) {
+    if (['입고대기', '잔여석확정'].indexOf(a.status) < 0) {
       toast('입고·취소가 끝난 건은 입금 확인을 되돌릴 수 없습니다.', true);
       return null;
     }
@@ -21058,6 +21135,55 @@
       }).join('') + '</tbody></table>';
   }
 
+  /* ── 취소석 오픈 대기 현황 (r157) ─────────────────────────────────────────────
+     · 회수된 자리는 매번 다른 랜덤 시각(planSeatRelease)에 잔여석 접수로 열린다.
+     · 관리자는 어느 게시대·어느 주의 몇 면이 언제 열리는지, 이미 열렸는지를 한자리에서 본다. */
+  function cancelQueueRows(week) {
+    var s = reclaimAtStore(), out = [];
+    var wks = week ? [weekStartOf(week)] : Object.keys(s).sort();
+    wks.forEach(function (wk) {
+      var m = s[wk] || {};
+      Object.keys(m).forEach(function (pid) {
+        var p = placementById(pid);
+        var list = reclaimAtListOf(pid, wk).slice().sort();
+        var now = stampNow(), open = 0;
+        list.forEach(function (at) { if (String(at) <= now) open += 1; });
+        var total = reclaimCountOf(pid, wk);
+        if (!total) return;
+        out.push({ week: wk, pid: pid, name: (p && p.name) || pid, dong: (p && p.dong) || '',
+          total: total, open: open, wait: Math.max(0, total - open), next: reclaimNextAt(pid, wk), ats: list });
+      });
+    });
+    out.sort(function (a, b) { return (a.next || a.week) < (b.next || b.week) ? -1 : 1; });
+    return out;
+  }
+  function renderCancelWait() {
+    if (!has('cancelWaitTable')) return;
+    var rows = cancelQueueRows();
+    var waitN = rows.reduce(function (n, r) { return n + r.wait; }, 0);
+    var openN = rows.reduce(function (n, r) { return n + r.open; }, 0);
+    if ($('#cancelWaitInfo')) $('#cancelWaitInfo').textContent =
+      '오픈 대기 ' + waitN + '면 · 오픈됨 ' + openN + '면 · 게시대 ' + rows.length + '곳';
+    if (!rows.length) {
+      $('#cancelWaitTable').innerHTML = '<div class="empty">' + IC.check + '<div>취소로 회수된 자리가 없습니다.</div></div>';
+      return;
+    }
+    $('#cancelWaitTable').innerHTML = '<table><thead><tr>' +
+      '<th>게첨 주</th><th>게시대</th><th style="text-align:right">회수</th><th style="text-align:right">오픈</th><th style="text-align:right">대기</th><th>다음 오픈</th><th>상태</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        var st = r.wait > 0
+          ? '<span class="badge b-amber"><i></i>오픈 대기</span>'
+          : '<span class="badge b-green"><i></i>잔여석 접수 중</span>';
+        return '<tr><td class="sm">' + esc(r.week + ' ~ ' + addDays(r.week, 6)) + '</td>' +
+          '<td><span class="co">' + esc(r.name) + '</span><span class="sm">' + esc(r.dong) + ' · ' + esc(r.pid) + '</span></td>' +
+          '<td class="mono" style="text-align:right">' + r.total + '</td>' +
+          '<td class="mono" style="text-align:right">' + r.open + '</td>' +
+          '<td class="mono" style="text-align:right"><b>' + r.wait + '</b></td>' +
+          '<td class="mono sm">' + esc(r.next || '—') + '</td>' +
+          '<td>' + st + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
   function confirmDeliver(ids) {
     var n = 0;
     ids.forEach(function (id) {
@@ -21087,7 +21213,7 @@
   /* 차순위 후보 — **같은 게첨 주**에 그 게시대를 선택했던 낙첨 건 중 접수번호 순 (r152)
      · 예전에는 주차를 보지 않아 10월 낙첨자가 12월 취소분을 승계받았다. 그 건은 a.start 가 10월이라
        취소된 주의 slotPlan 에 점유로 잡히지 않아 좌석이 한 번 더 풀렸다(회수 카운터도 안 쌓임).
-     · 그 주 낙첨자가 없으면 null → 호출부(releaseSeatOf)가 회수분(목요일 선착순)으로 넘긴다. */
+     · 그 주 낙첨자가 없으면 null → 호출부(releaseSeatOf)가 회수분(잔여석 접수)으로 넘긴다. */
   function nextCandidate(pid, week) {
     var wk = weekStartOf(week || processWeek());
     var c = db.apps.filter(function (a) {
@@ -21102,12 +21228,14 @@
   function missedTargets() {
     var now = nowStamp();
     return db.apps.filter(function (a) {
-      if (['입고대기', '선착순확정'].indexOf(a.status) < 0 || a.delivered) return false;
-      return String(dueOf(a)) <= now;   // 입고 마감(수 18:00 / 목 선착순은 금 10:00)이 지난 건만
+      if (['입고대기', '잔여석확정'].indexOf(a.status) < 0 || a.delivered) return false;
+      if (installModeOf(a).k === 'direct') return false;   /* r157 — 직접 설치(입고 의무 없음) 건은 제외 */
+      return String(dueOf(a)) <= now;   // 입고 마감(수 18:00 / 잔여석은 목 18:00)이 지난 건만
     });
   }
   function isOverdue(a) {
-    return ['입고대기', '선착순확정'].indexOf(a.status) >= 0 && !a.delivered && String(dueOf(a)) <= nowStamp();
+    if (installModeOf(a).k === 'direct') return false;
+    return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0 && !a.delivered && String(dueOf(a)) <= nowStamp();
   }
 
   function runMissedDelivery() {
@@ -21120,9 +21248,9 @@
     }).join('');
     openModal({
       title: '입고 마감 경과 일괄 취소(반려)',
-      sub: '수 ' + dfmt(processRound().deliverBy) + ' 18:00 · 목 선착순 ' + dfmt(FC_DELIVER.date) + ' ' + FC_DELIVER.time + ' 마감 · 대상 ' + targets.length + '건',
+      sub: '수 ' + dfmt(processRound().deliverBy) + ' 18:00 · 잔여석 접수 ' + fcDueTxt() + ' 마감 · 대상 ' + targets.length + '건',
       wide: true,
-      body: '<div class="callout warn">' + IC.alert + '<div>아래 당첨 건을 <b>자동 취소(반려)</b> 처리합니다. 수요일 추첨분은 <b>수 18:00</b>, 목요일 선착순 당첨분은 <b>' + fcDueTxt() + '</b>까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다. 반려 사유는 <b>현수막 실물 미제출</b>로 기록되고, 해당 매는 <b>차순위 신청자</b>에게 즉시 배정하거나 <b>목요일 선착순 접수</b>로 공개됩니다.</div></div>' +
+      body: '<div class="callout warn">' + IC.alert + '<div>아래 당첨 건을 <b>자동 취소(반려)</b> 처리합니다. 수요일 추첨분은 <b>수 18:00</b>, 잔여석 접수 당첨분은 <b>' + fcDueTxt() + '</b>까지 입고해야 하며, 미입고 시 자동 취소(반려)됩니다. 반려 사유는 <b>현수막 실물 미제출</b>로 기록되고, 해당 매는 <b>차순위 신청자</b>에게 즉시 배정하거나 <b>잔여석 접수</b>로 공개됩니다.</div></div>' +
         '<div class="table-wrap"><table><thead><tr><th>접수번호</th><th>업체·단체</th><th>배정 게시대</th><th>입고 마감</th><th>입금</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
       foot: '<button class="btn ghost" data-close type="button">취소</button>' +
         '<button class="btn danger" id="btnMissedGo" type="button">' + targets.length + '건 취소(반려) 실행</button>',
@@ -21136,7 +21264,7 @@
   function promoteCandidate(cand, pid, fromId, slot) {
     cand.assignedPlaces = awardedPlacesOf(cand);
     cand.assignedPlaces.push({ pid: pid, qty: 1, slot: slot || '' });
-    releaseRepeatOnWin(cand, '선착순 당첨');
+    releaseRepeatOnWin(cand, '잔여석 당첨');
     cand.status = '입고대기';
     cand.assignedTo = cand.assignedTo || pid;
     cand.awardedQty = (Number(cand.awardedQty) || 0) + 1;
@@ -21150,7 +21278,7 @@
     return cand;
   }
 
-  /* 취소·반려 시 좌석 처리 — 배정된 게시대마다 1매씩 차순위 승계 또는 목요일 선착순 회수 */
+  /* 취소·반려 시 좌석 처리 — 배정된 게시대마다 1매씩 차순위 승계 또는 잔여석 접수 회수 */
   function releaseSeatOf(a) {
     var res = { promoted: [], toFirst: [] };
     if (!a) return res;
@@ -21158,15 +21286,18 @@
        (입고까지 마친 건처럼 자리를 그대로 두는 경우에 회수분으로 잘못 잡히지 않게) */
     if (!a.seatReclaimAt) a.seatReclaimAt = stampNow();
     if (a.delivered) return res;
-    /* 회수분은 **그 게첨 주**에만 쌓는다 (r151) — 지난 주 회수분이 다음 주 창구에 얹히지 않게 */
+    /* 회수분은 **그 게첨 주**에만 쌓는다 (r151) — 지난 주 회수분이 다음 주 창구에 얹히지 않는다.
+       r157 — 회수마다 랜덤 오픈 시각을 같이 만든다. 일괄 취소(bulk)면 목요일 오전으로 분산. */
     var wk = weekStartOf(a.start || ROUND.postStart);
+    /* r157 — 오픈 시각은 **지금(시연 기준일 포함)** 취소 시각을 기준으로 만든다 */
+    var cancelAt = stampNow(), bulk = !!a.bulkCanceled;
     awardedPlacesOf(a).forEach(function (pl) {
       var pid = pl.pid;
       if (!pid || !placementById(pid)) return;
       if (placementById(pid).broken) {
-        reclaimAdd(pid, wk, 1);
-        a.releasedTo = '선착순';
-        audit('미배정', placementName(pid) + ' 1매 — 고장(수리중)으로 차순위 임계 없이 회수 (복구 후 선착순 공개)');
+        reclaimAdd(pid, wk, 1, planSeatRelease(wk, cancelAt, { bulk: bulk }));
+        a.releasedTo = '잔여석';
+        audit('미배정', placementName(pid) + ' 1매 — 고장(수리중)으로 차순위 임계 없이 회수 (복구 후 잔여석 공개)');
         res.toFirst.push(pid);
         return;
       }
@@ -21176,9 +21307,10 @@
         a.releasedTo = cand.id;
         res.promoted.push(cand);
       } else {
-        reclaimAdd(pid, wk, 1);
-        a.releasedTo = '선착순';
-        audit('미배정', placementName(pid) + ' 1매 목요일 선착순 접수로 공개 (미입고·취소 회수 · ' + wk + ' 게첨분)');
+        var at = planSeatRelease(wk, cancelAt, { bulk: bulk });
+        reclaimAdd(pid, wk, 1, at);
+        a.releasedTo = '잔여석';
+        audit('미배정', placementName(pid) + ' 1매 잔여석 접수로 공개 예정 — ' + at + ' 오픈 (미입고·취소 회수 · ' + wk + ' 게첨분)');
         res.toFirst.push(pid);
       }
     });
@@ -21191,11 +21323,12 @@
   function executeMissed(targets) {
     var cancelled = 0, promoted = [], toFirst = [], penalized = [];
     targets.forEach(function (a) {
-      if (['입고대기', '선착순확정'].indexOf(a.status) < 0 || a.delivered) return;
-      var fc = a.status === '선착순확정' || a.firstCome;
+      if (['입고대기', '잔여석확정'].indexOf(a.status) < 0 || a.delivered) return;
+      var fc = a.status === '잔여석확정' || a.firstCome;
       a.status = '미입고취소';
-      a.reject = '현수막 실물 미제출 (' + (fc ? '목요일 선착순 · 금요일 ' + FC_DELIVER.time : '수요일 ' + ROUND.deliverTime) + ' 입고 마감 초과)';
+      a.reject = '현수막 실물 미제출 (' + (fc ? '목요일 18:00' : '수요일 ' + ROUND.deliverTime) + ' 입고 마감 초과)';
       a.cancelledAt = nowStamp();
+      a.bulkCanceled = 1;               /* r157 — 일괄 취소분은 목요일 09:00~12:00 으로 분산 오픈 */
       cancelled += 1;
       audit('미입고', a.id + ' ' + a.company + ' 미입고 자동 취소(반려) — 배정 ' + awardedOf(a) + '매 회수');
       /* 페널티 — 실제 광고주(사업자번호+연락처) 기준 차기 1개 주 회차 접수 제한 */
@@ -21206,7 +21339,7 @@
       r.toFirst.forEach(function (pid) { toFirst.push(placementName(pid)); });
     });
     save(); renderAdmin(); renderMypage(); renderFirst(); renderStatus();
-    toast('미입고 ' + cancelled + '건 취소(반려) · 차순위 승계 ' + promoted.length + '건 · 선착순 공개 ' + toFirst.length + '매 · 페널티 ' + penalized.length + '건');
+    toast('미입고 ' + cancelled + '건 취소(반려) · 차순위 승계 ' + promoted.length + '건 · 잔여석 공개 예정 ' + toFirst.length + '매 (랜덤 시각) · 페널티 ' + penalized.length + '건');
   }
 
   /* 취소 처리 종류 (2026-12-04 김재봉 님 지시)
@@ -21241,7 +21374,7 @@
       return null;
     }
     var preDraw = ['추첨대기', '시안심사중', '행사심사중'].indexOf(a.status) >= 0;
-    if (!preDraw && a.status !== '입고대기' && a.status !== '선착순확정' && a.status !== '입고완료') return null;
+    if (!preDraw && a.status !== '입고대기' && a.status !== '잔여석확정' && a.status !== '입고완료') return null;
     if (preDraw && kind !== 'pre') kind = 'pre';
     k = CANCEL_KINDS[kind] || CANCEL_KINDS.self;
     /* 본인 사유 취소는 수요일 입고 마감 전까지만 — 마감 후(목요일~)에는 협회 강제 취소(페널티)만 */
@@ -21264,7 +21397,7 @@
     if (pen) toast(k.label + ' 처리 — ' + pen.advertiser + ' 차기 1개 주 회차 접수 제한(페널티) 부여', true);
     else if (shortCancel) toast('부족 당첨 취소 처리 — 신청 수량 미만 당첨 취소로 페널티가 부과되지 않습니다.', false);
     else if (preDraw) toast(k.label + ' 처리 — 추첨 전 취소는 페널티가 없습니다.', false);
-    else if (kind === 'self') toast('본인 사유 취소 처리 — 수요일 마감 전 취소로 페널티가 없습니다. 배정된 자리는 차순위 승계 또는 목요일 선착순으로 공개됩니다.', false);
+    else if (kind === 'self') toast('본인 사유 취소 처리 — 수요일 마감 전 취소로 페널티가 없습니다. 배정된 자리는 차순위 승계 또는 잔여석 접수로 공개됩니다.', false);
     return { app: a, penalty: pen };
   }
 
@@ -21402,7 +21535,7 @@
 
   /* ── 제작업체별 금지 게시대 (김재봉 님 지시 2026-11-21) ──────────────────
      · 업체명 또는 옥외광고업 등록번호로 등록합니다. 등록된 게시대는 그 업체(또는 그 출력업체
-       등록번호로 접수한 일반업체)의 3단계 선택 · 무작위 담기 · 선착순 · 추첨 배정에서 모두 막힙니다.
+       등록번호로 접수한 일반업체)의 3단계 선택 · 무작위 담기 · 잔여석 · 추첨 배정에서 모두 막힙니다.
      · db.makerBlocks = [{id, maker, oade, pids:[...], reason, at}] */
   function makerBlockList() { if (!db.makerBlocks) db.makerBlocks = []; return db.makerBlocks; }
   function makerKeysOf(o) {
@@ -21486,7 +21619,7 @@
     openModal({
       title: '🚫 게시대 이용 제한 안내', sub: who,
       body: '<div class="callout warn">' + IC.alert + '<div>' + esc(text) + '</div></div>' +
-        '<div class="hint-txt" style="margin:0">제한된 게시대는 3단계 선택·무작위 담기·선착순·추첨 배정에서 자동으로 빠집니다. 문의는 협회 사무국(041-665-1216)으로 연락해 주세요.</div>',
+        '<div class="hint-txt" style="margin:0">제한된 게시대는 3단계 선택·무작위 담기·잔여석·추첨 배정에서 자동으로 빠집니다. 문의는 협회 사무국(041-665-1216)으로 연락해 주세요.</div>',
       foot: '<button class="btn primary" data-close type="button">확인했습니다</button>'
     });
     return { text: text, names: names, reason: reason, who: who };
@@ -21496,7 +21629,7 @@
     var box = $('#makerBlockTable');
     if (!box) return;
     var list = makerBlockList();
-    if ($('#makerBlockInfo')) $('#makerBlockInfo').textContent = '등록 ' + list.length + '건 · 업체가 3단계 선택·무작위 담기·선착순·추첨에서 자동으로 피합니다';
+    if ($('#makerBlockInfo')) $('#makerBlockInfo').textContent = '등록 ' + list.length + '건 · 업체가 3단계 선택·무작위 담기·잔여석·추첨에서 자동으로 피합니다';
     if ($('#mbPlaces') && !$('#mbPlaces').getAttribute('data-built')) {
       $('#mbPlaces').innerHTML = db.placements.map(function (p) {
         return '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.dong) + ' · ' + esc(p.day) + ')</option>';
@@ -21518,7 +21651,7 @@
   /* ── 관리자 — 테마별 추천 코스 관리 (김재봉 님 지시 2026-11-21) ─────────────
      · db.themeCourses = [{k, label, icon, desc, builtin, places:[게시대ID…]}] — localStorage 에 함께 저장
      · 저장하면 applyThemeCourses() 가 게시대 표시(p.themes)를 다시 만들어
-       현황 · 3단계 선택 · 선착순 필터가 같은 구성을 봅니다.
+       현황 · 3단계 선택 · 잔여석 필터가 같은 구성을 봅니다.
      · 테마는 광고주용 추천 묶음일 뿐 — 추첨·배정·수수료 계산에는 영향이 없습니다. */
   var THEME_DAY_ORDER = { '월': 1, '화': 2, '수': 3 };
   function ensureThemeCourses() {
@@ -21602,7 +21735,7 @@
     var names = (t.places || []).length + '개소';
     openModal({
       title: '테마 코스 — 게시대 편집', sub: t.label + ' · ' + names,
-      body: '<div class="hint-txt" style="margin:0 0 8px">포함할 게시대를 추가·해제한 뒤 <b>저장</b>을 누르면 현황·3단계·선착순 테마 필터에 바로 반영됩니다.</div>' +
+      body: '<div class="hint-txt" style="margin:0 0 8px">포함할 게시대를 추가·해제한 뒤 <b>저장</b>을 누르면 현황·3단계·잔여석 테마 필터에 바로 반영됩니다.</div>' +
         '<div class="th-picks" id="themeEditPicks">' + themePickerHTML(t.places || []) + '</div>',
       foot: '<button class="btn ghost" data-close type="button">취소</button>' +
         '<button class="btn primary" id="btnThemeEditSave" type="button">저장</button>',
@@ -21623,7 +21756,7 @@
     if (t.builtin) { toast('기본 3종 테마는 삭제할 수 없습니다 — 게시대만 바꿀 수 있습니다.', true); return; }
     openModal({
       title: '테마 코스 삭제', sub: t.label + ' · ' + (t.places || []).length + '개소',
-      body: '<div class="callout warn">' + IC.alert + '<div>이 테마를 삭제하면 현황·3단계·선착순 테마 필터에서 빠집니다. 게시대 자체는 그대로 남습니다.</div></div>',
+      body: '<div class="callout warn">' + IC.alert + '<div>이 테마를 삭제하면 현황·3단계·잔여석 테마 필터에서 빠집니다. 게시대 자체는 그대로 남습니다.</div></div>',
       foot: '<button class="btn ghost" data-close type="button">취소</button>' +
         '<button class="btn danger" id="btnThemeDelGo" type="button">삭제</button>',
       after: function () {
@@ -21694,7 +21827,7 @@
         '<dt>사유</dt><dd id="canReason">' + esc(k.reason) + '</dd>' +
         '<dt>페널티</dt><dd id="canPen">' + cancelPenText(sel) + '</dd>' +
         '</dl></div>' +
-        '<div class="callout warn">' + IC.alert + '<div>실행하면 상태가 <b>' + esc(k.label) + '</b>로 바뀌고, 배정 면은 차순위 승계 또는 목요일 선착순으로 공개됩니다.' +
+        '<div class="callout warn">' + IC.alert + '<div>실행하면 상태가 <b>' + esc(k.label) + '</b>로 바뀌고, 배정 면은 차순위 승계 또는 잔여석 접수로 공개됩니다.' +
           (sel === 'force' ? '<br><b>협회 강제 취소</b>는 고의적 미입금·미입고 등 광고주 귀책 건에만 사용하고, 실행 즉시 <b>차기 1개 주 회차 접수 제한(페널티)</b>이 부여됩니다.' : '') +
           '</div></div>',
       foot: '<button class="btn ghost" data-close type="button">취소</button>' +
@@ -22333,12 +22466,12 @@
       le.broken = !!p.broken; le.brokenAt = p.brokenAt || null; le.brokenReason = p.brokenReason || '';
     }
     audit('게시대', p.id + ' ' + p.name + ' — ' + (p.broken
-      ? '고장(수리중) 처리 · 접수·선착순·추첨 배정 제외 (' + p.cap + '면 가용 제외)'
+      ? '고장(수리중) 처리 · 접수·잔여석·추첨 배정 제외 (' + p.cap + '면 가용 제외)'
       : '고장 복구 · 정상 가용 면 ' + p.cap + '매로 복귀'));
     save();
     renderAdmin(); renderStatus(); renderApply(); renderFirst(); renderMypage();
     if (p.broken) {
-      toast(p.name + '을 고장(수리중)으로 처리했습니다. 접수·선착순·추첨에서 제외됩니다.' +
+      toast(p.name + '을 고장(수리중)으로 처리했습니다. 접수·잔여석·추첨에서 제외됩니다.' +
         (removed.length ? ' (' + removed.join('·') + '지망 선택에서도 제외)' : ''), true);
     } else {
       toast(p.name + ' 고장을 복구했습니다. 다시 접수·추첨 대상이 됩니다.');
@@ -22350,7 +22483,7 @@
      10-2. 현장 게첨 작업지시서
      --------------------------------------------------------------- */
   var DAY_ORDER = { '월': 0, '화': 1, '수': 2 };
-  var WO_STATUS = ['입고대기', '입고완료', '게시중', '선착순확정'];
+  var WO_STATUS = ['입고대기', '입고완료', '게시중', '잔여석확정'];
 
   function mdKor(iso) {
     var p = String(iso).split('-');
@@ -22642,7 +22775,7 @@
       if (ui.adminBrokenOnly === 'normal') return !p.broken;
       return true;
     });
-    var html = '<table><thead><tr><th>게시대</th><th>고장 체크</th><th>읍면동</th><th>설치</th><th style="text-align:right">면수</th><th>단수 상태</th><th style="text-align:right">이번 주 신청</th><th style="text-align:right">배정</th><th style="text-align:right">선착순 잔여</th><th style="width:100px">배정율</th><th style="text-align:center;width:240px">관리</th></tr></thead><tbody>';
+    var html = '<table><thead><tr><th>게시대</th><th>고장 체크</th><th>읍면동</th><th>설치</th><th style="text-align:right">면수</th><th>단수 상태</th><th style="text-align:right">이번 주 신청</th><th style="text-align:right">배정</th><th style="text-align:right">잔여석 잔여</th><th style="width:100px">배정율</th><th style="text-align:center;width:240px">관리</th></tr></thead><tbody>';
     if (!list.length) {
       html += '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">해당하는 게시대가 없습니다.</td></tr>';
     }
@@ -22655,7 +22788,7 @@
       var awarded = 0;
       db.apps.forEach(function (a) {
         if (a.round !== ROUND.id) return;
-        if (['입고대기', '입고완료', '게시중', '선착순확정'].indexOf(a.status) < 0) return;
+        if (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) < 0) return;
         awardedPlacesOf(a).forEach(function (pl) { if (pl.pid === p.id) awarded += 1; });
       });
       var pct = p.cap ? Math.round((awarded / p.cap) * 100) : 0;
@@ -23907,8 +24040,8 @@
   /* ── 자동반복접수 (같은 값으로 매주 신청) — 2026-11-23 김재봉 님 지시 ────────────
      · 접수는 **현재 회차 1건만** 만든다. 여러 주차를 미리 만들지 않습니다.
      · 비용은 **후결제** — 신청 시 0원, 당첨 확정 시 가상계좌로 결제. 현수막도 당첨 후 제작·입고.
-     · 추첨에서 낙첨되고 선착순에서도 당첨되지 않으면 **다음 주 회차로 자동 재접수**.
-     · 당첨(추첨·선착순)이 확정되면 그 자리에서 **자동 해제** — 다음 주 월요일 게첨·후결제로 이어집니다.
+     · 추첨에서 낙첨되고 잔여석 접수에서도 당첨되지 않으면 **다음 주 회차로 자동 재접수**.
+     · 당첨(추첨·잔여석)이 확정되면 그 자리에서 **자동 해제** — 다음 주 월요일 게첨·후결제로 이어집니다.
      · 사용자는 마이페이지에서 언제든 **반복접수 해제**할 수 있습니다(미래 주차 무페널티 취소).
      · 종료일(repeatEnd)이 지나면 자동 종료됩니다. 최대 52주(1년) · 매주 또는 월 N회 반복 지원. */
   var REPEAT_MAX_WEEKS = 52;
@@ -25303,7 +25436,7 @@
     if (el.hasAttribute('data-thuholy')) {
       var nextOn = !isThuHoliday();
       setThuHoliday(nextOn);
-      toast(nextOn ? '이번 주 목요일을 공휴일로 설정했습니다. 취소분 선착순은 금요일, 입고 마감은 ' + fcDueTxt() + '입니다.' : '목요일 공휴일 설정을 해제했습니다.');
+      toast(nextOn ? '이번 주 목요일을 공휴일로 설정했습니다. 잔여석 접수·취소 자리 랜덤 오픈은 그대로 운영되고, 입고 마감은 ' + fcDueTxt() + '입니다.' : '목요일 공휴일 설정을 해제했습니다.');
       return;
     }
     if (el.hasAttribute('data-democal')) { openDemoCal(); return; }
@@ -26201,7 +26334,7 @@
       });
     }
 
-    /* ── 미배정 선착순(first.html) 4단계 — 하단 플로팅 바 · 입력 · 시안/등록증 ── */
+    /* ── 잔여석 접수(first.html) 4단계 — 하단 플로팅 바 · 입력 · 시안/등록증 ── */
     onEl('#fcNext', 'click', function () { fcNextStep(); });
     onEl('#fcPrev', 'click', function () { if ((ui.fcStep || 1) > 1) fcSetStep((ui.fcStep || 1) - 1); });
     onEl('#fcText', 'input', function () {
@@ -26451,7 +26584,7 @@
       ui.themeSel = {}; ui.themeSearch = '';
       if ($('#thSearch')) $('#thSearch').value = '';
       renderThemeAdmin();
-      toast('테마 코스 "' + t.label + '" (' + t.places.length + '개소)를 저장했습니다 — 현황·3단계·선착순 테마 필터에 바로 보입니다.');
+      toast('테마 코스 "' + t.label + '" (' + t.places.length + '개소)를 저장했습니다 — 현황·3단계·잔여석 테마 필터에 바로 보입니다.');
     });
     if ($('#btnThemeClear')) onEl('#btnThemeClear', 'click', function () { ui.themeSel = {}; renderThemeAdmin(); });
     if ($('#thSearch')) onEl('#thSearch', 'input', function () { ui.themeSearch = this.value; renderThemeAdmin(); });
@@ -26778,8 +26911,12 @@
     ensureDemoData();
     /* r151 — 회수분 주차 분리: 시연 데이터로 보강된 뒤 옛 카운터(db.reclaimed)를 이번 회차 회수분으로 한 번 옮긴다 */
     migrateReclaimWeeks();
+    /* r157 — 저장분의 상태 이름 '선착순확정' → '잔여석확정' (목요일 선착순 폐지) */
+    migrateStatusNames();
     /* r152 — 상태만 취소로 남아 있던 시드·이전 저장분의 배정 면을 그 게첨 주 회수분으로 한 번만 집계 */
     reconcileCanceledSeats();
+    /* r157 — 회수 면마다 오픈 시각(랜덤)이 없으면 채운다 (옛 저장분·시드) */
+    if (syncReclaimReleases()) { try { save(); } catch (e) { } }
     seatCacheClear();
     normalizeWaitNos();               /* r135 — 저장된 추첨 전 번호를 대기번호(W-)로 맞춘다 */
     /* 현장 게첨사진 — 저장 데이터에 photos 가 없으면 시연 샘플을 만든다 (2026-11-23) */
@@ -26925,11 +27062,19 @@
       initApplyDraft();          /* r137 — 새로고침해도 적던 내용이 남아 있게 */
       if (currentMember() || ui.guestAck) maybeShowApplyWarning(false);
     } else if (PAGE === 'first' || PAGE === 'remain') {
-      /* 진행 중 주간 잔여석 접수 바로가기 — index.html 카드의 [잔여석 접수] → first.html?mode=live&place=P01
+      /* 잔여석 접수 — index.html 카드·현황의 [잔여석 접수] → remain.html?place=P01
          · 4단계 흐름에서는 팝업을 띄우지 않고, 그 게시대를 **3단계에 미리 담아** 1단계부터 접수하게 한다 */
-      ui.fcMode = (PAGE === 'remain') ? 'live' : 'next';      /* remain=상시 · first=취소분 선착순 */
+      ui.fcMode = 'live';
       ui.fcStep = 1;
       renderFirst();
+      /* r157 — 취소 자리가 랜덤 시각에 열리므로, 화면을 열어 둔 채로도 1분마다 다시 그려 자동 반영한다 */
+      try {
+        if (!ui.fcTickTimer) {
+          ui.fcTickTimer = setInterval(function () {
+            try { seatCacheClear(); if (PAGE === 'first' || PAGE === 'remain') renderFirst(); } catch (e) { }
+          }, 60000);
+        }
+      } catch (e) { }
       /* 부족 당첨 → 부족분 채우기로 넘어온 경우 (remain.html?shortage=N&fromApp=…) */
       try { initShortageFromUrl(); } catch (e) { }
       if (currentMember() || ui.guestAck) maybeShowApplyWarning(false);
@@ -26985,7 +27130,7 @@
     try { setTimeout(maybeShowApprovalPopup, 600); } catch (e) { }
     /* 한 주 쉬어가기(2회 연속 불가) 공지 — 정책 OFF면 감춘다 */
     try { applySkipWeekNotices(); } catch (e) { }
-    /* 취소분 선착순 입고 마감 — 정적 안내문에 "12.11(금) 10:00" 처럼 날짜를 채운다 (r150) */
+    /* 취소 자리 잔여석 입고 마감 — 정적 안내문에 "12.11(금) 10:00" 처럼 날짜를 채운다 (r150) */
     try { applyFcDueTexts(); } catch (e) { }
     save();
     /* r154 — 매주 월요일 10:00 자동 추첨: 시각이 지났고 아직 안 뽑은 회차면 시스템이 실행한다 */
@@ -27274,7 +27419,7 @@
         bodyWidth: Math.round(document.body.getBoundingClientRect().width),
         smallTargets: Array.prototype.slice.call(document.querySelectorAll('nav.site-nav a.tab, #mobileTabbar a'))
           .filter(function (el) {
-            /* 숨김 메뉴(비노출 요일의 취소분 선착순 등)는 터치 타겟 집계에서 제외 */
+            /* 숨김 메뉴(비노출 요일의 취소 자리 잔여석 등)는 터치 타겟 집계에서 제외 */
             if (el.classList.contains('hidden') || el.getAttribute('aria-hidden') === 'true') return false;
             var r = el.getBoundingClientRect();
             if (!r.width || !r.height) return false;
@@ -27661,7 +27806,7 @@
     },
     liveAvail: function (pid) { return liveAvailOf(placementById(pid)); },
     liveMsg: function (kind) { return { text: liveMsgOf(kind), html: liveMsgHTMLOf(kind), label: liveInstallLabel(kind) }; },
-    /*  미배정 선착순 4단계 흐름 검증용 (2026-11-23) */
+    /*  잔여석 접수 4단계 흐름 검증용 (2026-11-23) */
     fcStep: function () { return ui.fcStep || 1; },
     fcValidate: function (n) { return validateFcStep(Number(n) || 1); },
     fcSetStep: function (n) { return fcSetStep(n); },
@@ -27925,6 +28070,20 @@
     reclaimWeek: function (week) { return JSON.parse(JSON.stringify(reclaimStore()[weekStartOf(week || processWeek())] || {})); },
     cancelLock: function (week) { return cancelLockOn(week); },
     cancelReleaseAt: function (week) { return cancelReleaseAt(week); },
+    /* r157 — 취소석 랜덤 오픈 검증용 */
+    planRelease: function (week, cancelAt, bulk) { return planSeatRelease(week, cancelAt, { bulk: !!bulk }); },
+    openCancelCount: function (pid, week) { return reclaimOpenCountOf(pid, week); },
+    lockedCancelCount: function (pid, week) { return reclaimLockedCountOf(pid, week); },
+    cancelAtList: function (pid, week) { return reclaimAtListOf(pid, week); },
+    cancelQueue: function (week) { return cancelQueueRows(week || ''); },
+    remainDeliverAt: function (week) { return remainDeliverAt(week || ''); },
+    installOf: function (id) { var a = findApp(id); return a ? installModeOf(a) : null; },
+    remainInstallCutoffOf: function (id) { var a = findApp(id); return a ? remainInstallCutoff(a) : ''; },
+    overdueOf: function (id) { var a = findApp(id); return a ? isOverdue(a) : null; },
+    missedList: function () { return missedTargets().map(function (a) { return a.id; }); },
+    fcWeek: function () { return fcWeek(); },
+    setFcWeek: function (wk) { return setFcWeek(wk); },
+    fcLeftTotal: function () { return fcLeftTotal(); },
     weekFree: function (start) { return weekFreeOnPlaces(start); },
     fcLeftOf: function (pid) { return fcLeftOf(placementById(pid)); },
     liveLeft: function (pid) { return liveAvailOf(placementById(pid)); },
