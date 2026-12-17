@@ -8138,6 +8138,7 @@
   }
   function closeModal() {
     ui.guestPromptOpen = false; setGuestLock(false);
+    printCleanup();   /* r160 — 인쇄용 클래스·@page 규칙이 모달을 닫을 때도 남지 않게 */
     ui.modalNoBackdrop = false;
     if ($('#modal')) $('#modal').classList.remove('no-backdrop');
     $('#modal').classList.remove('open');
@@ -12874,12 +12875,16 @@
         · 월/화/수 설치요일 기준 7일 게시기간 자동 계산
         · 좌 1~30 · 우 31~60 2단 표 (최대 50매까지 한 장)
      --------------------------------------------------------------- */
-  function boardPostStart(p) {
-    var d = ROUND.postStart || ROUND.periodStart, g = 0;
+  /* r160 — 게시 시작일은 **그 접수 건의 게첨 주** 기준으로 계산한다.
+     예전에는 늘 현재 회차(ROUND.postStart) 기준이라, 지난주·다음주 접수 건의 지정서에
+     엉뚱한 게시기간(예: 12월 4주차 건이 12.28~01.03)이 찍혔다.
+     weekStart(선택) 를 주면 그 주 월요일부터 설치요일을 찾고, 없으면 현재 회차 기준(기존 동작). */
+  function boardPostStart(p, weekStart) {
+    var d = weekStartOf(weekStart || ROUND.postStart || ROUND.periodStart), g = 0;
     while (wd(d) !== (p.day || '월') && g < 7) { d = addDays(d, 1); g += 1; }
     return d;
   }
-  function desigTerm(p) { var s = boardPostStart(p); return mmdd(s) + '(' + wd(s) + ') ~ ' + mmdd(addDays(s, 6)) + '(' + wd(addDays(s, 6)) + ')'; }
+  function desigTerm(p, weekStart) { var s = boardPostStart(p, weekStart); return mmdd(s) + '(' + wd(s) + ') ~ ' + mmdd(addDays(s, 6)) + '(' + wd(addDays(s, 6)) + ')'; }
   function mmdd(iso) { var x = String(iso).split('-'); return pad2(Number(x[1])) + '/' + pad2(Number(x[2])); }
   function mdot(iso) { var x = String(iso).split('-'); return pad2(Number(x[1])) + '.' + pad2(Number(x[2])); }
   function desigSource(id) {
@@ -12897,10 +12902,12 @@
     var a = src.app, o = src.official;
     if (!a && !o) return null;
     var rows = [], out = { rows: rows };
+    /* r160 — 이 건이 게첨되는 주(월요일). 접수 건 start · 공문 start/week 순서로 본다. */
+    var wkStart = weekStartOf((a && (a.start || a.week)) || (o && (o.start || o.week)) || ROUND.postStart);
     function push(pid, times, slot) {
       var p = boardById(pid);
       if (!p) return;
-      for (var i = 0; i < (times || 1); i++) rows.push({ pid: p.id, dong: p.dong, name: p.name, slot: (i === 0 ? (slot || '') : ''), term: desigTerm(p), start: boardPostStart(p), end: addDays(boardPostStart(p), 6) });
+      for (var i = 0; i < (times || 1); i++) rows.push({ pid: p.id, dong: p.dong, name: p.name, slot: (i === 0 ? (slot || '') : ''), term: desigTerm(p, wkStart), start: boardPostStart(p, wkStart), end: addDays(boardPostStart(p, wkStart), 6) });
     }
     if (o) {
       var pa = officialAsApp(o);
@@ -12953,7 +12960,9 @@
         : '1매 ' + won(FEE.total) + ' (탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000)') + '</div>' +
       '</div>';
   }
-  function designationPageHTML(id) { return '<div class="desig-page" data-desig="' + esc(id) + '">' + designationHTML(id) + '</div>'; }
+  /* r160 — 일괄 출력 모달 안의 지정서를 눌렀을 때 전역 [data-desig] 클릭 핸들러가
+     단건 모달로 덮어쓰던 문제 → 속성 이름을 data-desig-page 로 분리(핸들러 대상 아님) */
+  function designationPageHTML(id) { return '<div class="desig-page" data-desig-page="' + esc(id) + '">' + designationHTML(id) + '</div>'; }
   /* ── 시청 신고 표지 (현수막 접수현황) — 협회직원 출력용 (김재봉 님 지시 2026-11-22) ──
      · 제목 ■ YYYY/MM/DD 현수막 접수현황 · 연두색(#92d050) 헤더
      · 일반·행사 확정 건은 업체별 집계(1매 10,700원), 공문 확정 건은 '(공문)'으로 아래쪽에 모으고 인지대 '-'·살구색 음영
@@ -13058,14 +13067,7 @@
     });
   }
   function printReportCover() {
-    var rule = $('#printPageRule');
-    if (rule) rule.textContent = '@page{size:A4 portrait;margin:10mm}';
-    if (document.body && document.body.classList) document.body.classList.add('print-report');
-    try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
-    setTimeout(function () {
-      if (document.body && document.body.classList) document.body.classList.remove('print-report');
-      if (rule) rule.textContent = '';
-    }, 600);
+    printWithStyle('print-report', '@page{size:A4 portrait;margin:10mm}');
   }
   function renderReportPanel() {
     if (!has('reportPreview')) return;
@@ -13215,19 +13217,99 @@
         '<div><b>' + list.length + '건</b>을 <b>A4 세로 1장씩</b>(건별 페이지 나눔) 이어서 인쇄합니다. 미리보기에서 확인한 뒤 인쇄해 주세요.</div></div>' +
         '<div id="desigBatch">' + list.map(designationPageHTML).join('') + '</div>',
       foot: '<button class="btn ghost" data-close type="button">닫기</button>' +
+        '<button class="btn" id="btnDesigBatchNewWin" type="button">인쇄용 새 창</button>' +
+        '<button class="btn" id="btnDesigBatchSave" type="button">HTML 저장</button>' +
         '<button class="btn primary" id="btnDesigBatchPrint" type="button">' + IC.print + list.length + '건 일괄 인쇄</button>',
-      after: function () { onEl('#btnDesigBatchPrint', 'click', function () { printDesignationBatch(); }); }
+      after: function () {
+        onEl('#btnDesigBatchPrint', 'click', function () { printDesignationBatch(); });
+        onEl('#btnDesigBatchNewWin', 'click', function () { openDesigPrintWindow('batch'); });
+        onEl('#btnDesigBatchSave', 'click', function () { saveDesigHTML('batch'); });
+      }
     });
   }
-  function printDesignationBatch() {
+  /* ── 인쇄 공통 (r160 · 2026-12-17) ─────────────────────────────────────────
+     window.print() 는 모바일(안드로이드·iOS)·사파리·인앱웹뷰에서 **논블로킹**이다.
+     예전에는 600ms 뒤에 무조건 print-desig 클래스를 지워, 인쇄 창이 열리기도 전에 인쇄용
+     스타일이 풀려 빈 종이·본문이 찍혔다. → afterprint(인쇄 완료·취소) 때 정리하고,
+     afterprint 가 오지 않는 환경은 fallback 타이머 60초로 넉넉히 둔다. */
+  var printClsNow = '', printClsTimer = null;
+  function printAfterCleanup() { printCleanup(); }
+  function printCleanup() {
+    if (printClsNow && document.body && document.body.classList) document.body.classList.remove(printClsNow);
+    printClsNow = '';
     var rule = $('#printPageRule');
-    if (rule) rule.textContent = '@page{size:A4 portrait;margin:8mm}';
-    if (document.body && document.body.classList) document.body.classList.add('print-desig');
+    if (rule && rule.textContent) rule.textContent = '';
+    if (printClsTimer) { try { clearTimeout(printClsTimer); } catch (e) {} printClsTimer = null; }
+    try { window.removeEventListener('afterprint', printAfterCleanup); } catch (e) { }
+  }
+  function printWithStyle(cls, ruleText) {
+    printCleanup();                       /* 앞선 인쇄가 남긴 클래스·@page 규칙을 먼저 지운다 */
+    var rule = $('#printPageRule');
+    if (rule) rule.textContent = ruleText || '';
+    printClsNow = cls || '';
+    if (printClsNow && document.body && document.body.classList) document.body.classList.add(printClsNow);
+    try { window.addEventListener('afterprint', printAfterCleanup); } catch (e) { }
+    printClsTimer = setTimeout(printCleanup, 60000);   /* afterprint 미지원 대비 60초 */
+    void document.body.offsetHeight;                   /* 인쇄용 스타일 재계산을 먼저 끝낸다 */
     try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
-    setTimeout(function () {
-      if (document.body && document.body.classList) document.body.classList.remove('print-desig');
-      if (rule) rule.textContent = '';
-    }, 600);
+  }
+  /* 인쇄가 막히는 인앱웹뷰·모바일 브라우저 보조 — 인쇄용 새 창 / HTML 파일 저장 */
+  function desigCssText() {
+    var out = [];
+    try {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var rr = null;
+        try { rr = document.styleSheets[i].cssRules; } catch (e) { rr = null; }
+        if (!rr) continue;
+        for (var j = 0; j < rr.length; j++) { try { out.push(rr[j].cssText); } catch (e2) { } }
+      }
+    } catch (e) { }
+    return out.join('\n');
+  }
+  function desigDocHTML(kind, inlineCss) {
+    var wrapId = kind === 'batch' ? 'desigBatch' : 'desigPrint';
+    var el = document.getElementById(wrapId);
+    var bodyHTML = el ? el.innerHTML : '';
+    var title = (kind === 'batch' ? '현수막 게시 지정서 일괄' : '현수막 게시 지정서');
+    var css = inlineCss ? desigCssText() : '';
+    var link = document.querySelector('link[rel="stylesheet"]');
+    var sheet = css ? '<style>' + css + '</style>'
+      : (link ? '<link rel="stylesheet" href="' + esc(link.href) + '">' : '');
+    return '<!doctype html><html lang="ko"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>' + esc(title) + '</title>' +
+      '<style>@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff}' +
+      'body.print-desig .desig{border:0;box-shadow:none;margin:0 auto;max-width:194mm}' +
+      'body.print-desig .desig-page{margin:0}</style>' + sheet + '</head>' +
+      '<body class="print-desig"><div id="' + wrapId + '">' + bodyHTML + '</div></body></html>';
+  }
+  function openDesigPrintWindow(kind) {
+    var w = null;
+    try { w = window.open('', '_blank'); } catch (e) { w = null; }
+    if (!w) { toast('새 창이 막혀 있습니다. 브라우저 팝업을 허용하거나 [저장]으로 받은 HTML 파일을 열어 인쇄해 주세요.', true); return; }
+    try {
+      w.document.open(); w.document.write(desigDocHTML(kind, false)); w.document.close();
+      setTimeout(function () { try { w.focus(); w.print(); } catch (e) { } }, 500);
+    } catch (e) {
+      toast('새 창 열기에 실패했습니다 — [저장]으로 받은 HTML 파일을 열어 인쇄해 주세요.', true);
+    }
+  }
+  function saveDesigHTML(kind) {
+    try {
+      var d = new Date();
+      var name = '현수막_게시지정서' + (kind === 'batch' ? '_일괄' : '') + '_' +
+        d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + '.html';
+      var blob = new Blob([desigDocHTML(kind, true)], { type: 'text/html;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) { } }, 1200);
+      toast('인쇄용 HTML 파일을 저장했습니다. 저장한 파일을 열어 인쇄해 주세요.', false);
+    } catch (e) { toast('저장에 실패했습니다 — 인쇄하기를 먼저 시도해 주세요.', true); }
+  }
+  function printDesignationBatch() {
+    printWithStyle('print-desig', '@page{size:A4 portrait;margin:8mm}');
   }
   function renderDesigBatch() {
     if (!has('desigBatchList')) return;
@@ -13279,19 +13361,18 @@
         '<div><b>시청제출용</b> 게시 지정서입니다. 버튼을 누르면 <b>A4 세로 1장</b>으로 인쇄됩니다. (게시기간은 각 게시대 설치요일 기준 7일)</div></div>' +
         '<div id="desigPrint">' + designationHTML(id) + '</div>',
       foot: '<button class="btn ghost" data-close type="button">닫기</button>' +
+        '<button class="btn" id="btnDesigNewWin" type="button">인쇄용 새 창</button>' +
+        '<button class="btn" id="btnDesigSave" type="button">HTML 저장</button>' +
         '<button class="btn primary" id="btnDesigPrint" type="button">' + IC.print + '인쇄하기</button>',
-      after: function () { onEl('#btnDesigPrint', 'click', function () { printDesignation(); }); }
+      after: function () {
+        onEl('#btnDesigPrint', 'click', function () { printDesignation(); });
+        onEl('#btnDesigNewWin', 'click', function () { openDesigPrintWindow('single'); });
+        onEl('#btnDesigSave', 'click', function () { saveDesigHTML('single'); });
+      }
     });
   }
   function printDesignation() {
-    var rule = $('#printPageRule');
-    if (rule) rule.textContent = '@page{size:A4 portrait;margin:8mm}';
-    if (document.body && document.body.classList) document.body.classList.add('print-desig');
-    try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
-    setTimeout(function () {
-      if (document.body && document.body.classList) document.body.classList.remove('print-desig');
-      if (rule) rule.textContent = '';
-    }, 600);
+    printWithStyle('print-desig', '@page{size:A4 portrait;margin:8mm}');
   }
 
   /* ══════════════════════════════════════════════════════════════════════

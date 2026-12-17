@@ -1434,10 +1434,16 @@ html[data-device-view="mobile"] .ev-who{height:40px;font-size:13px}
   body.print-receipt #receiptPrint, body.print-receipt #receiptPrint *{visibility:visible}
   body.print-desig #desigPrint, body.print-desig #desigPrint *{visibility:visible}
   body.print-desig #desigBatch, body.print-desig #desigBatch *{visibility:visible}
-  body.print-desig #desigBatch{position:absolute;left:0;top:0;width:100%;padding:0;max-width:194mm}
+  /* r160 — 인쇄용 종이는 문서 흐름에 그대로 둔다(static). 예전 position:absolute 는
+     크롬·안드로이드에서 다중 페이지(page-break-after)를 무시해 1장만 찍혔다. */
+  body.print-desig #desigBatch{position:static !important;left:auto !important;top:auto !important;width:100%;padding:0;max-width:194mm;margin:0}
   body.print-desig #desigBatch .desig{padding:0}
+  /* 인쇄할 때 모달 본문에서 지정서 말고 다른 안내 박스가 자리를 차지하지 않게 */
+  body.print-desig .modal-body > *:not(#desigPrint):not(#desigBatch){display:none !important}
+  body.print-desig .desig-page{page-break-inside:avoid;break-inside:avoid;page-break-after:always;break-after:page;margin:0 !important}
+  body.print-desig .desig-page:last-child{page-break-after:auto !important;break-after:auto !important}
   body.print-wo #woSheet, body.print-wo #woSheet *{visibility:visible}
-  body.print-desig #desigPrint{position:absolute;left:0;top:0;width:100%;padding:0;max-width:194mm}
+  body.print-desig #desigPrint{position:static !important;left:auto !important;top:auto !important;width:100%;padding:0;max-width:194mm;margin:0}
   body.print-desig #desigPrint .desig{padding:0}
   body.print-desig .desig-table td{height:27px;font-size:10px;padding:3px 6px;border:1.2px solid #000 !important}
   body.print-desig .desig-info tr:last-child th,body.print-desig .desig-info tr:last-child td{border-bottom:1.4px solid #000 !important}

@@ -146,3 +146,20 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. 캐시 버스터 `20261217r159` (전 페이지 97곳). r158 Supabase 공용 DB 동기화 코드는 그대로입니다.
 
 검증: `python3 verify_r159.py` (로컬 33/33 · 라이브 33/33). 실제 Gemini 호출 대신 `fetch` 스텁으로 요청 URL·본문·폴백·오류 표시를 확인하며, r158 공용 DB는 읽기 전용으로만 회귀 확인합니다.
+
+---
+
+## r160 개정 (2026-12-17) — 현수막 게시 지정서 출력·게시기간 수정
+
+휴대폰·사파리에서 게시 지정서를 인쇄하면 빈 종이가 나오고, 일괄 인쇄가 1장만 찍히며, 지난주·다음주 접수 건의 게시기간이 현재 회차로 찍히던 문제를 고쳤습니다.
+
+1. **인쇄 스타일 조기 해제 수정** — `printDesignation`·`printDesignationBatch`·`printReportCover`
+   - 원인: `window.print()` 가 모바일·사파리·인앱웹뷰에서 논블로킹이라, 600ms 뒤 무조건 `print-desig` 클래스를 지워 인쇄 창이 열리기 전에 인쇄용 스타일이 풀렸습니다.
+   - 수정: 공통 헬퍼 `printWithStyle(cls, ruleText)` — `afterprint`(인쇄 완료·취소)에서 정리하고, `afterprint` 가 오지 않는 환경은 fallback 타이머 **60초**. 모달을 닫을 때(`closeModal`)도 정리합니다.
+2. **보조 버튼** — 단건·일괄 모달 하단에 **인쇄용 새 창**(`openDesigPrintWindow`)과 **HTML 저장**(`saveDesigHTML`, 스타일을 파일 안에 넣어 저장) 버튼을 추가했습니다. 인쇄가 막히는 인앱웹뷰·모바일 브라우저용입니다.
+3. **다중 페이지 안정화** — `style.css` 에서 `body.print-desig #desigBatch`·`#desigPrint` 의 `position:absolute` 를 `static` 으로 바꾸고, `.desig-page` 에 `page-break-inside:avoid`·`page-break-after:always` 를 명확히 걸었습니다(건마다 A4 1장, 첫 장 빈 종이 없음). 인쇄할 때 모달 안내 박스는 자리를 차지하지 않습니다.
+4. **일괄 모달 클릭 충돌 제거** — 일괄 출력용 지정서를 `data-desig` → `data-desig-page` 로 바꿔, 미리보기를 눌러도 단건 모달로 덮어쓰지 않습니다.
+5. **게시기간 계산** — `desigData` 가 `ROUND.postStart`(현재 회차) 대신 **그 접수 건의 게첨 주**(`a.start`·`o.start`/`o.week`)를 기준으로 `boardPostStart(p, weekStart)`·`desigTerm(p, weekStart)` 를 계산합니다. 예) `2026-W50-28` → 12.21 주차 설치요일 기준 12.22~12.29(화 12.22~12.28 · 수 12.23~12.29), `2026-W49-01` → 12.14~12.20.
+6. 캐시 버스터 `20261217r160` (전 페이지 97곳). r158 Supabase 공용 DB 동기화 코드는 그대로입니다.
+
+검증: `python3 verify_r160.py` (로컬 40/40 · 라이브 40/40). 인쇄 창이 열려 있는 상태를 흉내 내어(`window.print` 스텁) 클릭 1초 뒤에도 인쇄 클래스가 유지되는지, afterprint·모달 닫기에서만 정리되는지, 실제 Chromium PDF 가 단건 1장·일괄 110장으로 나뉘는지를 확인합니다. 공용 DB는 읽기 전용으로만 확인합니다.
