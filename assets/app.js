@@ -23322,22 +23322,22 @@
         '반드시 아래 JSON 형식만 출력하세요(설명·코드블록 없이):\n' +
         '{"advertiser":"","phone":"","headline":"","isYouthHarmful":false,"youthReason":""}';
 
-      /* 모델·추론 예산 — 김재봉 님 2026-11-28 지시
-         · 존재하지 않던 'gemini-3.8-flash' 호출을 없애고 정식 모델 gemini-2.5-flash를 1지망으로.
-         · 2.5-flash는 thinkingBudget 512(가벼운 추론)로 정확도를 살리고, 출력 토큰은 1024로 넉넉히. */
+      /* r159 — 2026-12-01 Gemini 모델 변경 대응 (김재봉 님 r159 지시)
+         · 구모델(2.5/2.0) 종료·신규키 404, temperature·thinkingBudget 비호환(400) → 실패하던 문제 수정.
+         · 1지망 gemini-3.5-flash-lite (빠른 OCR) → 3.6-flash → 3.8-flash 순.
+         · temperature 제거, maxOutputTokens 2048, thinkingConfig.thinkingLevel 로 추론 수준 지정. */
       var MODELS = [
-        { name: 'gemini-2.5-flash', think: 512 },
-        { name: 'gemini-2.5-flash-lite', think: 0 },
-        { name: 'gemini-2.0-flash', think: null }
+        { name: 'gemini-3.5-flash-lite', thinkLevel: 'minimal' },
+        { name: 'gemini-3.6-flash', thinkLevel: 'low' },
+        { name: 'gemini-3.8-flash', thinkLevel: 'low' }
       ];
-      var callModel = function (modelName, thinkingBudget) {
+      var callModel = function (modelName, thinkLevel) {
         var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent?key=' + encodeURIComponent(apiKey);
         var genCfg = {
-          temperature: 0.1,
-          maxOutputTokens: 1024,
+          maxOutputTokens: 2048,
           responseMimeType: 'application/json'
         };
-        if (thinkingBudget === 0 || thinkingBudget > 0) genCfg.thinkingConfig = { thinkingBudget: thinkingBudget };
+        if (thinkLevel !== null && thinkLevel !== undefined) genCfg.thinkingConfig = { thinkingLevel: thinkLevel };
         var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
         var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, 28000) : null;
         return fetch(url, {
@@ -23405,15 +23405,27 @@
         });
       };
 
-      /* 1지망 gemini-2.5-flash → 실패하면 flash-lite → 2.0-flash 순서로 내려간다 */
-      var callChain = function (mi, thinkingBudget) {
+      /* 1지망 gemini-3.5-flash-lite → 실패하면 3.6-flash → 3.8-flash 순서로 내려간다.
+         끝까지 실패하면 마지막 모델의 실제 오류 메시지(lastErr.message)를 함께 남겨 원인을 알 수 있게 한다. */
+      var lastErr = null;
+      var callChain = function (mi, thinkLevel) {
         var m = MODELS[mi];
-        if (!m) throw new Error('Gemini 모델 응답을 받지 못했습니다.');
-        var think = (thinkingBudget === undefined) ? m.think : thinkingBudget;
-        return callModel(m.name, think).catch(function (err) {
-          /* thinkingConfig를 받지 않는 모델·키 — 추론 예산 없이 같은 모델을 한 번 더 */
-          if (err && err.status === 400 && /thinking|thinkingConfig|thinkingBudget/i.test(err.message || '') && think !== null) {
-            return callModel(m.name, null);
+        if (!m) {
+          var fe = new Error('Gemini 모델 응답을 받지 못했습니다.' + (lastErr && lastErr.message ? ' — 마지막 오류: ' + String(lastErr.message).slice(0, 200) : ''));
+          if (lastErr && lastErr.status) fe.status = lastErr.status;
+          fe.lastErr = lastErr;
+          throw fe;
+        }
+        var lvl = (thinkLevel === undefined) ? m.thinkLevel : thinkLevel;
+        return callModel(m.name, lvl).catch(function (err) {
+          lastErr = err;
+          /* 400 파라미터 비호환(thinkingLevel·thinkingBudget·temperature 등) — thinkingConfig 없이 같은 모델 한 번 더 */
+          if (err && err.status === 400 && /thinking|thinkingConfig|thinkingLevel|thinkingBudget|temperature/i.test(err.message || '') && lvl !== null) {
+            return callModel(m.name, null).catch(function (err2) {
+              lastErr = err2;
+              /* thinkingConfig 없이도 실패하거나 404·JSON 잘림 — 다음 모델로 폴백 */
+              return callChain(mi + 1);
+            });
           }
           /* 모델명 오류·미지원·JSON 잘림 — 다음 모델로 폴백 */
           if (err && (err.status === 404 || err instanceof SyntaxError || /not found|not supported|no longer available|model/i.test(err.message || ''))) {
@@ -23422,7 +23434,8 @@
           /* 일시 과부하·한도 — 1.8초 뒤 한 번 더, 그래도 안 되면 다음 모델 */
           if (err && (err.status === 429 || err.status === 503 || err.status === 500 || err.status === 408)) {
             return new Promise(function (r) { setTimeout(r, 1800); }).then(function () {
-              return callModel(m.name, think).catch(function (err2) {
+              return callModel(m.name, lvl).catch(function (err2) {
+                lastErr = err2;
                 if (/quota|rate|exhausted|한도/i.test((err2 && err2.message) || '')) {
                   throw new Error('무료 API 분당 한도 초과 — 10초 뒤 [다시 분석]을 눌러주세요.');
                 }
@@ -23486,7 +23499,7 @@
       var latest = (isFc ? ui.fcDesignExtracted : ui.designExtracted) || {};
       latest.ocrPending = false;
       latest.aiPowered = false;
-      latest.aiError = (err && err.message) ? String(err.message).slice(0, 80) : 'AI 비전 요청 실패';
+      latest.aiError = (err && err.message) ? String(err.message).slice(0, 240) : 'AI 비전 요청 실패';
       if (isFc) { ui.fcDesignExtracted = latest; renderFcFilePreview(); }
       else { ui.designExtracted = latest; renderFilePreview(); }
       toast('⚠️ AI 비전 분석 실패: ' + latest.aiError, 'warn');

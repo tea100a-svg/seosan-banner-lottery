@@ -127,3 +127,22 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 8. 캐시 버스터 `20261216r158`.
 
 검증: `python3 verify_r158.py` (로컬 44/44 · 라이브 44/44). 검증용 더미 데이터는 종료 시 깨끗한 r158 초기 시드(v1)로 원복합니다.
+
+---
+
+## r159 개정 (2026-12-17) — 시안 자동추출 Gemini 모델 최신화
+
+2026-12-01 부터 Gemini 구모델 종료·신규 키 404, `thinkingBudget`·`temperature` 파라미터 비호환(400)으로 시안 자동 추출이 `Gemini 모델 응답을 받지 못했습니다.` 오류로 실패하던 문제를 수정했습니다.
+
+1. **모델 목록 최신화** — `analyzeDesignWithGemini` 의 `MODELS`
+   - 1지망 `gemini-3.5-flash-lite` (`thinkingLevel: 'minimal'`) — OCR/추출에 가장 빠르고 적합
+   - 2지망 `gemini-3.6-flash` (`thinkingLevel: 'low'`)
+   - 3지망 `gemini-3.8-flash` (`thinkingLevel: 'low'`)
+   - 구모델 `gemini-2.5-flash`·`gemini-2.5-flash-lite`·`gemini-2.0-flash` 제거
+2. **요청 설정** — `temperature: 0.1` 제거, `maxOutputTokens: 2048`, `responseMimeType: 'application/json'`.
+   `thinkingConfig` 는 `{ thinkingLevel: ... }` 로 보내고, `thinkLevel` 이 null/undefined 일 때만 뺍니다.
+3. **폴백** — 400 이 `thinking|thinkingConfig|thinkingLevel|thinkingBudget|temperature` 관련이면 `thinkingConfig` 없이 같은 모델 1회 재시도 → 그래도 실패하거나 404·SyntaxError(JSON 잘림)면 다음 모델로 폴백. 429/5xx 는 1.8초 뒤 1회 재시도 후 다음 모델.
+4. **오류 표시** — 끝까지 실패하면 `Gemini 모델 응답을 받지 못했습니다. — 마지막 오류: {마지막 모델의 실제 오류 메시지}` 를 안내 배너(240자까지)에 그대로 보여 원인을 바로 알 수 있습니다.
+5. 캐시 버스터 `20261217r159` (전 페이지 97곳). r158 Supabase 공용 DB 동기화 코드는 그대로입니다.
+
+검증: `python3 verify_r159.py` (로컬 33/33). 실제 Gemini 호출 대신 `fetch` 스텁으로 요청 URL·본문·폴백·오류 표시를 확인하며, r158 공용 DB는 읽기 전용으로만 회귀 확인합니다.
