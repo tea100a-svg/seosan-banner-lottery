@@ -3788,6 +3788,7 @@
     renderRoleQuotaPanel();
     renderMemberAppointPanel();
     renderMemberGradesPanel();
+    try { renderAdminPwPanel(); } catch (ePwR) { }   /* r161 — 직책을 바꾸면 초기화 권한 표시도 갱신 */
     renderAssocFixedPanel();
     renderEventPanel();
     renderPolPanel();
@@ -6978,6 +6979,7 @@
       eventApprovers: seedEventApprovers(),
       bonusCaps: { chief: 5, senior: 3, field: 3, staff: 2 },
       penalties: SEED_PENALTIES.map(function (p) { var o = {}; for (var k in p) { o[k] = p[k]; } return o; }),
+      pwResetRequests: [],       /* r161 — 회원 비밀번호 재설정 요청(아이디+등록 이메일 확인) */
       reclaimed: { P59: 2, P21: 1 },
       customPlaces: [],
       removedPlaces: [],
@@ -16478,6 +16480,8 @@
       html += '<div class="callout ok" style="margin-bottom:12px">' + IC.check +
         '<div><b>' + esc(m.company) + '</b> (' + esc(memberTypeLabel(m)) + ') 회원으로 로그인했습니다 — 이 화면에는 <b>내 접수 ' + mineAll.length + '건</b>' +
         (ui.mpStatus ? ' 중 <b>' + esc(mpStatusGroup(ui.mpStatus).label) + ' ' + mine.length + '건</b>' : '') + '만 표시됩니다.</div></div>';
+      /* r161 — 계정 관리(비밀번호 변경 · 이메일 등록) — 기본 접힘, 임시 비밀번호면 펼쳐서 보여 준다 */
+      html += mpAccountPanelHTML(m);
     } else {
       html += '<div class="callout ok" style="margin-bottom:12px">' + IC.check +
         '<div><b>' + esc(company) + '</b> 번호 인증으로 들어왔습니다 — <b>인증한 번호로 접수한 내역 ' + mineAll.length +
@@ -16768,7 +16772,9 @@
       if (m.roleKey || ui.roleLoginPriority) { refreshRoleDependentViews(); applySubtabs('admin'); }
       ui.approvalPopupShownFor = '';
       try { sessionStorage.removeItem('seosan.approvalPopAck'); } catch (e) { }
-      setTimeout(maybeShowApprovalPopup, 400);
+      /* r161 — 임시 비밀번호로 로그인했으면 결재 팝업 대신 '새 비밀번호 정하기' 창을 먼저 띄운다 */
+      if (m.mustChangePw) setTimeout(function () { try { openPwChangeModal(true); } catch (ePw) { } }, 420);
+      else setTimeout(maybeShowApprovalPopup, 400);
     } catch (e) { }
     /* 로그인 팝업에서 로그인한 경우 — 대기 중이던 진행을 그대로 이어서 */
     var pend = ui.pendingAdvance;
@@ -16803,6 +16809,407 @@
     var m = memberById(key) || findMemberByLogin(key);
     if (!m) { toast('시연용 회원을 찾을 수 없습니다.', true); return null; }
     return loginMember(m);
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     r161 · 비밀번호 초기화 · 재설정 (2026-12-18 김재봉 님 지시 "이메일로 비번재설정 더하기")
+     ──────────────────────────────────────────────────────────────────────
+     ① 관리자(회원관리 권한)가 회원에게 **임시 비밀번호 6자리**를 발급한다.
+        · 회원의 pw 를 바꾸고 mustChangePw=true 로 표시 → 공용 서버(lottery_state)에 함께 저장
+        · 발급 사실만 감사 로그에 남기고 **비밀번호 자체는 로그에 쓰지 않는다**
+        · 회원은 그 번호로 로그인하면 **새 비밀번호를 정하는 창**이 바로 뜬다(본인이 직접 설정)
+     ② 로그인 모달의 '🔑 비밀번호 찾기' — 아이디 + 등록 이메일을 확인해 **협회에 재설정 요청**을 남긴다.
+        · 이메일 발송은 하지 않는다 — Supabase 무료 기본 메일은 협회 팀원 주소로만 발송되고
+          시간당 2통으로 제한되어(email_address_not_authorized / over_email_send_rate_limit)
+          회원 주소로는 실제로 메일이 가지 않는다. 그래서 '메일을 보냈습니다' 같은 표시를 하지 않고,
+          요청을 접수해 사무국이 임시 비밀번호를 전화·문자로 안내하는 실제 흐름으로 연결한다.
+     ══════════════════════════════════════════════════════════════════════ */
+  var ASSOC_TEL = '041-665-1216';
+  var PWRESET_KEEP = 40;            /* 재설정 요청 보관 건수 */
+  function normEmailOf(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  function isEmailTxt(s) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s == null ? '' : s).trim()); }
+  function maskEmailTxt(s) {
+    var t = String(s == null ? '' : s).trim();
+    var at = t.indexOf('@');
+    if (at < 1) return t;
+    var id = t.slice(0, at), dom = t.slice(at + 1);
+    var head = id.slice(0, Math.min(2, id.length));
+    return head + new Array(Math.max(1, id.length - head.length) + 1).join('*') + '@' + dom;
+  }
+  /* 회원 비밀번호 초기화 권한 — 회원관리(members) 권한 또는 마스터 */
+  function canManageMemberPw() { return isTotalManager() || canSeePage('members'); }
+  /* 임시 비밀번호 6자리 — crypto 난수(r149 보안 패턴과 동일) */
+  function pwTemp6() {
+    var out = '', buf = null;
+    try { buf = new Uint32Array(6); crypto.getRandomValues(buf); } catch (e) { buf = null; }
+    for (var i = 0; i < 6; i += 1) out += String(((buf ? buf[i] : Math.floor(Math.random() * 10)) % 10));
+    if (out === '000000') out = '1' + out.slice(1);
+    return out;
+  }
+  /* 복사 — https 가 아니면 execCommand 로 대신한다 */
+  function copyToClipboard(txt, cb) {
+    var done = function (ok) { if (typeof cb === 'function') cb(!!ok); };
+    function fallback() {
+      var ok = false, ta = null;
+      try {
+        ta = document.createElement('textarea');
+        ta.value = String(txt == null ? '' : txt);
+        ta.setAttribute('readonly', 'readonly');
+        ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand('copy');
+      } catch (e) { ok = false; }
+      try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e2) { }
+      done(ok);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(txt == null ? '' : txt)).then(function () { done(true); }, fallback);
+        return;
+      }
+    } catch (e) { }
+    fallback();
+  }
+  /* 재설정 요청 목록 (공용 DB 에 함께 저장) */
+  function pwRequests() {
+    if (!Array.isArray(db.pwResetRequests)) db.pwResetRequests = [];
+    return db.pwResetRequests;
+  }
+  function pwPendingRequestOf(memberId) {
+    var hit = null;
+    pwRequests().forEach(function (r) { if (!hit && r.memberId === memberId && r.status === '대기') hit = r; });
+    return hit;
+  }
+  function pwReqId() {
+    var n = 1;
+    pwRequests().forEach(function (r) {
+      var x = Number(String(r.id || '').replace(/[^0-9]/g, ''));
+      if (x >= n) n = x + 1;
+    });
+    return 'PR-' + (n < 100 ? ('0' + (n < 10 ? '0' + n : n)) : String(n));
+  }
+
+  /* ① 임시 비밀번호 발급 — 회원 pw 교체 + mustChangePw + 감사 로그 */
+  function issueTempPassword(memberId, opts) {
+    if (!canManageMemberPw()) {
+      toast('회원 비밀번호 초기화는 회원관리 권한이 있는 관리자만 할 수 있습니다.', true);
+      return null;
+    }
+    var m = memberById(memberId);
+    if (!m) { toast('회원을 찾을 수 없습니다.', true); return null; }
+    var temp = pwTemp6();
+    m.pw = temp;
+    m.mustChangePw = true;
+    m.tempPwAt = nowStamp();
+    m.tempPwBy = accessDisplay().label;
+    m.pwResetCnt = Number(m.pwResetCnt || 0) + 1;
+    /* 이 회원의 대기 중 재설정 요청은 '발급완료' 로 닫는다 */
+    pwRequests().forEach(function (r) {
+      if (r.memberId === m.id && r.status === '대기') {
+        r.status = '발급완료'; r.doneAt = nowStamp(); r.doneBy = accessDisplay().label;
+      }
+    });
+    audit('비밀번호', '임시 비밀번호 발급 — ' + m.company + ' (' + (m.loginId || m.id) + ') · 발급자 ' + accessDisplay().label + ' · 본인 변경 대기');
+    save();
+    try { renderAdminPwPanel(); } catch (e) { }
+    if (!(opts && opts.silent)) showTempPasswordModal(m, temp);
+    return { member: m, temp: temp };
+  }
+  /* 발급 전 확인 모달 */
+  function confirmTempPassword(memberId) {
+    if (!canManageMemberPw()) { toast('회원 비밀번호 초기화 권한이 없습니다.', true); return false; }
+    var m = memberById(memberId);
+    if (!m) { toast('회원을 찾을 수 없습니다.', true); return false; }
+    openModal({
+      title: '🔑 임시 비밀번호 초기화',
+      sub: '회원의 지금 비밀번호가 새 임시 비밀번호로 바뀝니다',
+      body: '<div class="summary" style="margin-bottom:10px"><dl>' +
+        '<dt>업체·단체</dt><dd><b>' + esc(m.company) + '</b></dd>' +
+        '<dt>아이디</dt><dd>' + esc(m.loginId || m.id) + '</dd>' +
+        '<dt>연락처</dt><dd>' + (m.phone ? esc(m.phone) : '—') + '</dd>' +
+        '<dt>등록 이메일</dt><dd>' + (String(m.email || '').trim() ? esc(maskEmailTxt(m.email)) : '미등록') + '</dd>' +
+        '</dl></div>' +
+        '<div class="callout warn">' + IC.alert + '<div>발급하면 <b>지금 비밀번호는 바로 쓸 수 없게</b> 됩니다. 회원이 로그인하면 <b>새 비밀번호를 정하는 창</b>이 뜨고, 그때 본인이 새 비밀번호로 바꿉니다.<br>발급한 6자리는 <b>이 화면을 닫으면 다시 볼 수 없으니</b>, 회원에게 전화·문자로 안내해 주세요. (필요하면 다시 발급할 수 있습니다.)</div></div>',
+      foot: '<button class="btn ghost" type="button" data-close="1">취소</button>' +
+        '<button class="btn primary" type="button" id="btnPwIssueOk">임시 비밀번호 발급</button>',
+      after: function () {
+        if ($('#btnPwIssueOk')) onEl('#btnPwIssueOk', 'click', function () { issueTempPassword(m.id); });
+      }
+    });
+    return true;
+  }
+  /* 발급 결과 — 큰 글씨 + 복사 버튼 */
+  function showTempPasswordModal(m, temp) {
+    openModal({
+      title: '🔑 임시 비밀번호가 발급되었습니다',
+      sub: m.company + ' · 아이디 ' + (m.loginId || m.id),
+      closeOnBackdrop: false,
+      body: '<div class="pw-temp-box">' +
+        '<div class="lbl">임시 비밀번호 (6자리)</div>' +
+        '<div class="code" id="pwTempCode">' + esc(temp) + '</div>' +
+        '<div class="who">' + esc(m.company) + ' · ' + esc(m.loginId || m.id) + (m.phone ? ' · ' + esc(m.phone) : '') + '</div></div>' +
+        '<div class="callout info" style="margin-top:12px">' + IC.info + '<div>이 번호를 회원에게 <b>전화·문자로 직접 안내</b>해 주세요. 화면을 닫으면 다시 볼 수 없습니다.<br>' +
+        '회원이 임시 비밀번호로 로그인하면 <b>새 비밀번호를 정하는 창</b>이 바로 뜨고, 정하고 나면 이 임시 비밀번호는 쓸 수 없게 됩니다.</div></div>',
+      foot: '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+        '<button class="btn primary" type="button" id="btnPwCopy">📋 임시 비밀번호 복사</button>',
+      after: function () {
+        if ($('#btnPwCopy')) onEl('#btnPwCopy', 'click', function () {
+          copyToClipboard(temp, function (ok) {
+            toast(ok ? '임시 비밀번호를 복사했습니다 — 회원에게 전화·문자로 안내해 주세요.'
+              : '복사가 막혀 있습니다. 위 6자리를 직접 적어 주세요.', !ok);
+          });
+        });
+      }
+    });
+  }
+
+  /* ② 비밀번호 변경 — 임시 비밀번호 로그인 직후(force) 또는 마이페이지에서 */
+  function openPwChangeModal(force) {
+    var m = currentMember();
+    if (!m) { toast('로그인한 뒤에 비밀번호를 바꿀 수 있습니다.', true); return false; }
+    var body = '';
+    if (m.mustChangePw) {
+      body += '<div class="callout warn">' + IC.alert + '<div><b>임시 비밀번호로 로그인했습니다.</b> 본인만 아는 <b>새 비밀번호</b>를 지금 정해 주세요. 정하지 않으면 다음 로그인에서도 이 안내가 뜹니다.</div></div>';
+    }
+    if (!force) {
+      body += '<div class="field"><label for="pwCur">현재 비밀번호</label><input class="input" id="pwCur" type="password" maxlength="24" autocomplete="current-password" placeholder="지금 쓰는 비밀번호"></div>';
+    }
+    body += '<div class="field"><label for="pwNew">새 비밀번호 <span class="req">*</span></label>' +
+      '<input class="input" id="pwNew" type="password" maxlength="24" autocomplete="new-password" placeholder="4자 이상">' +
+      '<div class="hint-txt">다른 사람이 알기 쉬운 번호(0000·1234 등)는 피해 주세요.</div></div>' +
+      '<div class="field"><label for="pwNew2">새 비밀번호 확인 <span class="req">*</span></label>' +
+      '<input class="input" id="pwNew2" type="password" maxlength="24" autocomplete="new-password" placeholder="한 번 더 입력"></div>' +
+      '<div class="hint-txt" id="pwChangeHint">아이디 <b>' + esc(m.loginId || m.id) + '</b> · ' + esc(m.company) + ' (' + esc(memberTypeLabel(m)) + ')</div>';
+    openModal({
+      title: '🔐 비밀번호 변경',
+      sub: m.company + ' · ' + memberTypeLabel(m),
+      closeOnBackdrop: !force,
+      body: body,
+      foot: (force
+        ? '<button class="btn ghost" type="button" data-logout="1">로그아웃</button>'
+        : '<button class="btn ghost" type="button" data-close="1">닫기</button>') +
+        '<button class="btn primary" type="button" id="btnPwChangeOk">' + (force ? '새 비밀번호 저장' : '비밀번호 변경') + '</button>',
+      after: function () {
+        if ($('#btnPwChangeOk')) onEl('#btnPwChangeOk', 'click', function () { applyPwChange(!!force); });
+        if ($('#pwNew')) { try { $('#pwNew').focus(); } catch (e) { } }
+      }
+    });
+    return true;
+  }
+  function applyPwChange(force) {
+    var m = currentMember();
+    if (!m) { toast('로그인이 풀렸습니다 — 다시 로그인해 주세요.', true); return false; }
+    var cur = $('#pwCur') ? String($('#pwCur').value || '') : '';
+    var a = $('#pwNew') ? String($('#pwNew').value || '') : '';
+    var b = $('#pwNew2') ? String($('#pwNew2').value || '') : '';
+    if (!force && String(m.pw) !== cur) { toast('현재 비밀번호가 맞지 않습니다.', true); return false; }
+    if (a.length < 4) { toast('새 비밀번호는 4자 이상으로 정해 주세요.', true); return false; }
+    if (/\s/.test(a)) { toast('비밀번호에는 빈칸을 넣을 수 없습니다.', true); return false; }
+    if (a !== b) { toast('새 비밀번호와 확인이 서로 다릅니다 — 다시 입력해 주세요.', true); return false; }
+    if (a === String(m.pw)) { toast('지금 쓰는 비밀번호와 같습니다 — 다른 번호로 정해 주세요.', true); return false; }
+    var wasTemp = !!m.mustChangePw;
+    m.pw = a;
+    m.mustChangePw = false;
+    m.pwUpdatedAt = nowStamp();
+    m.whoSetPw = 'self';
+    audit('비밀번호', '비밀번호 변경 — ' + m.company + ' (' + (m.loginId || m.id) + ')' + (wasTemp ? ' · 임시 비밀번호 사용 후 본인 변경' : ' · 본인 변경'));
+    save();
+    closeModal();
+    try { renderAuth(); } catch (e1) { }
+    try { renderMypage(); } catch (e2) { }
+    try { renderAdminPwPanel(); } catch (e3) { }
+    toast('비밀번호를 바꿨습니다 — 다음 로그인부터 새 비밀번호를 쓰세요.');
+    return true;
+  }
+
+  /* ③ 비밀번호 찾기 — 아이디 + 등록 이메일 확인 → 협회 재설정 요청 */
+  function openForgotPw() {
+    openModal({
+      title: '🔑 비밀번호 찾기',
+      sub: '아이디와 등록된 이메일로 본인 확인을 합니다',
+      body: '<div class="auth-sep">아이디와 등록된 이메일을 입력해 주세요</div>' +
+        '<div class="field-row">' +
+        '<div class="field"><label for="fpId">아이디</label><input class="input" id="fpId" maxlength="20" autocomplete="username" placeholder="예) mem01"></div>' +
+        '<div class="field"><label for="fpEmail">등록 이메일</label><input class="input" id="fpEmail" type="email" maxlength="60" autocomplete="email" placeholder="예) hatsal@seosan.kr"></div>' +
+        '</div>' +
+        '<div class="callout warn">' + IC.alert + '<div><b>이 시스템은 이메일 발송 서버를 쓰지 않습니다.</b> 그래서 재설정 <b>메일을 보내는 대신</b>, 위 두 가지가 맞으면 <b>협회에 재설정 요청</b>이 접수됩니다. 협회 사무국에서 확인한 뒤 <b>임시 비밀번호를 전화·문자로</b> 안내해 드립니다.<br>급하시면 협회 사무국 <b>' + ASSOC_TEL + '</b> 으로 전화 주세요.</div></div>' +
+        '<div class="hint-txt" id="fpMsg" style="min-height:18px"></div>',
+      foot: '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+        '<button class="btn primary" type="button" id="btnForgotOk">본인 확인 · 재설정 요청</button>',
+      after: function () {
+        if ($('#fpId')) { try { $('#fpId').focus(); } catch (e) { } }
+        if ($('#btnForgotOk')) onEl('#btnForgotOk', 'click', function () { submitForgotPw(); });
+        [['#fpId', '#fpEmail'], ['#fpEmail', '#btnForgotOk']].forEach(function (pair) {
+          var el = $(pair[0]);
+          if (el) onEl(pair[0], 'keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            var nx = $(pair[1]);
+            if (!nx) return;
+            e.preventDefault();
+            if (nx.tagName === 'BUTTON') { try { nx.click(); } catch (e2) { } } else { try { nx.focus(); } catch (e3) { } }
+          });
+        });
+      }
+    });
+    return true;
+  }
+  function fpFail(msg) {
+    var el = $('#fpMsg');
+    if (el) { el.style.color = '#c0392b'; el.style.fontWeight = '700'; el.textContent = msg; }
+    toast(msg, true);
+    return false;
+  }
+  function submitForgotPw() {
+    var idTxt = $('#fpId') ? String($('#fpId').value || '').trim() : '';
+    var emTxt = $('#fpEmail') ? String($('#fpEmail').value || '').trim() : '';
+    if (!idTxt) return fpFail('아이디를 입력해 주세요.');
+    if (!emTxt) return fpFail('등록된 이메일을 입력해 주세요.');
+    if (!isEmailTxt(emTxt)) return fpFail('이메일 형식을 확인해 주세요. (예: hatsal@seosan.kr)');
+    var m = findMemberByLogin(idTxt);
+    if (!m) return fpFail('등록되지 않은 아이디입니다 — 아이디를 확인하시거나 협회 사무국(' + ASSOC_TEL + ')으로 문의해 주세요.');
+    if (m.approvalStatus === 'pending') return fpFail('아직 마스터 승인 전인 계정입니다 — 승인 후에 이용할 수 있습니다.');
+    if (!String(m.email || '').trim()) {
+      return fpFail('이 아이디에는 등록된 이메일이 없습니다 — 협회 사무국(' + ASSOC_TEL + ')으로 전화하시면 본인 확인 후 임시 비밀번호를 발급해 드립니다. (로그인 후 마이페이지 > 계정 관리에서 이메일을 먼저 등록해 두면 다음부터 이용할 수 있습니다.)');
+    }
+    if (normEmailOf(m.email) !== normEmailOf(emTxt)) {
+      return fpFail('아이디와 등록 이메일이 일치하지 않습니다 — 이메일을 다시 확인하시거나 협회 사무국(' + ASSOC_TEL + ')으로 문의해 주세요.');
+    }
+    var req = pwPendingRequestOf(m.id);
+    var again = !!req;
+    if (!req) {
+      req = { id: pwReqId(), memberId: m.id, loginId: m.loginId || m.id, company: m.company,
+        email: String(m.email || ''), phone: m.phone || '', via: '본인 요청(아이디·이메일 확인)',
+        at: nowStamp(), status: '대기' };
+      pwRequests().unshift(req);
+    } else {
+      req.at = nowStamp();
+      req.count = Number(req.count || 1) + 1;
+    }
+    while (pwRequests().length > PWRESET_KEEP) pwRequests().pop();
+    audit('비밀번호', '비밀번호 재설정 요청 — ' + m.company + ' (' + (m.loginId || m.id) + ') · 아이디+등록 이메일 확인' + (again ? ' · 재요청' : ''));
+    save();
+    try { renderAdminPwPanel(); } catch (e) { }
+    openModal({
+      title: '✅ 재설정 요청을 접수했습니다',
+      sub: req.id + ' · ' + m.company + ' (' + (m.loginId || m.id) + ')',
+      closeOnBackdrop: true,
+      body: '<div class="callout ok">' + IC.check + '<div><b>아이디와 등록 이메일이 일치합니다 — 협회로 재설정 요청이 접수되었습니다.</b>' +
+        (again ? '<br>이미 접수된 요청이 있어 <b>요청 시각만 새로</b> 기록했습니다(' + esc(req.at) + ').' : '<br>요청 시각 ' + esc(req.at)) + '</div></div>' +
+        '<div class="callout warn" style="margin-top:10px">' + IC.alert + '<div><b>메일은 자동으로 가지 않습니다.</b> 협회 사무국에서 회원 정보를 확인한 뒤 <b>임시 비밀번호를 전화·문자로</b> 안내해 드립니다.<br>' +
+        '급하시면 협회 사무국 <b>' + ASSOC_TEL + '</b> 으로 전화해 주세요(평일 09:00~18:00, 점심 12:00~13:00).<br>' +
+        '안내받은 임시 비밀번호로 로그인하면 <b>새 비밀번호를 정하는 창</b>이 바로 뜹니다.</div></div>' +
+        '<div class="hint-txt">등록 이메일 <b>' + esc(maskEmailTxt(m.email)) + '</b> 로 본인 확인을 했습니다. 이메일이 바뀌었으면 사무국에 알려 주세요.</div>',
+      foot: '<button class="btn primary" type="button" data-close="1">확인</button>'
+    });
+    return true;
+  }
+  /* 요청 취소(사무국이 전화로 해결한 경우 등) */
+  function cancelPwRequest(reqId) {
+    if (!canManageMemberPw()) { toast('권한이 없습니다.', true); return false; }
+    var hit = null;
+    pwRequests().forEach(function (r) { if (r.id === reqId) hit = r; });
+    if (!hit) return false;
+    hit.status = '취소'; hit.doneAt = nowStamp(); hit.doneBy = accessDisplay().label;
+    audit('비밀번호', '재설정 요청 취소 — ' + hit.company + ' (' + hit.loginId + ') · ' + accessDisplay().label);
+    save();
+    try { renderAdminPwPanel(); } catch (e) { }
+    toast('재설정 요청을 취소했습니다.');
+    return true;
+  }
+
+  /* ④ 관리자 회원 비밀번호 관리 패널 (admin-members.html) */
+  function renderAdminPwPanel() {
+    if (!has('pwAdminTable')) return;
+    var can = canManageMemberPw();
+    var list = memberList().slice();
+    var pend = pwRequests().filter(function (r) { return r.status === '대기'; });
+    var tempN = list.filter(function (m) { return !!m.mustChangePw; }).length;
+    if ($('#pwAdminInfo')) {
+      $('#pwAdminInfo').textContent = can
+        ? ('회원 ' + list.length + '명 · 임시 비밀번호 ' + tempN + '명 · 재설정 요청 ' + pend.length + '건')
+        : '';
+    }
+    var box = $('#pwResetReqBox');
+    if (box) {
+      if (!can || !pend.length) box.innerHTML = '';
+      else box.innerHTML = '<div class="callout warn">' + IC.alert + '<div><b>🔔 회원이 요청한 비밀번호 재설정 ' + pend.length + '건</b> — 아이디와 등록 이메일이 확인된 요청입니다. 전화로 본인 확인 후 <b>임시 비밀번호를 발급</b>해 안내해 주세요.</div></div>' +
+        '<div class="table-wrap"><table><thead><tr><th>업체·단체</th><th>아이디 · 연락처</th><th>요청 시각</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
+        pend.map(function (r) {
+          return '<tr><td><span class="co">' + esc(r.company) + '</span><span class="sm">' + esc(r.id) + ' · ' + esc(r.via || '본인 요청') + '</span></td>' +
+            '<td class="sm">' + esc(r.loginId) + '<br>' + esc(r.phone || '연락처 없음') + '<br>' + esc(maskEmailTxt(r.email)) + '</td>' +
+            '<td class="sm">' + esc(r.at || '') + (Number(r.count || 1) > 1 ? '<br><span style="color:var(--muted)">재요청 ' + Number(r.count) + '회</span>' : '') + '</td>' +
+            '<td style="text-align:right;white-space:nowrap">' +
+            '<button class="btn ok sm" type="button" data-pwresetreq="' + esc(r.id) + '" data-member="' + esc(r.memberId) + '">🔑 임시 비밀번호 발급</button> ' +
+            '<button class="btn ghost sm" type="button" data-pwreqdrop="' + esc(r.id) + '">요청 취소</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    var tbl = $('#pwAdminTable');
+    if (!can) {
+      tbl.innerHTML = '<div class="callout danger">' + IC.alert + '<div><b>🔒 회원관리 권한이 없습니다.</b> 비밀번호 초기화는 회원관리(members) 권한이 있는 관리자만 할 수 있습니다. 현재 접속 권한: <b>' + esc(accessRoleLabel()) + '</b></div></div>';
+      return;
+    }
+    var q = String(ui.pwq || '').trim().toLowerCase();
+    var rows = list.filter(function (m) {
+      if (!q) return true;
+      return [m.company, m.owner, m.loginId, m.email, m.phone, m.id].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    rows.sort(function (a, b) {
+      if (!!a.mustChangePw !== !!b.mustChangePw) return a.mustChangePw ? -1 : 1;
+      return String(a.company || '') < String(b.company || '') ? -1 : 1;
+    });
+    tbl.innerHTML =
+      '<input class="input sm preset-search" type="search" id="pwAdminSearch" placeholder="업체명 · 대표자 · 아이디 · 이메일로 찾기" autocomplete="off" value="' + esc(ui.pwq || '') + '">' +
+      '<table><thead><tr><th>업체·단체</th><th>아이디 · 등록 이메일</th><th>비밀번호 상태</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(function (m) {
+        var temp = !!m.mustChangePw;
+        var email = String(m.email || '').trim();
+        return '<tr><td><span class="co">' + esc(m.company) + '</span><span class="sm">' + esc(m.owner || '') + ' · ' + esc(memberTypeLabel(m)) + '</span></td>' +
+          '<td class="sm">' + esc(m.loginId || m.id) + '<br>' + (email ? esc(maskEmailTxt(email)) : '<span style="color:var(--muted)">이메일 미등록</span>') + '</td>' +
+          '<td>' + (temp
+            ? '<span class="badge b-amber"><i></i>임시 비밀번호</span><span class="sm">' + esc(m.tempPwAt || '') + ' 발급<br>본인 변경 대기</span>'
+            : '<span class="badge b-green"><i></i>정상</span>' + (m.pwUpdatedAt ? '<span class="sm">' + esc(m.pwUpdatedAt) + ' 변경</span>' : '')) + '</td>' +
+          '<td style="text-align:right;white-space:nowrap"><button class="btn sm" type="button" data-pwreset="' + esc(m.id) + '">🔑 임시 비밀번호 초기화</button></td></tr>';
+      }).join('') : '<tr><td colspan="4" class="sm" style="text-align:center;padding:18px">검색 결과가 없습니다.</td></tr>') +
+      '</tbody></table>';
+    if ($('#pwAdminSearch')) onEl('#pwAdminSearch', 'input', function () {
+      ui.pwq = String(this.value || '');
+      renderAdminPwPanel();
+      var el = $('#pwAdminSearch');
+      if (el) { try { el.focus(); el.setSelectionRange(ui.pwq.length, ui.pwq.length); } catch (e) { } }
+    });
+  }
+
+  /* ⑤ 마이페이지 계정 관리 — 이메일 등록 · 비밀번호 변경 */
+  function mpAccountPanelHTML(m) {
+    if (!m) return '';
+    var reg = String(m.email || '').trim();
+    return '<details class="mp-acct" id="mpAcct"' + ((m.mustChangePw || ui.mpAcctOpen) ? ' open' : '') + '>' +
+      '<summary>🔐 계정 관리 — 비밀번호 변경 · 이메일 등록' +
+      (m.mustChangePw ? ' <span class="badge b-amber" style="font-size:10px"><i></i>임시 비밀번호</span>' : '') + '</summary>' +
+      '<div class="mp-acct-body">' +
+      (m.mustChangePw ? '<div class="callout warn">' + IC.alert + '<div><b>임시 비밀번호로 로그인했습니다 — 새 비밀번호를 정해 주세요.</b> 협회에서 안내한 임시 비밀번호는 계속 쓰지 마시고 본인만 아는 번호로 바꿔 주세요.</div></div>' : '') +
+      '<div class="row"><div><span class="sm">아이디</span><br><b>' + esc(m.loginId || m.id) + '</b></div>' +
+      '<div><span class="sm">등록 이메일</span><br><b>' + (reg ? esc(reg) : '<span style="color:#c0392b">미등록</span>') + '</b></div></div>' +
+      '<div class="row"><input class="input" id="mpEmail" type="email" maxlength="60" placeholder="비밀번호 찾기에 쓸 이메일" value="' + esc(reg) + '" style="flex:1;min-width:240px">' +
+      '<button class="btn sm" type="button" data-mpemailsave="1">이메일 저장</button></div>' +
+      '<div class="hint-txt">이메일을 등록해 두면 비밀번호를 잊었을 때 <b>🔑 비밀번호 찾기</b>에서 아이디+이메일로 본인 확인을 거쳐 협회에 재설정을 요청할 수 있습니다. (메일이 자동으로 발송되지는 않습니다 — 사무국이 임시 비밀번호를 전화·문자로 안내합니다.)</div>' +
+      '<div class="row"><button class="btn sm primary" type="button" data-pwchange="1">🔑 비밀번호 변경</button>' +
+      '<button class="btn sm ghost" type="button" data-logout="1">로그아웃</button></div>' +
+      '</div></details>';
+  }
+  function saveMemberEmail() {
+    var m = currentMember();
+    if (!m) { toast('로그인 후에 이메일을 등록할 수 있습니다.', true); return false; }
+    var v = $('#mpEmail') ? String($('#mpEmail').value || '').trim() : '';
+    if (v && !isEmailTxt(v)) { toast('이메일 형식을 확인해 주세요. (예: hatsal@seosan.kr)', true); return false; }
+    m.email = v;
+    audit('회원', '이메일 ' + (v ? '등록·변경' : '삭제') + ' — ' + m.company + ' (' + (m.loginId || m.id) + ') · 본인');
+    save();
+    ui.mpAcctOpen = true;
+    try { renderMypage(); } catch (e) { }
+    try { renderAdminPwPanel(); } catch (e2) { }
+    toast(v ? '이메일을 등록했습니다 — 비밀번호 찾기에서 아이디와 함께 확인합니다.' : '이메일을 지웠습니다.');
+    return true;
   }
   /* 일반사업자(미로그인) — 1단계 입력칸을 완전히 비운다
      · 김재봉 님 지시: "일반사업자 로그인시에는 캐쉬메모리 삭제하고 모든칸은 공백으로"
@@ -17097,7 +17504,9 @@
       '<div class="field" style="margin-bottom:8px"><label for="loginId">아이디</label><input class="input" id="loginId" placeholder="예) mem01" maxlength="20" autocomplete="username"></div>' +
       '<div class="field" style="margin-bottom:8px"><label for="loginPw">비밀번호</label><input class="input" id="loginPw" type="password" placeholder="예) 1234" maxlength="24" autocomplete="current-password"></div>' +
       '</div>' +
-      '<div class="auth-hint">로그인하면 회원 정보가 접수 1단계에 자동 작성되고, 마이페이지에는 내 접수만 표시됩니다.</div>' +
+      '<div class="auth-hint" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+      '<span>로그인하면 회원 정보가 접수 1단계에 자동 작성되고, 마이페이지에는 내 접수만 표시됩니다.</span>' +
+      '<button class="pw-link" type="button" data-auth-forgot="1">🔑 비밀번호 찾기</button></div>' +
       '<details class="auth-demo-fold" id="authDemoFold">' +
       '<summary>시연 계정 보기 — 업체 ' + agencies.length + '곳 · 관리자 바로 로그인 <span class="sm">(누르면 바로 체험)</span></summary>' +
       '<div class="sect-label" style="margin-top:10px">업체 계정 ' + agencies.length + '곳 <span>광고대행사 ' + (nAssocAcct + nAgencyAcct) + ' · 일반광고주 ' + nGeneralAcct + ' — 누르면 바로 체험 · 비밀번호 1234</span></div>' +
@@ -17107,9 +17516,11 @@
         var mt = memberTypeOf(m);
         var tag = (mt === 'agency' || mt === 'assoc') ? '광고대행사' : (mt === 'staff' ? '협회직원' : '일반광고주');
         var hay = [m.company, m.owner, m.loginId, tag, m.gradeNote || '', TYPE_LABEL[mt] || ''].join(' ').toLowerCase();
-        return '<button class="preset" type="button" data-login-preset="' + esc(m.id) + '" data-preset-search="' + esc(hay) + '" title="' + esc(m.loginId + ' / ' + m.pw) + '">' +
+        /* r161 — 임시 비밀번호로 바뀐 계정은 번호를 화면에 찍지 않는다(발급한 관리자만 알아야 한다) */
+        var pwShow = m.mustChangePw ? '임시 비밀번호 · 본인 변경 필요' : m.pw;
+        return '<button class="preset" type="button" data-login-preset="' + esc(m.id) + '" data-preset-search="' + esc(hay) + '" title="' + esc(m.loginId + ' / ' + pwShow) + '">' +
           '<span class="pn">' + (i + 1) + '</span>' +
-          '<span><b>' + esc(m.company) + '</b><small>' + esc(tag) + ' · ' + esc(m.owner || '—') + ' · ' + esc(m.loginId) + ' / ' + esc(m.pw) + '</small></span></button>';
+          '<span><b>' + esc(m.company) + '</b><small>' + esc(tag) + ' · ' + esc(m.owner || '—') + ' · ' + esc(m.loginId) + ' / ' + esc(pwShow) + '</small></span></button>';
       }).join('') + '</div>' +
       '<div class="sm preset-empty hidden" id="presetEmpty">검색 결과가 없습니다.</div>' +
       /* 관리자·협회직원 개인별 원클릭 바로 로그인 */
@@ -19928,6 +20339,7 @@
     renderOfficialReview();
     renderEventApprovers();
     renderMemberPendingPanel();
+    try { renderAdminPwPanel(); } catch (ePwP) { }   /* r161 — 회원 비밀번호 관리 */
     renderAssocPanel();
     renderUrgentGrantPanel();
     renderDesigBatch();
@@ -25235,7 +25647,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -25827,6 +26239,13 @@
     if (el.id === 'btnAssocFixedReset') { setAssocFixedPct(ASSOC_FIXED_DEFAULT); return; }
     if (el.hasAttribute('data-ma-appointer')) { toggleMemberAppointer(el.getAttribute('data-ma-appointer')); return; }
     if (el.hasAttribute('data-mbapprove')) { approveNewMember(el.getAttribute('data-mbapprove')); return; }
+    /* r161 — 비밀번호 초기화·변경·찾기 */
+    if (el.hasAttribute('data-auth-forgot')) { openForgotPw(); return; }
+    if (el.hasAttribute('data-pwreset')) { confirmTempPassword(el.getAttribute('data-pwreset')); return; }
+    if (el.hasAttribute('data-pwresetreq')) { issueTempPassword(el.getAttribute('data-member') || ''); return; }
+    if (el.hasAttribute('data-pwreqdrop')) { cancelPwRequest(el.getAttribute('data-pwreqdrop')); return; }
+    if (el.hasAttribute('data-pwchange')) { ui.mpAcctOpen = true; openPwChangeModal(false); return; }
+    if (el.hasAttribute('data-mpemailsave')) { saveMemberEmail(); return; }
     if (el.hasAttribute('data-mbreject')) { rejectNewMember(el.getAttribute('data-mbreject')); return; }
     if (el.hasAttribute('data-officerapprove')) {
       var ofId = el.getAttribute('data-officerapprove');
@@ -27206,6 +27625,7 @@
     if (!Array.isArray(db.draws)) db.draws = [];
     if (!db.audit) db.audit = [];
     if (!db.penalties) db.penalties = [];
+    if (!Array.isArray(db.pwResetRequests)) db.pwResetRequests = [];   /* r161 — 비밀번호 재설정 요청 */
     if (!Array.isArray(db.members)) db.members = [];
     if (!Array.isArray(db.officers)) db.officers = seedOfficers();
     if (!Array.isArray(db.themeCourses) || !db.themeCourses.length) db.themeCourses = defaultThemeCourses();
@@ -27450,6 +27870,7 @@
     if (!db.audit) db.audit = [];
     if (!db.reclaimed || typeof db.reclaimed !== 'object') db.reclaimed = {};
     if (!db.penalties) db.penalties = [];
+    if (!Array.isArray(db.pwResetRequests)) db.pwResetRequests = [];   /* r161 — 회원 비밀번호 재설정 요청 */
     if (!db.seq) db.seq = 200;
     /* 이전 저장 데이터 호환 — 회원·세션 */
     if (!Array.isArray(db.members) || (!db.members.length && !(Array.isArray(db.deletedMemberIds) && db.deletedMemberIds.length))) {
@@ -27702,6 +28123,21 @@
     state: function () { return db; },
     syncState: function () { return { enabled: SYNC.enabled, ready: SYNC.ready, online: SYNC.online, version: SYNC.version, updatedAt: SYNC.updatedAt, updatedBy: SYNC.updatedBy, saving: SYNC.saving, pending: SYNC.pending, auditQ: SYNC.auditQ.length, pendingRender: !!SYNC.pendingRender, lastJsonLen: (SYNC.lastJson || '').length }; },
     syncNow: function () { sbPollOnce(true); return true; },
+    /* r161 — 비밀번호 초기화·재설정 검증용 (김재봉 님 지시 "이메일로 비번재설정") */
+    pwCan: function () { return canManageMemberPw(); },
+    pwState: function () {
+      return {
+        requests: JSON.parse(JSON.stringify(db.pwResetRequests || [])),
+        members: memberList().map(function (m) {
+          return { id: m.id, loginId: m.loginId || '', company: m.company || '', email: m.email || '',
+            pw: m.pw, mustChangePw: !!m.mustChangePw, tempPwAt: m.tempPwAt || '', pwUpdatedAt: m.pwUpdatedAt || '' };
+        })
+      };
+    },
+    pwIssue: function (memberId) {
+      var r = issueTempPassword(memberId, { silent: true });
+      return r ? { temp: r.temp, loginId: r.member.loginId || r.member.id, mustChangePw: !!r.member.mustChangePw } : null;
+    },
     apps: function () { return db.apps; },
     round: function () { return { ROUND: ROUND, CUR: CUR, NEXT: ROUND_NEXT, FEE: FEE, QTY_MIN: QTY_MIN, QTY_MAX: QTY_MAX }; },
     freeSeat: function (pid) { return freeOf(placementById(pid)); },

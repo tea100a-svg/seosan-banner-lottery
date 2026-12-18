@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 회원 · 권한 · 가산점 · 행사권한자 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261217r160">
+<link rel="stylesheet" href="assets/style.css?v=20261218r161">
 </head>
 <body data-page="admin-members">
 <header class="site-header">
@@ -109,6 +109,23 @@
         <div>일반업체·옥외광고대행사 신규 회원가입은 <b>마스터 승인</b>을 거쳐야 로그인 및 접수가 가능합니다.</div>
       </div>
       <div class="table-wrap" id="memberPendingTable"></div>
+    </div>
+<div class="panel" id="pwAdminPanel">
+      <div class="admin-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="9.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><path d="M12 14.5v2"/></svg>
+          🔑 회원 비밀번호 관리 · 임시 비밀번호 초기화
+        </h3>
+        <span class="sub" id="pwAdminInfo"></span>
+      </div>
+      <div class="callout info" style="margin-bottom:10px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+        <div>회원이 비밀번호를 잊었을 때 여기서 <b>임시 비밀번호 6자리</b>를 발급해 <b>전화·문자로 직접</b> 안내합니다. 회원이 그 번호로 로그인하면 <b>새 비밀번호를 정하는 창</b>이 바로 뜨고, 정하기 전까지는 아래 목록에 <b>임시 비밀번호</b>로 표시됩니다.<br>
+        <b>이메일 자동 발송은 지원하지 않습니다</b> — 무료 Supabase 기본 메일은 <b>협회 팀원 주소로만</b> 발송되고 시간당 2통으로 제한되어 회원 주소로는 보낼 수 없습니다. 그래서 회원의 <b>🔑 비밀번호 찾기</b>는 <b>이 화면에 재설정 요청</b>으로 접수됩니다.<br>
+        발급 사실은 <b>감사 로그</b>에 남기고 <b>비밀번호 자체는 기록하지 않습니다</b>. 발급한 6자리는 화면을 닫으면 다시 볼 수 없습니다.</div>
+      </div>
+      <div id="pwResetReqBox"></div>
+      <div class="table-wrap" id="pwAdminTable"></div>
     </div>
 <div class="panel" id="assocPanel">
       <div class="admin-head">
@@ -229,7 +246,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261217r160"></script>
-  <script src="assets/app.js?v=20261217r160"></script>
+<script src="assets/data-excel-seed.js?v=20261218r161"></script>
+  <script src="assets/app.js?v=20261218r161"></script>
 </body>
 </html>
