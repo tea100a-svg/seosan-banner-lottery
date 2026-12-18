@@ -3,6 +3,10 @@
 
     python3 seosan-banner-lottery/multipage/verify_r158.py [--live]
 
+⚠️ 이 스크립트는 **실제 공용 서버(Supabase `lottery_state`)를 초기 시드 v1 로 되돌립니다.**
+   로컬 모드에서도 서버는 진짜 공용 DB 입니다. 그래서 실행하려면 `SB_ALLOW_RESET=1` 을 붙여야 합니다.
+   (2026-12-18 r161 검증에서 이 스크립트를 그냥 돌렸다가 공용 state 가 v34 → 시드 v1 로 되돌려진 일이 있습니다.)
+
 [정적]
  1) 캐시 버스터가 전 페이지 20261216r158
  2) app.js — Supabase URL·publishable 키, 외부 CDN(supabase-js) 없이 fetch
@@ -159,6 +163,12 @@ def new_ctx(browser, actor, vw=1600, vh=1000):
 
 
 def main():
+    # ⚠️ 공용 서버 상태를 초기 시드로 되돌리는 스크립트 — 실수로 돌리지 않게 잠금
+    if os.environ.get('SB_ALLOW_RESET') != '1':
+        print('중단 — verify_r158.py 는 실행 중 공용 서버(lottery_state id=main)를 초기 시드 v1 로 되돌립니다.\n'
+              '  로컬 모드여도 쓰는 곳은 실제 공용 DB 라서, 그사이 쌓인 접수·공지·정책이 날아갑니다.\n'
+              '  정말 초기화해도 된다면: SB_ALLOW_RESET=1 python3 verify_r158.py [--live]')
+        sys.exit(2)
     pages = static_checks()
     socketserver.TCPServer.allow_reuse_address = True
     httpd = None
