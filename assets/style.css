@@ -1811,7 +1811,7 @@ a.mp-back{text-decoration:none}
 .photo-mode-tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
 #photoZipPanel{margin-bottom:12px}
 .zip-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
-.zip-bar label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--navy3);min-width:0}
+.zip-bar label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--navy3);min-width:0;white-space:nowrap}
 .zip-bar select{max-width:230px}
 .zip-bar .zip-sum{font-size:12px;font-weight:700;color:#475569}
 .zip-range{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -1820,7 +1820,7 @@ a.mp-back{text-decoration:none}
 .photo-card.archived{border-style:dashed}
 @media (max-width:640px){
   .photo-mode-tab{flex:1 1 100%;text-align:left}
-  .zip-bar label{width:100%}
+  .zip-bar label{width:100%;white-space:normal}
   .zip-bar select{max-width:none;width:100%}
 }
 @media (max-width:640px){
