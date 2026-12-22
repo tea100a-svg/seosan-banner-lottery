@@ -13741,20 +13741,26 @@
         try {
           var w = img.naturalWidth || img.width || 900, h = img.naturalHeight || img.height || 600;
           var sc = Math.min(1, PHOTO_MAX_SIDE / Math.max(w, h));
-          var c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
-          var ctx = c.getContext('2d');
-          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-          ctx.drawImage(img, 0, 0, c.width, c.height);
-          /* r162 — 기본 품질 0.82, 240KB 를 넘으면 품질을 단계적으로 낮춰 압축한다 */
+          var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+          var c = document.createElement('canvas'), ctx;
+          /* r162 — 기본 품질 0.82, 240KB 를 넘으면 품질을 단계적으로 낮추고(0.50까지)
+             그래도 넘으면 장변을 80%씩 줄여 압축한다(최소 640px). */
           var url = '', bytes = 0, qUsed = PHOTO_QUALITY_STEPS[0];
-          for (var qi = 0; qi < PHOTO_QUALITY_STEPS.length; qi++) {
-            qUsed = PHOTO_QUALITY_STEPS[qi];
-            url = c.toDataURL('image/jpeg', qUsed);
-            bytes = photoDataUrlByteLength(url);
-            if (bytes <= PHOTO_MAX_BYTES) break;
+          for (var pass = 0; pass < 4; pass++) {
+            c.width = cw; c.height = ch;
+            ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            for (var qi = 0; qi < PHOTO_QUALITY_STEPS.length; qi++) {
+              qUsed = PHOTO_QUALITY_STEPS[qi];
+              url = c.toDataURL('image/jpeg', qUsed);
+              bytes = photoDataUrlByteLength(url);
+              if (bytes <= PHOTO_MAX_BYTES) break;
+            }
+            if (bytes <= PHOTO_MAX_BYTES || Math.max(cw, ch) <= 640) break;
+            cw = Math.max(1, Math.round(cw * 0.8)); ch = Math.max(1, Math.round(ch * 0.8));
           }
-          cb(url, c.width, c.height, bytes, qUsed);
+          cb(url, cw, ch, bytes, qUsed);
         } catch (e) { cb(String(fr.result || ''), img.width || 0, img.height || 0, 0); }
       };
       img.onerror = function () { cb(String(fr.result || ''), 0, 0, 0); };

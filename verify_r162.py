@@ -100,10 +100,10 @@ def static_checks():
         and ('var PHOTO_QUALITY_STEPS = [0.82, 0.74, 0.66, 0.58, 0.50];' in app))
     m = re.search(r'function readAndScalePhoto\(file, cb\) \{([\s\S]{0,2200}?)\n  \}', app)
     rs = m.group(1) if m else ''
-    chk('Canvas 리사이징·JPEG 압축 — 장변 1280 제한 · 품질 단계 반복 · bytes/qUsed 반환',
+    chk('Canvas 리사이징·JPEG 압축 — 장변 1280 제한 · 품질 단계 반복 · 240KB 넘으면 장변 80% 추가 축소 · bytes/qUsed 반환',
         ('Math.min(1, PHOTO_MAX_SIDE / Math.max(w, h))' in rs) and ("c.toDataURL('image/jpeg', qUsed)" in rs)
         and ('PHOTO_QUALITY_STEPS.length' in rs) and ('bytes <= PHOTO_MAX_BYTES' in rs)
-        and ('cb(url, c.width, c.height, bytes, qUsed);' in rs), rs[:300])
+        and ('pass < 4' in rs) and ('cw * 0.8' in rs) and ('cb(url, cw, ch, bytes, qUsed);' in rs), rs[:300])
 
     m = re.search(r'function photoArchived\(ph\) \{[^\n]*\}', app)
     chk('3개월(90일) 경과 = 보관함 행 — photoArchived(photoDaysLeft <= 0)',
