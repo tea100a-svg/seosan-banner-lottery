@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>📸 게첨사진 등록 | 협회 관리자 · 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261218r161">
+<link rel="stylesheet" href="assets/style.css?v=20261222r162">
 </head>
 <body data-page="admin-photos">
 <header class="site-header">
@@ -100,8 +100,8 @@
 </div>
 <div class="view-head">
       <div>
-        <h2>📸 게첨사진 등록</h2>
-        <p>현장 게첨이 끝난 뒤 <b>게시대 · 동 단위</b>로 사진을 올립니다. 접수자는 마이페이지에서 사진을 내려받거나 게첨 확인서(A4)로 인쇄합니다.</p>
+        <h2>📸 게첨사진 등록 · 보관함</h2>
+        <p>현장 게첨이 끝난 뒤 <b>게시대 · 동 단위</b>로 사진을 올립니다. 회원사에는 최근 <b>3개월(90일)</b> 사진만 표시되고, 지난 사진은 <b>삭제하지 않고 보관함</b>에 계속 보관하며 기간별 <b>ZIP 일괄 다운로드</b>를 할 수 있습니다.</p>
       </div>
     </div>
 <div class="quick-nav" id="docsQuickNav" aria-label="관련 화면">
@@ -111,6 +111,35 @@
 </div>
 <div class="callout info" style="margin-bottom:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><div><b>게첨사진 등록</b>은 <b>협회직원 · 마스터</b> 화면입니다. 다른 직책은 아래 <b>시연용 직책 전환</b>에서 협회직원을 선택해 주세요.</div></div>
 <div class="callout warn hidden" id="photoLocked"></div>
+<div id="photoAdminWrap">
+<div class="photo-mode-tabs" id="photoModeTabs" role="tablist" aria-label="게첨사진 화면">
+  <button class="photo-mode-tab active" type="button" role="tab" data-photomode="active">📸 최근 3개월 · 게첨사진 등록</button>
+  <button class="photo-mode-tab" type="button" role="tab" data-photomode="archive">🗄 보관함 (3개월 경과 · 협회직원 전용)</button>
+</div>
+<div class="panel" id="photoZipPanel">
+  <div class="admin-head">
+    <h3>📦 게첨사진 일괄 다운로드 (ZIP)</h3>
+    <span class="sub">주차별 · 기간별 · 최근 3개월 · 보관함 · 전체 사진을 한 번에 내려받습니다</span>
+  </div>
+  <div class="zip-bar">
+    <label for="zipScope">받을 범위
+      <select class="input sm" id="zipScope">
+        <option value="week">선택한 주차 (게첨 주)</option>
+        <option value="range">기간별 (등록일 기준)</option>
+        <option value="recent">최근 3개월 (회원 노출분)</option>
+        <option value="archive">보관함 (3개월 경과)</option>
+        <option value="all">전체 (최근 + 보관함)</option>
+      </select>
+    </label>
+    <span class="zip-range hidden" id="zipRangeBox">
+      <label for="zipFrom">등록일 시작 <input class="input sm" type="date" id="zipFrom"></label>
+      <label for="zipTo">등록일 끝 <input class="input sm" type="date" id="zipTo"></label>
+    </span>
+    <button class="btn primary sm" id="btnZipDownload" type="button">📦 ZIP 다운로드</button>
+    <span class="zip-sum" id="zipSummary"></span>
+  </div>
+  <div class="hint-txt" style="margin-top:6px">파일명은 <b>게첨사진_{주차}_{게시대명}_{동}_{날짜}.jpg</b> 형식으로 정리됩니다. (시연용 샘플 사진도 JPG로 변환해 포함) · 외부 프로그램 없이 브라우저에서 바로 ZIP 파일을 만듭니다.</div>
+</div>
 <div class="panel" id="photoPanel">
       <div class="admin-head">
         <h3>
@@ -125,7 +154,7 @@
       </div>
       <div class="callout warn" id="photoRetainNote" style="margin-bottom:12px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.4v.1"/></svg>
-        <div><b>사진 보관기간: 등록일로부터 3개월(90일) 후 자동 삭제됩니다.</b> 게첨 완료 사진은 등록일로부터 3개월(90일)간 보관 후 자동 삭제됩니다. 증빙이 필요한 경우 기간 내에 미리 다운로드하거나 인쇄해 보관해 주세요.<br><span class="sm" id="photoRetainInfo"></span></div>
+        <div><b>회원사 노출기간: 등록일로부터 3개월(90일)까지입니다.</b> 3개월이 지난 사진은 <b>삭제하지 않고 협회직원 전용 보관함</b>으로 옮겨 계속 조회·다운로드(ZIP)할 수 있습니다. 회원사 마이페이지·게첨 확인서에는 최근 3개월 사진만 표시됩니다. 회원 증빙이 필요한 경우 기간 내에 미리 다운로드하거나 인쇄해 보관하도록 안내해 주세요.<br><span class="sm" id="photoRetainInfo"></span></div>
       </div>
       <div class="photo-datebar">
         <label for="photoDatePick">📅 날짜(게첨 주) 선택 <input class="input sm" type="date" id="photoDatePick" aria-label="게첨사진 날짜 선택"></label>
@@ -152,9 +181,30 @@
       </div>
       <div class="sect-label" style="margin:2px 0 6px">이 게시대·동에 배정된 접수 <span id="photoAwardCount"></span></div>
       <div class="table-wrap" id="photoAwardList"></div>
-      <div class="sect-label" style="margin:14px 0 6px">등록된 게첨사진 <span id="photoCount"></span></div>
+      <div class="sect-label" style="margin:14px 0 6px">등록된 게첨사진 (최근 3개월 회원 노출분) <span id="photoCount"></span></div>
       <div class="photo-grid" id="photoList"></div>
     </div>
+<div class="panel hidden" id="photoArchivePanel">
+  <div class="admin-head">
+    <h3>🗄 게첨사진 보관함 — 3개월(90일) 경과 · 협회직원 전용</h3>
+    <span class="sub" id="arcInfo"></span>
+  </div>
+  <div class="callout info" style="margin-bottom:12px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+    <div><b>회원사 화면에는 최근 3개월(90일) 이내 사진만 표시됩니다.</b> 3개월이 지난 사진은 <b>삭제하지 않고 이 보관함에 계속 보관</b>합니다. <b>회원사(마이페이지·게첨 확인서)에는 노출되지 않으며</b>, 협회직원·마스터만 조회·다운로드·ZIP 저장을 할 수 있습니다. 위 <b>📦 ZIP 다운로드</b>에서 받을 범위를 <b>보관함(3개월 경과)</b>로 고르면 보관 사진을 한 번에 받을 수 있습니다.</div>
+  </div>
+  <div class="photo-datebar">
+    <label for="arcQuery">게시대명 검색 <input class="input sm ko-ime" id="arcQuery" lang="ko" placeholder="예: 의료원" style="width:170px"></label>
+    <label for="arcFrom">등록일 시작 <input class="input sm" type="date" id="arcFrom"></label>
+    <label for="arcTo">등록일 끝 <input class="input sm" type="date" id="arcTo"></label>
+    <button class="btn sm ghost" id="btnArcClear" type="button">조건 초기화</button>
+    <span class="spacer"></span>
+    <span class="sm" id="arcShown" style="font-weight:700;color:#475569"></span>
+  </div>
+  <div class="sect-label" style="margin:2px 0 6px">보관 사진 <span id="arcCount"></span></div>
+  <div class="photo-grid" id="arcList"></div>
+</div>
+</div>
 </section>
 <button class="to-top" id="btnTop" type="button" hidden>▲ 맨 위로</button>
 </main>
@@ -217,7 +267,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261218r161"></script>
-  <script src="assets/app.js?v=20261218r161"></script>
+<script src="assets/data-excel-seed.js?v=20261222r162"></script>
+  <script src="assets/app.js?v=20261222r162"></script>
 </body>
 </html>

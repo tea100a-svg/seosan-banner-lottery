@@ -1805,6 +1805,24 @@ a.mp-back{text-decoration:none}
 .photo-card.sample .pc-img{position:relative}
 .photo-card.sample .pc-img::after{content:"시연";position:absolute;right:6px;top:6px;background:rgba(18,40,70,.72);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px}
 .photo-empty{padding:16px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12.5px;text-align:center;background:#fbfcfe}
+/* r162 — 게첨사진 회원 노출 3개월 · 협회 보관함 · ZIP 일괄 다운로드 */
+.photo-mode-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.photo-mode-tab{cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--navy3);font-weight:800;font-size:13px;padding:10px 16px;border-radius:10px}
+.photo-mode-tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+#photoZipPanel{margin-bottom:12px}
+.zip-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.zip-bar label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--navy3);min-width:0}
+.zip-bar select{max-width:230px}
+.zip-bar .zip-sum{font-size:12px;font-weight:700;color:#475569}
+.zip-range{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+#photoArchivePanel .admin-head .sub{font-size:12px;color:var(--muted);font-weight:700}
+.photo-card.archived .pc-img img{filter:saturate(.88)}
+.photo-card.archived{border-style:dashed}
+@media (max-width:640px){
+  .photo-mode-tab{flex:1 1 100%;text-align:left}
+  .zip-bar label{width:100%}
+  .zip-bar select{max-width:none;width:100%}
+}
 @media (max-width:640px){
   .photo-grid{grid-template-columns:repeat(auto-fill,minmax(146px,1fr))}
   .photo-card .pc-img img{height:96px}

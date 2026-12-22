@@ -4121,7 +4121,9 @@
     statusWeek: CUR.start, applyWeek: ROUND.postStart, offWeek: ROUND.postStart, drawWeek: ROUND.postStart, locWeek: ROUND.postStart, calMonth: {}, offSlots: {},
     themeSel: {}, themeSearch: '', themeEditSel: {}, drawQ: '', drawStatus: '', drawAll: false, payRound: '', payPaid: false,
     /* 현장 게첨사진 — 게시대 동 단위 등록 화면의 선택값 (2026-11-23) */
-    photoWeek: '', photoPid: '', photoDong: '', photoFolderFilter: 'all', photoFolderQuery: '' };
+    photoWeek: '', photoPid: '', photoDong: '', photoFolderFilter: 'all', photoFolderQuery: '',
+    /* r162 — 게첨사진 화면 모드(최근/보관함) · 보관함 검색 · ZIP 범위 */
+    photoMode: 'active', arcQuery: '', arcFrom: '', arcTo: '', zipScope: 'week', zipFrom: '', zipTo: '' };
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function pad4(n) { return ('000' + n).slice(-4); }
@@ -13386,11 +13388,14 @@
      · 매칭: 접수의 배정(assignedPlaces[].slot)에서 동 글자를 뽑아 사진의 dong 과 비교한다.
        한쪽이 ''(동 미지정)이면 그 게시대의 사진과 모두 연결한다.
      ══════════════════════════════════════════════════════════════════════ */
-  var PHOTO_MAX_SIDE = 1280, PHOTO_QUALITY = 0.72;
-  /* ── 게첨사진 보관기간 3개월(90일) — 등록 후 자동 삭제 (김재봉 님 지시 2026-11-23) ──
-     "사진보관기간은 3달로하자 / 3달후 자동삭제"
-     · 사진마다 uploadedAt(등록일) · expiresAt(등록+90일)을 남기고,
-       앱 초기화·사진 조회 시 현재 날짜로 지난 사진을 자동 정리하며 감사 로그에 기록한다. */
+  /* r162 — 업로드 시 브라우저 Canvas 로 장변 1280px · JPEG 품질 0.82 자동 경량화.
+     240KB 를 넘으면 품질을 0.82 → 0.74 → 0.66 → 0.58 → 0.50 순으로 낮춰 무료 1GB 에도 오래 보관되게 한다. */
+  var PHOTO_MAX_SIDE = 1280, PHOTO_QUALITY = 0.82, PHOTO_MAX_BYTES = 240 * 1024;
+  var PHOTO_QUALITY_STEPS = [0.82, 0.74, 0.66, 0.58, 0.50];
+  /* ── 게첨사진 3개월(90일) 회원 노출 · 협회 보관함 (r162 개정) ──
+     · 회원사 화면(마이페이지·게첨 확인서)에는 등록일(게첨일) 기준 최근 3개월(90일) 이내 사진만 보인다.
+     · 90일이 지난 사진은 삭제하지 않고 협회직원 전용 보관함(admin-photos.html)에 계속 보관한다.
+     · 사진마다 uploadedAt(등록일) · expiresAt(등록+90일)을 남긴다. */
   var PHOTO_RETAIN_DAYS = 90;
   function photoDateOf(ph) {
     var s = String((ph && (ph.uploadedAt || ph.at)) || '').slice(0, 10);
@@ -13405,7 +13410,7 @@
     d.setDate(d.getDate() + PHOTO_RETAIN_DAYS);
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
-  /* 남은 보관일 — 오늘 기준 (만료일 당일은 0 = 삭제 대상) */
+  /* 남은 회원 노출일 — 오늘 기준 (0 이하면 3개월 경과 = 보관함 행) */
   function photoDaysLeft(ph) {
     var e = photoExpireISO(ph);
     if (!e) return null;
@@ -13417,28 +13422,43 @@
   function photoRetainBadgeHTML(ph) {
     var e = photoExpireISO(ph), d = photoDaysLeft(ph);
     if (!e || d == null) return '';
-    var cls = d <= 0 ? 'b-red' : (d <= 14 ? 'b-amber' : 'b-gray');
-    return '<span class="badge ' + cls + '" title="보관기간 3개월(90일) — 등록일로부터 ' + PHOTO_RETAIN_DAYS + '일 후 자동 삭제"><i></i>' +
-      (d > 0 ? '보관 D-' + d : '보관 만료') + ' · ' + esc(e) + ' 삭제</span>';
+    if (d <= 0) return '<span class="badge b-gray" title="등록일로부터 3개월(90일) 경과 — 회원사 화면 비노출 · 협회직원 전용 보관함"><i></i>보관함 · 회원 비노출</span>';
+    var cls = d <= 14 ? 'b-amber' : 'b-gray';
+    return '<span class="badge ' + cls + '" title="회원사 화면 노출기간 3개월(90일) — 지난 사진은 삭제하지 않고 협회 보관함으로 이동합니다"><i></i>' +
+      '회원 노출 D-' + d + ' · ' + esc(e) + ' 보관함 이동</span>';
   }
-  /* 보관기간이 지난 게첨사진 자동 삭제 — 초기화·사진 조회 시 호출 */
-  function photoPurgeExpired(opts) {
-    opts = opts || {};
-    var store = photoStore(), removed = [];
-    for (var i = store.length - 1; i >= 0; i--) {
-      var d = photoDaysLeft(store[i]);
-      if (d != null && d <= 0) { removed.push(store[i]); store.splice(i, 1); }
-    }
-    if (removed.length) {
-      removed.forEach(function (ph) {
-        audit('게첨사진', ph.id + ' 보관기간 3개월(90일) 경과 자동 삭제 — ' + (photoRawName(ph.pid) || ph.pid) + ' ' +
-          photoDongLabel(ph.pid, ph.dong) + ' · 등록 ' + (ph.uploadedAt || ph.at || '') + ' · 만료 ' + photoExpireISO(ph));
-      });
-      if (!opts.noSave) save();
-      if (opts.note && typeof toast === 'function') toast('보관기간(3개월)이 지난 게첨사진 ' + removed.length + '장을 자동 삭제했습니다.', false);
-    }
-    return removed;
+  /* r162 — 3개월(90일)이 지난 게첨사진은 삭제하지 않고 협회 보관함으로 분류한다. */
+  function photoArchived(ph) { var d = photoDaysLeft(ph); return d != null && d <= 0; }
+  function photoArchiveList() {
+    return photoStore().filter(photoArchived).sort(function (x, y) {
+      return String(y.uploadedAt || y.at || '').localeCompare(String(x.uploadedAt || x.at || '')) || cmpIdNum(y.id, x.id);
+    });
   }
+  function photoDataUrlByteLength(dataUrl) {
+    var s = String(dataUrl || ''), i = s.indexOf(',');
+    if (i < 0) return s.length;
+    var meta = s.slice(0, i), body = s.slice(i + 1);
+    if (/;base64/i.test(meta)) {
+      var pad = (body.match(/=+$/) || [''])[0].length;
+      return Math.max(0, Math.floor(body.length * 3 / 4) - pad);
+    }
+    var txt = body;
+    try { txt = decodeURIComponent(body); } catch (e) { }
+    try { return new TextEncoder().encode(txt).length; } catch (e2) { return txt.length; }
+  }
+  function photoBytesOf(ph) {
+    if (!ph) return 0;
+    if (ph.bytes && Number(ph.bytes) > 0) return Number(ph.bytes);
+    return photoDataUrlByteLength(photoDataOf(ph));
+  }
+  function photoSizeTxt(bytes) {
+    var b = Number(bytes) || 0;
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + 'MB';
+    if (b >= 1024) return Math.round(b / 1024) + 'KB';
+    return b + 'B';
+  }
+  /* 옛 이름 호환 — 삭제하지 않고 보관함(90일 경과) 목록만 돌려준다. */
+  function photoPurgeExpired() { return photoArchiveList(); }
   var PHOTO_SAMPLE_PLACES = ['의료원사거리', '동문동', '석지제사거리', '중앙고', '부춘', '오토밸리', '코아루'];
   function photoStore() { if (!Array.isArray(db.photos)) db.photos = []; return db.photos; }  function dongLetterOfSlot(slot) { var c = String(slot || ''); return /^[A-G]/.test(c) ? c.charAt(0) : ''; }
   function photoWeekOf() { return weekStartOf(ui.photoWeek || addDays(currentPostingWeek(), -7)); }
@@ -13538,13 +13558,16 @@
   function photoMeta(ph) {
     return { id: ph.id, week: weekStartOf(ph.week), pid: ph.pid, dong: String(ph.dong || ''), at: ph.at || '', by: ph.by || '',
       uploadedAt: ph.uploadedAt || ph.at || '', expiresAt: photoExpireISO(ph), daysLeft: photoDaysLeft(ph),
+      archived: photoArchived(ph), bytes: photoBytesOf(ph), quality: Number(ph.quality) || 0,
       name: ph.name || '', w: ph.w || 0, h: ph.h || 0, sample: !!ph.sample, size: String(photoDataOf(ph) || '').length,
       head: String(photoDataOf(ph) || '').slice(0, 40) };
   }
-  function photosOfCell(week, pid, letter) {
-    photoPurgeExpired({ noSave: true });
+  /* r162 — 기본은 회원 노출 가능한 최근 3개월(90일) 사진만. opts.includeArchived 로 보관함까지 본다. */
+  function photosOfCell(week, pid, letter, opts) {
+    var withArchive = !!(opts && opts.includeArchived);
     var s = weekStartOf(week), L = String(letter == null ? '' : letter);
     return photoStore().filter(function (ph) {
+      if (!withArchive && photoArchived(ph)) return false;
       return weekStartOf(ph.week) === s && String(ph.pid) === String(pid) && String(ph.dong || '') === L;
     }).sort(function (x, y) {
       return String(x.at || '').localeCompare(String(y.at || '')) || cmpIdNum(x.id, y.id);
@@ -13560,11 +13583,12 @@
       });
     });
   }
-  function photosForApp(a) {
+  function photosForApp(a, opts) {
     if (!a) return [];
-    photoPurgeExpired({ noSave: true });
+    var withArchive = !!(opts && opts.includeArchived);
     var s = weekStartOf(a.start || ROUND.postStart), out = [];
     photoStore().forEach(function (ph) {
+      if (!withArchive && photoArchived(ph)) return;
       if (weekStartOf(ph.week) !== s) return;
       var hit = awardedPlacesOf(a).some(function (x) {
         return String(x.pid) === String(ph.pid) && photoLooseMatch(dongLetterOfSlot(x.slot), ph.dong);
@@ -13702,6 +13726,7 @@
       id: photoNextId(), week: weekStartOf(o.week || photoWeekOf()), pid: o.pid || ui.photoPid,
       dong: String(o.dong == null ? ui.photoDong : o.dong), at: at, uploadedAt: o.uploadedAt || at, by: o.by || photoByLabel(),
       name: o.name || '게첨사진.png', data: o.data || '', w: o.w || 0, h: o.h || 0, sample: !!o.sample,
+      bytes: o.bytes || photoDataUrlByteLength(o.data || ''), quality: Number(o.quality) || 0,
       expiresAt: o.expiresAt || photoExpireISO({ at: at })
     };
     photoStore().push(ph);
@@ -13721,13 +13746,21 @@
           var ctx = c.getContext('2d');
           ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
           ctx.drawImage(img, 0, 0, c.width, c.height);
-          cb(c.toDataURL('image/jpeg', PHOTO_QUALITY), c.width, c.height);
-        } catch (e) { cb(String(fr.result || ''), img.width || 0, img.height || 0); }
+          /* r162 — 기본 품질 0.82, 240KB 를 넘으면 품질을 단계적으로 낮춰 압축한다 */
+          var url = '', bytes = 0, qUsed = PHOTO_QUALITY_STEPS[0];
+          for (var qi = 0; qi < PHOTO_QUALITY_STEPS.length; qi++) {
+            qUsed = PHOTO_QUALITY_STEPS[qi];
+            url = c.toDataURL('image/jpeg', qUsed);
+            bytes = photoDataUrlByteLength(url);
+            if (bytes <= PHOTO_MAX_BYTES) break;
+          }
+          cb(url, c.width, c.height, bytes, qUsed);
+        } catch (e) { cb(String(fr.result || ''), img.width || 0, img.height || 0, 0); }
       };
-      img.onerror = function () { cb(String(fr.result || ''), 0, 0); };
+      img.onerror = function () { cb(String(fr.result || ''), 0, 0, 0); };
       img.src = String(fr.result || '');
     };
-    fr.onerror = function () { cb('', 0, 0); };
+    fr.onerror = function () { cb('', 0, 0, 0); };
     fr.readAsDataURL(file);
   }
   function handlePhotoFiles(files, targetPid, targetDong) {
@@ -13737,13 +13770,13 @@
     var wk = photoWeekOf(), pid = targetPid || ui.photoPid, L = (targetDong != null) ? targetDong : ui.photoDong, n = 0, left = imgs.length;
     if (targetPid) { ui.photoPid = targetPid; ui.photoDong = L; }
     imgs.forEach(function (f) {
-      readAndScalePhoto(f, function (data, w, h) {
-        if (data) { addPhotoRecord({ week: wk, pid: pid, dong: L, data: data, w: w, h: h, name: f.name || '게첨사진.jpg' }); n += 1; }
+      readAndScalePhoto(f, function (data, w, h, bytes, quality) {
+        if (data) { addPhotoRecord({ week: wk, pid: pid, dong: L, data: data, w: w, h: h, bytes: bytes, quality: quality, name: f.name || '게첨사진.jpg' }); n += 1; }
         left -= 1;
         if (!left) {
           renderPhotoPanel();
           var p = boardById(pid);
-          toast(n + '장의 게첨사진을 등록했습니다 — ' + (p ? p.name : '') + ' ' + photoDongLabel(pid, L) + ' (접수번호에 자동 연결)');
+          toast(n + '장의 게첨사진을 등록했습니다 — ' + (p ? p.name : '') + ' ' + photoDongLabel(pid, L) + ' (장변 1280px·JPEG 자동 압축 저장)');
         }
       });
     });
@@ -13788,10 +13821,10 @@
           '<dt>게시대</dt><dd>' + esc((p ? p.name : '게시대') + ' ' + photoDongLabel(ph.pid, ph.dong)) + '</dd>' +
           '<dt>게첨 기간</dt><dd><b>' + esc(periodTxt(ph.week)) + '</b></dd>' +
           '<dt>등록일</dt><dd>' + esc(ph.at || '—') + ' · ' + esc(ph.by || '') + '</dd>' +
-          '<dt>사진 제목</dt><dd>' + esc(ph.name || '게첨사진') + '</dd>' +
-          '<dt>보관 만료</dt><dd>' + esc(photoExpireISO(ph) || '—') + ' (등록일로부터 3개월)</dd>' +
+          '<dt>사진 제목</dt><dd>' + esc(ph.name || '게첨사진') + ' · ' + esc(photoSizeTxt(photoBytesOf(ph))) + '</dd>' +
+          '<dt>회원 노출 종료</dt><dd>' + esc(photoExpireISO(ph) || '—') + ' (등록일로부터 3개월 · 이후 협회 보관함 보관)</dd>' +
         '</dl></div>' +
-        '<div class="hint-txt" style="margin-top:8px">사진을 클릭하면 원본 크기로 내려받아 확인할 수 있습니다. (보관 기간 내 다운로드·인쇄 권장)</div>',
+        '<div class="hint-txt" style="margin-top:8px">3개월(90일)이 지나면 회원사 화면에는 보이지 않으며, 사진은 삭제되지 않고 협회직원 전용 보관함에 계속 보관됩니다.</div>',
       foot: '<button class="btn" type="button" data-photodl="' + esc(ph.id) + '">📥 원본 다운로드</button>' +
         '<button class="btn primary" data-close type="button">닫기</button>'
     });
@@ -13829,11 +13862,37 @@
     var wk = weekStartOf(ph.week);
     return folder + '_' + photoSafeName(a ? a.id : '미지정') + '_' + photoFileStamp(wk) + '.png';
   }
+  function photoZipEntryName(ph, used, ext) {
+    var p = boardById(ph.pid) || photoRawBoard(ph.pid);
+    var nm = photoSafeName(p ? p.name : (ph.pid || '게시대')) || '게시대';
+    var dong = String(ph.dong || '') ? (photoSafeName(ph.dong) + '동') : '';
+    var wkTag = photoIsoWeekTag(weekStartOf(ph.week));
+    var date = photoFileStamp(ph.uploadedAt || ph.at || ph.week) || photoFileStamp(todayISO());
+    var base = '게첨사진_' + wkTag + '_' + nm + (dong ? '_' + dong : '') + '_' + date;
+    var suffix = '.' + (ext || 'jpg'), name = base + suffix, n = 2;
+    while (used[name]) { name = base + '_' + n + suffix; n += 1; }
+    used[name] = true;
+    return name;
+  }
+  function photoIsoWeekTag(iso) {
+    var s = String(iso || '').slice(0, 10).split('-');
+    if (s.length !== 3) return photoFileStamp(iso) || '주차';
+    var d = new Date(Number(s[0]), Number(s[1]) - 1, Number(s[2]));
+    if (isNaN(d.getTime())) return photoFileStamp(iso) || '주차';
+    var t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var day = (t.getDay() + 6) % 7;
+    t.setDate(t.getDate() - day + 3);
+    var firstThu = new Date(t.getFullYear(), 0, 4);
+    var fday = (firstThu.getDay() + 6) % 7;
+    firstThu.setDate(firstThu.getDate() - fday + 3);
+    var wk = 1 + Math.round(((t - firstThu) / 86400000) / 7);
+    return t.getFullYear() + '-W' + (wk < 10 ? '0' : '') + wk;
+  }
   function downloadPhoto(a, phId) {
     var ph = null;
     photoStore().forEach(function (x) { if (x.id === phId) ph = x; });
     if (!ph) { toast('사진을 찾을 수 없습니다.', true); return; }
-    var name = photoFileName(a, ph);
+    var name = a ? photoFileName(a, ph) : photoZipEntryName(ph, {}, 'png');
     photoPngOf(ph, function (url) {
       downloadDataUrl(url, name);
       toast('게첨사진을 내려받았습니다 — ' + name);
@@ -13931,39 +13990,53 @@
       if (rule) rule.textContent = '';
     }, 600);
   }
-  /* 사진 카드 — 관리자(미리보기·삭제) / 접수자(다운로드·인쇄) */
+  /* 사진 카드 — 관리자(미리보기·삭제) / 보관함(미리보기·다운로드·삭제) / 접수자(다운로드·인쇄) */
   function photoCardHTML(ph, mode, a) {
     var p = boardById(ph.pid);
     var cell = (p ? p.name : '게시대') + ' ' + photoDongLabel(ph.pid, ph.dong);
     var apps = photoAppsOfCell(ph.week, ph.pid, ph.dong);
-    var btns = (mode === 'admin')
+    var arch = photoArchived(ph);
+    var btns = (mode === 'archive')
+      ? '<button class="btn sm ghost" type="button" data-photoview="' + esc(ph.id) + '">🔍 미리보기</button>' +
+        '<button class="btn sm" type="button" data-photodl="' + esc(ph.id) + '" data-photofor="">📥 다운로드</button>' +
+        '<button class="btn sm danger" type="button" data-photodel="' + esc(ph.id) + '">🗑 삭제</button>'
+      : (mode === 'admin')
       ? '<button class="btn sm ghost" type="button" data-photoview="' + esc(ph.id) + '">🔍 미리보기</button>' +
         '<button class="btn sm danger" type="button" data-photodel="' + esc(ph.id) + '">🗑 삭제</button>'
       : '<button class="btn sm primary" type="button" data-photodl="' + esc(ph.id) + '" data-photofor="' + esc(a ? a.id : '') + '">📥 사진 다운로드</button>' +
         '<button class="btn sm" type="button" data-photoproof="' + esc(a ? a.id : '') + '" data-phid="' + esc(ph.id) + '">🖨️ 인쇄</button>';
-    return '<div class="photo-card' + (ph.sample ? ' sample' : '') + '">' +
+    return '<div class="photo-card' + (ph.sample ? ' sample' : '') + (arch ? ' archived' : '') + '">' +
       '<div class="pc-img" data-photoview="' + esc(ph.id) + '" role="button" tabindex="0" title="클릭하면 확대 보기"><img src="' + photoDataOf(ph) + '" alt="' + esc(cell) + ' 게첨사진" loading="lazy"></div>' +
       '<div class="pc-meta"><b>' + esc(cell) + '</b>' +
         '<span>' + esc(ph.at || '') + ' · ' + esc(ph.by || '') + '</span>' +
         '<span style="font-weight:700;color:var(--navy3)">' + esc(periodTxt(ph.week)) + '</span>' +
         '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + photoRetainBadgeHTML(ph) +
-          '<span class="sm">보관 만료 ' + esc(photoExpireISO(ph) || '—') + ' (등록일로부터 3개월)</span></span>' +
+          (arch ? '<span class="sm">등록 ' + esc(String(ph.uploadedAt || ph.at || '').slice(0, 10)) + ' · 보관함</span>'
+                : '<span class="sm">회원 노출 종료 ' + esc(photoExpireISO(ph) || '—') + ' (등록일+90일)</span>') +
+          '<span class="sm">' + esc(photoSizeTxt(photoBytesOf(ph))) + '</span></span>' +
         '<span>접수 ' + apps.length + '건 연결</span></div>' +
       '<div class="pc-btns">' + btns + '</div></div>';
   }
-  /* 접수자 마이페이지 — 접수번호 기준으로 배정 게시대·동 사진 자동 표시 */
+  /* 접수자 마이페이지 — 접수번호 기준으로 배정 게시대·동 사진 자동 표시 (최근 3개월만 노출) */
   function photoSectionHTML(a) {
     var list = photosForApp(a);
+    var archivedN = Math.max(0, photosForApp(a, { includeArchived: true }).length - list.length);
     var retainNote = '<div class="callout info" id="mpPhotoRetain" style="margin-top:12px">' + IC.info +
-      '<div><b>게첨사진 보관기간 안내</b> — 게첨 완료 사진은 <b>등록일로부터 3개월(90일)간 보관 후 자동 삭제</b>됩니다. ' +
+      '<div><b>게첨사진 보관 안내</b> — 게첨 사진은 <b>등록일로부터 3개월(90일)간</b> 마이페이지에 표시됩니다. ' +
+      '3개월이 지난 사진은 회원 화면에는 보이지 않으며, 협회에서 삭제하지 않고 보관함에 보관합니다. ' +
       '증빙이 필요한 경우 기간 내에 미리 다운로드하거나 인쇄해 보관해 주세요.</div></div>';
     if (!list.length) {
+      if (archivedN > 0) {
+        return '<div class="callout info" id="mpPhotoBox" style="margin-top:14px">' + IC.info +
+          '<div><b>📸 게첨사진 보관기간(3개월) 경과</b> — 이 접수 건의 게첨사진 ' + archivedN + '장은 등록일로부터 3개월(90일)이 지나 <b>회원사 화면에는 표시되지 않습니다</b>. ' +
+          '사진은 삭제되지 않고 협회 보관함에 보관되어 있으니, 필요하시면 협회 사무국(041-665-1216)으로 문의해 주세요.</div></div>' + retainNote;
+      }
       return '<div class="callout info" id="mpPhotoBox" style="margin-top:14px">' + IC.info +
         '<div><b>📸 게첨사진 등록 대기중</b> — 현장 게첨 후 실무자가 게시대 동 단위로 사진을 등록하면, 이 접수번호에 배정된 게시대·동의 사진이 여기에 자동으로 표시됩니다(등록되면 사진 내려받기·게첨 확인서 인쇄).</div></div>' + retainNote;
     }
     return '<div class="panel" id="mpPhotoBox" style="margin-top:14px">' +
       '<div class="panel-head"><h3>' + IC.doc + ' 📸 게첨사진 · 게첨 확인</h3>' +
-      '<span class="sub">' + list.length + '장 · 배정 게시대·동 사진 자동 연결 · 보관 3개월</span></div>' +
+      '<span class="sub">' + list.length + '장 · 배정 게시대·동 사진 자동 연결 · 회원 노출 3개월</span></div>' +
       '<div class="photo-grid">' + list.map(function (ph) { return photoCardHTML(ph, 'owner', a); }).join('') + '</div>' +
       '<div class="off-actions" style="margin-top:10px">' +
         '<button class="btn primary" type="button" data-photoproof="' + esc(a.id) + '">🖨️ 게첨 확인서(사진) 전체 인쇄 (' + list.length + '장)</button>' +
@@ -14037,11 +14110,10 @@
     if ($('#photoInfo')) $('#photoInfo').textContent = (p ? p.name : '—') + ' ' + photoDongLabel(ui.photoPid, ui.photoDong) + ' · ' + weekRangeTxt(wk) +
       ' · 사진 ' + cells.length + '장 / 배정 접수 ' + awardApps.length + '건';
     if ($('#photoRetainInfo')) {
-      photoPurgeExpired({});
       var nowCells = photosOfCell(wk, ui.photoPid, ui.photoDong);
       var soonN = nowCells.filter(function (ph) { var dd = photoDaysLeft(ph); return dd != null && dd > 0 && dd <= 14; }).length;
-      $('#photoRetainInfo').textContent = '보관기간 등록일로부터 3개월(90일) · 기간 경과 시 자동 삭제 — 이 화면 ' + nowCells.length + '장' +
-        (soonN ? ' · 삭제 임박 ' + soonN + '장' : '');
+      $('#photoRetainInfo').textContent = '회원사 노출 3개월(90일) · 경과 사진은 삭제 없이 협회 보관함에서 조회 — 이 화면 ' + nowCells.length + '장' +
+        (soonN ? ' · 보관함 이동 임박 ' + soonN + '장' : '');
     }
     if ($('#photoAwardCount')) $('#photoAwardCount').textContent = awardApps.length + '건';
     if ($('#photoAwardList')) {
@@ -14101,6 +14173,223 @@
         ? folderCards.join('')
         : '<div class="photo-empty">조건에 맞는 게시대 폴더가 없습니다. 검색어나 필터를 바꿔 보세요.</div>';
     }
+    /* r162 — 화면 모드 탭 · ZIP 요약 · 보관함 목록도 함께 갱신 */
+    $$('#photoModeTabs [data-photomode]').forEach(function (b) {
+      b.classList.toggle('active', (b.getAttribute('data-photomode') || 'active') === (ui.photoMode || 'active'));
+    });
+    try { renderPhotoZipSummary(); } catch (eZip) { }
+    try { renderPhotoArchive(); } catch (eArc) { }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     r162 — 3개월(90일) 경과 게첨사진 협회 보관함 · 협회직원용 ZIP 일괄 다운로드
+     ══════════════════════════════════════════════════════════════════════ */
+  function photoDateKeyOf(ph) { return String((ph && (ph.uploadedAt || ph.at)) || '').slice(0, 10); }
+  function photoArchiveFiltered() {
+    var q = String(ui.arcQuery || '').trim().toLowerCase();
+    var from = String(ui.arcFrom || ''), to = String(ui.arcTo || '');
+    return photoArchiveList().filter(function (ph) {
+      var d = photoDateKeyOf(ph);
+      if (from && d < from) return false;
+      if (to && d > to) return false;
+      if (q) {
+        var p = boardById(ph.pid);
+        var t = [(p ? p.name : ''), photoDongLabel(ph.pid, ph.dong), ph.name || '', ph.by || '', ph.id].join(' ').toLowerCase();
+        if (t.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function renderPhotoArchive() {
+    if (!has('arcList')) return;
+    var all = photoArchiveList();
+    var list = photoArchiveFiltered();
+    var totalBytes = all.reduce(function (s, ph) { return s + photoBytesOf(ph); }, 0);
+    var shownBytes = list.reduce(function (s, ph) { return s + photoBytesOf(ph); }, 0);
+    if ($('#arcInfo')) $('#arcInfo').textContent = '보관함 사진 ' + all.length + '장 · ' + photoSizeTxt(totalBytes) +
+      ' · 회원사 화면 비노출 · 삭제 없이 협회직원 전용 보관' + (list.length !== all.length ? ' · 조건 ' + list.length + '장' : '');
+    if ($('#arcCount')) $('#arcCount').textContent = list.length + '장';
+    if ($('#arcShown')) $('#arcShown').textContent = list.length + '장 · ' + photoSizeTxt(shownBytes);
+    if ($('#arcList')) $('#arcList').innerHTML = list.length
+      ? list.map(function (ph) { return photoCardHTML(ph, 'archive'); }).join('')
+      : '<div class="photo-empty">' + (all.length ? '검색·기간 조건에 맞는 보관 사진이 없습니다.'
+          : '보관함이 비어 있습니다. 등록일로부터 3개월(90일)이 지난 게첨사진이 이곳에 자동으로 분류됩니다.') + '</div>';
+  }
+  /* ── ZIP 일괄 다운로드 — 외부 CDN 없이 순수 JS 무압축(store) ZIP 빌더 ── */
+  var ZIP_CRC_TABLE = null;
+  function zipCrcTable() {
+    if (ZIP_CRC_TABLE) return ZIP_CRC_TABLE;
+    var t = new Uint32Array(256), c, i, k;
+    for (i = 0; i < 256; i++) {
+      c = i;
+      for (k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    ZIP_CRC_TABLE = t;
+    return t;
+  }
+  function zipCrc32(u8) {
+    var t = zipCrcTable(), c = 0xFFFFFFFF, i;
+    for (i = 0; i < u8.length; i++) c = t[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipDosDateTime(d) {
+    d = d || new Date();
+    var y = Math.max(1980, d.getFullYear());
+    return {
+      time: ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((d.getSeconds() >> 1) & 31),
+      date: (((y - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31)
+    };
+  }
+  function zipStoreBlob(entries) {
+    var enc = new TextEncoder(), dt = zipDosDateTime(new Date()), parts = [], central = [], offset = 0, i;
+    for (i = 0; i < entries.length; i++) {
+      var en = entries[i], nb = enc.encode(String(en.name || 'photo.jpg')), data = en.bytes || new Uint8Array(0);
+      var crc = zipCrc32(data), size = data.length;
+      var lh = new Uint8Array(30 + nb.length), dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true); dv.setUint16(10, dt.time, true); dv.setUint16(12, dt.date, true);
+      dv.setUint32(14, crc, true); dv.setUint32(18, size, true); dv.setUint32(22, size, true);
+      dv.setUint16(26, nb.length, true); dv.setUint16(28, 0, true); lh.set(nb, 30);
+      parts.push(lh, data);
+      var ch = new Uint8Array(46 + nb.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+      cv.setUint16(12, dt.time, true); cv.setUint16(14, dt.date, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, size, true); cv.setUint32(24, size, true);
+      cv.setUint16(28, nb.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true); ch.set(nb, 46);
+      central.push(ch); offset += lh.length + size;
+    }
+    var centralSize = 0;
+    for (i = 0; i < central.length; i++) centralSize += central[i].length;
+    var eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
+    return new Blob(parts.concat(central, [eocd]), { type: 'application/zip' });
+  }
+  function photoDataUrlBytes(dataUrl) {
+    var s = String(dataUrl || ''), i = s.indexOf(',');
+    if (i < 0) return new TextEncoder().encode(s);
+    var meta = s.slice(0, i), body = s.slice(i + 1);
+    if (/;base64/i.test(meta)) {
+      var bin = atob(body), out = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) out[k] = bin.charCodeAt(k);
+      return out;
+    }
+    var txt = body;
+    try { txt = decodeURIComponent(body); } catch (e) { }
+    return new TextEncoder().encode(txt);
+  }
+  /* 모든 사진을 JPEG 데이터URL 로 — 업로드 사진은 그대로, 시연용 SVG·PNG 는 Canvas 로 JPG 변환 */
+  function photoJpegDataUrlOf(ph, cb) {
+    var d = photoDataOf(ph);
+    if (/^data:image\/jpeg/i.test(d)) { cb(d); return; }
+    var done = false;
+    var img = new Image();
+    img.onload = function () {
+      if (done) return; done = true;
+      try {
+        var w = img.naturalWidth || img.width || 960, h = img.naturalHeight || img.height || 640;
+        var sc = Math.min(1, PHOTO_MAX_SIDE / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', PHOTO_QUALITY));
+      } catch (e) { cb(d); }
+    };
+    img.onerror = function () { if (done) return; done = true; cb(d); };
+    img.src = d;
+  }
+  function photoZipPlan(scope, from, to) {
+    var all = photoStore().slice();
+    var wk = weekStartOf(ui.photoWeek || addDays(currentPostingWeek(), -7));
+    scope = scope || 'week';
+    var list;
+    if (scope === 'week') list = all.filter(function (ph) { return weekStartOf(ph.week) === wk; });
+    else if (scope === 'range') {
+      var f = String(from || ''), t = String(to || '');
+      list = all.filter(function (ph) {
+        var d = photoDateKeyOf(ph);
+        if (!d) return false;
+        if (f && d < f) return false;
+        if (t && d > t) return false;
+        return true;
+      });
+    }
+    else if (scope === 'recent') list = all.filter(function (ph) { return !photoArchived(ph); });
+    else if (scope === 'archive') list = all.filter(photoArchived);
+    else list = all;
+    return list.sort(function (x, y) {
+      return String(x.uploadedAt || x.at || '').localeCompare(String(y.uploadedAt || y.at || '')) || cmpIdNum(x.id, y.id);
+    });
+  }
+  function photoZipFileName(scope, from, to) {
+    var today = photoFileStamp(todayISO());
+    if (scope === 'week') return '게첨사진_' + photoIsoWeekTag(weekStartOf(ui.photoWeek || addDays(currentPostingWeek(), -7))) + '_' + today + '.zip';
+    if (scope === 'range') return '게첨사진_기간_' + (photoFileStamp(from) || '처음') + '-' + (photoFileStamp(to) || today) + '.zip';
+    if (scope === 'recent') return '게첨사진_최근3개월_' + today + '.zip';
+    if (scope === 'archive') return '게첨사진_보관함_' + today + '.zip';
+    return '게첨사진_전체_' + today + '.zip';
+  }
+  function renderPhotoZipSummary() {
+    if (!has('zipSummary')) return;
+    var zf = $('#zipFrom'), zt = $('#zipTo');
+    if (zf && !zf.value) zf.value = addDays(todayISO(), -30);
+    if (zt && !zt.value) zt.value = todayISO();
+    var scope = $('#zipScope') ? $('#zipScope').value : (ui.zipScope || 'week');
+    var from = zf ? zf.value : '', to = zt ? zt.value : '';
+    ui.zipScope = scope; ui.zipFrom = from; ui.zipTo = to;
+    if ($('#zipRangeBox')) $('#zipRangeBox').classList.toggle('hidden', scope !== 'range');
+    var list = photoZipPlan(scope, from, to);
+    var bytes = list.reduce(function (s, ph) { return s + photoBytesOf(ph); }, 0);
+    var wk = weekStartOf(ui.photoWeek || addDays(currentPostingWeek(), -7));
+    var label = { week: '선택 주차(' + weekRangeTxt(wk) + ')', range: '등록일 ' + (from || '처음') + ' ~ ' + (to || '오늘'),
+      recent: '최근 3개월(회원 노출분)', archive: '보관함(3개월 경과)', all: '전체(최근 + 보관함)' }[scope] || scope;
+    $('#zipSummary').textContent = label + ' · 사진 ' + list.length + '장 · 약 ' + photoSizeTxt(bytes);
+    var btn = $('#btnZipDownload');
+    if (btn && !btn.getAttribute('data-busy')) btn.disabled = list.length === 0;
+  }
+  function downloadBlobFile(blob, name) {
+    var url = URL.createObjectURL(blob);
+    downloadDataUrl(url, name);
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 4000);
+  }
+  function runPhotoZipDownload() {
+    if (!photoCanEdit()) { toast('게첨사진 ZIP 다운로드는 협회직원·마스터만 할 수 있습니다.', true); return; }
+    var btn = $('#btnZipDownload');
+    if (btn && btn.getAttribute('data-busy')) return;
+    var scope = $('#zipScope') ? $('#zipScope').value : (ui.zipScope || 'week');
+    var from = $('#zipFrom') ? $('#zipFrom').value : '', to = $('#zipTo') ? $('#zipTo').value : '';
+    if (scope === 'range' && from && to && from > to) { toast('기간 시작일이 끝일보다 늦습니다.', true); return; }
+    var list = photoZipPlan(scope, from, to);
+    if (!list.length) { toast('ZIP으로 내려받을 게첨사진이 없습니다.', true); return; }
+    if (btn) { btn.disabled = true; btn.setAttribute('data-busy', '1'); btn.textContent = '⏳ ZIP 만드는 중…'; }
+    var entries = [], used = {}, i = 0;
+    function finish() {
+      var blob = zipStoreBlob(entries);
+      var zname = photoZipFileName(scope, from, to);
+      downloadBlobFile(blob, zname);
+      if (btn) { btn.removeAttribute('data-busy'); btn.disabled = false; btn.textContent = '📦 ZIP 다운로드'; }
+      renderPhotoZipSummary();
+      toast('게첨사진 ' + entries.length + '장을 ZIP 파일로 내려받았습니다 — ' + zname);
+    }
+    function step() {
+      if (i >= list.length) { finish(); return; }
+      var ph = list[i];
+      if ($('#zipSummary')) $('#zipSummary').textContent = '⏳ ZIP 만드는 중… ' + (i + 1) + ' / ' + list.length + '장';
+      photoJpegDataUrlOf(ph, function (dataUrl) {
+        var ext = /^data:image\/jpeg/i.test(dataUrl) ? 'jpg' : (/^data:image\/png/i.test(dataUrl) ? 'png' : 'svg');
+        entries.push({ name: photoZipEntryName(ph, used, ext), bytes: photoDataUrlBytes(dataUrl) });
+        i += 1;
+        setTimeout(step, 0);
+      });
+    }
+    step();
   }
 
   /* ---------------------------------------------------------------
@@ -21416,7 +21705,12 @@
     var payOn = isSup || canSeePage('pay'), dlvOn = isSup || canSeePage('deliver'), photoOn = isSup || canSeePage('photos');
     if ($('#payPanel')) $('#payPanel').classList.toggle('hidden', !payOn);
     if ($('#deliverPanel')) $('#deliverPanel').classList.toggle('hidden', !dlvOn);
-    if ($('#photoPanel')) $('#photoPanel').classList.toggle('hidden', !photoOn);
+    /* r162 — 게첨사진 화면은 탭(최근/보관함)·ZIP 패널을 하나의 관리자 영역으로 묶는다 */
+    if ($('#photoAdminWrap')) $('#photoAdminWrap').classList.toggle('hidden', !photoOn);
+    if ($('#photoModeTabs')) $('#photoModeTabs').classList.toggle('hidden', !photoOn);
+    if ($('#photoZipPanel')) $('#photoZipPanel').classList.toggle('hidden', !photoOn);
+    if ($('#photoPanel')) $('#photoPanel').classList.toggle('hidden', !photoOn || (ui.photoMode || 'active') === 'archive');
+    if ($('#photoArchivePanel')) $('#photoArchivePanel').classList.toggle('hidden', !photoOn || (ui.photoMode || 'active') !== 'archive');
     if ($('#photoLocked')) {
       $('#photoLocked').classList.toggle('hidden', photoOn);
       $('#photoLocked').textContent = '게첨사진 등록 권한이 없습니다. 마스터 권한 매트릭스를 확인해 주세요.';
@@ -22627,8 +22921,8 @@
     });
     out.push({
       id: 'N-3', kind: 'info',
-      title: '게첨 완료 사진은 3개월(90일) 뒤 자동 삭제됩니다',
-      body: '현장 게첨 사진은 게첨 확인·시청 신고 자료로 쓰고, 마지막 게첨일로부터 90일이 지나면 자동으로 삭제됩니다.\n\n필요한 사진은 기간 안에 내려받아 보관해 주세요.',
+      title: '게첨 완료 사진은 3개월(90일)간 회원사 화면에 표시됩니다',
+      body: '현장 게첨 사진은 등록일로부터 3개월(90일)간 마이페이지·게첨 확인서에 표시됩니다.\n\n3개월이 지난 사진은 삭제하지 않고 협회직원 전용 보관함에 계속 보관하며, 회원사 화면에는 더 이상 표시되지 않습니다.\n\n필요한 사진은 기간 안에 내려받아 보관해 주세요.',
       pinned: false, on: true, popup: false,
       author: '협회 사무국', authorRole: '마스터', createdAt: '2026-11-23 10:20', updatedAt: ''
     });
@@ -26493,6 +26787,29 @@
     if ($('#photoPid')) onEl('#photoPid', 'change', function () { ui.photoPid = this.value; ui.photoDong = ''; renderPhotoPanel(); });
     if ($('#photoDong')) onEl('#photoDong', 'change', function () { ui.photoDong = this.value; renderPhotoPanel(); });
     if ($('#photoFile')) onEl('#photoFile', 'change', function () { handlePhotoFiles(this.files); this.value = ''; });
+    /* r162 — 게첨사진 탭(최근/보관함) · 보관함 검색 · ZIP 일괄 다운로드 */
+    if ($('#photoModeTabs')) onEl('#photoModeTabs', 'click', function (e) {
+      var b = (e.target && e.target.closest) ? e.target.closest('[data-photomode]') : null;
+      if (!b) return;
+      ui.photoMode = (b.getAttribute('data-photomode') === 'archive') ? 'archive' : 'active';
+      renderPhotoPanel();
+      applyRolePanels();
+      if (ui.photoMode === 'archive') { try { renderPhotoArchive(); } catch (eArc) { } }
+    });
+    if ($('#zipScope')) onEl('#zipScope', 'change', function () { ui.zipScope = this.value; renderPhotoZipSummary(); });
+    if ($('#zipFrom')) onEl('#zipFrom', 'change', renderPhotoZipSummary);
+    if ($('#zipTo')) onEl('#zipTo', 'change', renderPhotoZipSummary);
+    if ($('#btnZipDownload')) onEl('#btnZipDownload', 'click', function () { runPhotoZipDownload(); });
+    if ($('#arcQuery')) onEl('#arcQuery', 'input', function () { ui.arcQuery = this.value || ''; renderPhotoArchive(); });
+    if ($('#arcFrom')) onEl('#arcFrom', 'change', function () { ui.arcFrom = this.value || ''; renderPhotoArchive(); });
+    if ($('#arcTo')) onEl('#arcTo', 'change', function () { ui.arcTo = this.value || ''; renderPhotoArchive(); });
+    if ($('#btnArcClear')) onEl('#btnArcClear', 'click', function () {
+      ui.arcQuery = ''; ui.arcFrom = ''; ui.arcTo = '';
+      if ($('#arcQuery')) $('#arcQuery').value = '';
+      if ($('#arcFrom')) $('#arcFrom').value = '';
+      if ($('#arcTo')) $('#arcTo').value = '';
+      renderPhotoArchive();
+    });
     if ($('#offFile')) onEl('#offFile', 'change', function () { handleOfficialFile(this.files && this.files[0]); this.value = ''; });
     if ($('#btnPlaceAdd')) onEl('#btnPlaceAdd', 'click', function () { addPlace(); });
     /* 공지 팝업 관리 */
@@ -27890,8 +28207,7 @@
     normalizeWaitNos();               /* r135 — 저장된 추첨 전 번호를 대기번호(W-)로 맞춘다 */
     /* 현장 게첨사진 — 저장 데이터에 photos 가 없으면 시연 샘플을 만든다 (2026-11-23) */
     if (!Array.isArray(db.photos)) db.photos = photoSampleSeed(db.apps);
-    /* 게첨사진 보관기간 3개월(90일) — 초기화 시 기간 지난 사진 자동 삭제 (김재봉 님 지시 2026-11-23) */
-    photoPurgeExpired({});
+    /* r162 — 3개월(90일)이 지난 사진은 삭제하지 않고 협회 보관함에서 계속 조회한다. */
     /* 가산점 부여 한도 — 없으면 기본값(지부장 5 · 수석 3 · 협회직원 5)
        2026-11-30 김재봉 님 지시 — 현장실무원·사무실무원을 '협회직원' 한 직책으로 통합했으므로
        브라우저에 남아 있는 옛 field(3%)·staff(2%) 한도값은 지우고 협회직원 5% 하나로 정리한다. */
@@ -28164,8 +28480,18 @@
     },
     photoAdd: function (o) { var ph = addPhotoRecord(o || {}); renderPhotoPanel(); return photoMeta(ph); },
     photoAddRaw: function (o) { return photoMeta(addPhotoRecord(o || {})); },
-    /* 게첨사진 보관기간 3개월(90일) 자동 삭제 — 검증용 훅 (2026-11-23) */
+    /* 게첨사진 보관기간 3개월(90일) — r162: 삭제하지 않고 회원 노출만 제한(보관함 행) · 검증용 훅 */
     photoRetainDays: function () { return PHOTO_RETAIN_DAYS; },
+    photoQuality: function () { return { maxSide: PHOTO_MAX_SIDE, quality: PHOTO_QUALITY, maxBytes: PHOTO_MAX_BYTES, steps: PHOTO_QUALITY_STEPS.slice() }; },
+    photoArchived: function (id) { var ph = null; photoStore().forEach(function (x) { if (x.id === id) ph = x; }); return ph ? photoArchived(ph) : null; },
+    photoArchiveList: function () { return photoArchiveList().map(photoMeta); },
+    photoArchiveCount: function () { return photoArchiveList().length; },
+    photosOfAll: function (week, pid, dong) { return photosOfCell(week, pid, dong, { includeArchived: true }).map(photoMeta); },
+    photosForAll: function (id) { var a = findApp(id); return a ? photosForApp(a, { includeArchived: true }).map(photoMeta) : []; },
+    photoZipPlan: function (scope, from, to) { return photoZipPlan(scope, from, to).map(photoMeta); },
+    photoZipName: function (phId) { var ph = null; photoStore().forEach(function (x) { if (x.id === phId) ph = x; }); return ph ? photoZipEntryName(ph, {}, 'jpg') : ''; },
+    photoModeSet: function (m) { ui.photoMode = (m === 'archive') ? 'archive' : 'active'; renderPhotoPanel(); applyRolePanels(); return ui.photoMode; },
+    photoModeNow: function () { return ui.photoMode || 'active'; },
     ppPerPage: function (n) { if (n !== undefined) { ui.ppPer = Number(n); } return ppPer(); },
     /* 게첨사진 인쇄 — 미리보기 열기·인쇄 모드 검증용 (2026-11-23) */
     staffSignup: function (v) { return staffSignup(v); },
@@ -28231,7 +28557,8 @@
     },
     photoCount: function () { return photoStore().length; },
     photoPurge: function () {
-      var gone = photoPurgeExpired({});
+      /* r162 — 삭제하지 않고 보관함(90일 경과) 목록만 돌려준다 */
+      var gone = photoArchiveList();
       return gone.map(function (ph) { return { id: ph.id, pid: ph.pid, dong: ph.dong, at: ph.uploadedAt || ph.at, expiresAt: photoExpireISO(ph) }; });
     },
     photoRetainOf: function (id) {
