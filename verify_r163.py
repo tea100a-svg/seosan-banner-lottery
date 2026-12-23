@@ -99,6 +99,12 @@ def static_checks():
     chk('엑셀 재적재 시 이 기기 로그인 세션 보존',
         ('var keepSession = db.session || null;' in body) and ('db.session = (keepSession && memberById(keepSession)) ? keepSession : null;' in body))
     chk('재적재 후 회차 기준(db.roundStart) 맞춤', 'db.roundStart = ROUND.postStart;' in body)
+    chk('공용 서버 저장 타임아웃 120초 — 약 2MB state PATCH·초기 POST',
+        app.count('120000') >= 2 and ('}, 120000).then(function (r) {' in app))
+    m2 = re.search(r"function sbApplyRemote\(row\) \{([\s\S]{0,2600}?)\n  \}\n  function sbSafeRerender", app)
+    b2 = m2.group(1) if m2 else ''
+    chk('원격 state 가 예전 엑셀 개정이면 sbApplyRemote 에서도 리로딩·업로드 (로컬 모드 부팅 대비)',
+        ('ensureDemoData();' in b2) and ('Number(db.excelSeedRev || 0) < EXCEL_SEED_REV' in b2) and ('sbQueueSave();' in b2))
 
     d, raw = load_seed()
     apps = d['apps']

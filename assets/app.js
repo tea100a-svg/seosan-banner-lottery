@@ -27886,8 +27886,10 @@
       sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&version=eq.' + ver, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+        /* r163 — 공용 state 가 약 2MB 로 커져서(앱 1,791건) 15초 시간초과로 저장이 계속 실패하던 것을
+           저장 타임아웃 120초로 늘린다 (응답에 같은 크기 state 가 한 번 더 실린다) */
         body: body
-      }, 15000).then(function (r) {
+      }, 120000).then(function (r) {
         if (r.ok && r.data && r.data[0]) {
           var row = r.data[0];
           SYNC.version = Number(row.version) || nextVer;
@@ -27988,6 +27990,16 @@
     SYNC.updatedAt = row.updated_at || '';
     SYNC.updatedBy = row.updated_by || '';
     try { SYNC.lastJson = JSON.stringify(sbServerSnapshot()); } catch (e4) { SYNC.lastJson = JSON.stringify(row.state); }
+    /* r163 — 다른 기기가 아직 예전 엑셀 개정(rev 8) 상태를 올려 둔 경우: 부팅이 원격을 받기 전에 로컬 모드로
+       먼저 떨어진 브라우저도 이 시점에 부팅 때와 같은 규칙으로 새 시드로 다시 적재하고,
+       그 결과를 공용 서버에도 바로 올린다 (SYNC.ready 가 이미 true 라 save() → sbQueueSave() 가 전송된다). */
+    try {
+      if (excelSeedReady() && (Number(db.seedVersion || 14) < 15 || Number(db.excelSeedRev || 0) < EXCEL_SEED_REV)) {
+        ensureDemoData();
+        BOOT_EXCEL_RELOADED = false;
+        if (!SYNC.saving && !SYNC.pending) { SYNC.lastJson = ''; sbQueueSave(); }
+      }
+    } catch (e3b) { }
     SYNC.online = true;
     seatCacheClear();
     sbWriteLocalCache();
@@ -28026,7 +28038,7 @@
   /* ── 폴링: version,updated_at 만 가볍게 보고 바뀐 경우에만 전체 state 재조회 ── */
   function sbFetchStateAndApply() {
     if (!SYNC.enabled || SYNC.saving || SYNC.pending) return;
-    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=state,version,updated_at,updated_by', {}, 15000).then(function (r) {
+    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=state,version,updated_at,updated_by', {}, 40000).then(function (r) {
       if (!r.ok || !r.data || !r.data[0]) return;
       var row = r.data[0];
       if (SYNC.saving || SYNC.pending) return;
@@ -28043,7 +28055,7 @@
     var body = { id: SB_MAIN, state: snap, version: 1, updated_at: nowIso, updated_by: sbActorName() };
     sbFetch(SB_STATE_EP, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: body
-    }, 15000).then(function (r) {
+    }, 120000).then(function (r) {
       SYNC.creating = false;
       if (r.ok && r.data && r.data[0]) {
         SYNC.version = Number(r.data[0].version) || 1;
@@ -28071,7 +28083,7 @@
     if (SYNC.saving) return;
     if (SYNC.pending) sbFlushSave();
     SYNC.pollBusy = true;
-    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=version,updated_at', {}, 7000).then(function (r) {
+    sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=version,updated_at', {}, 15000).then(function (r) {
       SYNC.pollBusy = false;
       if (!r.ok) { if (SYNC.online) { SYNC.online = false; sbRenderBadge(); } return; }
       var row = (r.data && r.data[0]) || null;

@@ -227,7 +227,8 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **부팅 리로딩(rev 8 → 9)과 공용 서버 반영** (`assets/app.js`)
    - 서버 `lottery_state` 상태의 `excelSeedRev` 가 9 미만이면 부팅 중 새 시드로 다시 적재합니다.
    - **r161 회원 계정 보존** — 엑셀을 다시 적재해도 회원 `pw` · `mustChangePw`(임시 비밀번호) · `tempPwAt` · `tempPwBy` · `pwResetCnt` · `pwUpdatedAt` · `whoSetPw` · `email` 은 업체명(엑셀 회원)·id(직원·심사위원)로 이어 받고, 이 기기의 로그인 세션(`db.session`)도 유지합니다. 회차 기준(`db.roundStart`)은 리로딩 뒤 회차에 맞춥니다.
-   - **공용 서버에 올리기** — 부팅 중(동기화 준비 전)에 리로딩한 결과가 공용 서버에도 반영되도록 `BOOT_EXCEL_RELOADED` 표시를 세워 두고, `sbAfterInit` 에서 `SYNC.lastJson=''` + `sbQueueSave()` 로 `lottery_state` 를 PATCH 합니다(version +1).
+   - **공용 서버에 올리기** — 부팅 중(동기화 준비 전)에 리로딩한 결과가 공용 서버에도 반영되도록 `BOOT_EXCEL_RELOADED` 표시를 세워 두고, `sbAfterInit` 에서 `SYNC.lastJson=''` + `sbQueueSave()` 로 `lottery_state` 를 PATCH 합니다(version +1). 부팅이 원격을 받기 전에 로컬 모드로 떨어진 브라우저는 `sbApplyRemote` 에서 같은 리로딩·업로드를 합니다.
+   - **저장 타임아웃 120초** — 공용 state 가 약 2MB(앱 1,791건)로 커져 15초 타임아웃에 걸려 PATCH 가 계속 취소되던 것을 저장(PATCH)·초기 등록(POST) 120초, state 조회 40초, 폴링 15초로 늘렸습니다.
 5. **캐시 버스터** `20261223r163` (전 페이지 33개).
 
-검증: `python3 verify_r163.py` (로컬 46/46). 시드 통계·마스킹·주차별 배정, 게시현황 1주(12.21~12.27 · 공문 90칸 · 확정·게시 431칸)·4주(12.07~01.03 · 현재 주 ●) 표시, index(오늘 2026-12-23 기준)·status(현재 게시 중 12.21~12.27), rev 8 저장 상태 → rev 9 리로딩과 회원 계정·세션 보존, 콘솔 오류 0, 공용 DB 읽기 전용 회귀를 확인합니다.
+검증: `python3 verify_r163.py` (로컬 48/48). 시드 통계·마스킹·주차별 배정, 게시현황 1주(12.21~12.27 · 공문 90칸 · 확정·게시 431칸)·4주(12.07~01.03 · 현재 주 ●) 표시, index(오늘 2026-12-23 기준)·status(현재 게시 중 12.21~12.27), rev 8 저장 상태 → rev 9 리로딩과 회원 계정·세션 보존, 콘솔 오류 0, 공용 DB 읽기 전용 회귀를 확인합니다.

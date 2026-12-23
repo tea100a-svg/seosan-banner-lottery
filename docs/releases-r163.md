@@ -22,9 +22,10 @@
   - **회원 계정 보존** — `pw` · `mustChangePw` · `tempPwAt` · `tempPwBy` · `pwResetCnt` · `pwUpdatedAt` · `whoSetPw` · `email` 을 업체명(엑셀 회원 M-30xx)·id(직원·심사위원)로 이어 받는다(r161 비밀번호 초기화·변경 보존).
   - **이 기기 로그인 세션 보존** — `db.session` 유지.
   - `db.roundStart = ROUND.postStart` 로 회차 기준 맞춤.
-- **공용 서버 업로드** — 부팅 중(동기화 준비 전)의 `save()` 는 전송되지 않으므로 `BOOT_EXCEL_RELOADED` 표시를 세우고 `sbAfterInit`(remote)에서 `SYNC.lastJson=''` + `sbQueueSave()` 로 `lottery_state` 를 PATCH(version +1)한다.
+- **공용 서버 업로드** — 부팅 중(동기화 준비 전)의 `save()` 는 전송되지 않으므로 `BOOT_EXCEL_RELOADED` 표시를 세우고 `sbAfterInit`(remote)에서 `SYNC.lastJson=''` + `sbQueueSave()` 로 `lottery_state` 를 PATCH(version +1)한다. 부팅이 원격을 받기 전에 로컬 모드로 떨어진 브라우저는 `sbApplyRemote` 에서 같은 리로딩·업로드를 한다.
+- **저장 타임아웃 120초** — 공용 state 가 약 2MB(앱 1,791건)로 커져 15초 타임아웃에서 PATCH 가 계속 취소됐다. 저장(PATCH)·초기 등록(POST) 120초, state 조회 40초, 폴링 15초로 늘렸다.
 - 캐시 버스터 `20261223r163` (전 페이지 33개).
 
 ## 검증
-- `python3 verify_r163.py` — 로컬 46/46 PASS: 시드 통계·마스킹·주차별 배정·qty/배정 일치, 게시현황 1주(12.21~12.27 · 공문 90칸 · 확정·게시 431칸)·4주(12.07~01.03 · 현재 주 ●), index(오늘 2026-12-23(수) 기준 · 추첨 대기 12.28~01.03 · 지금 접수 중 1월 1주차), status(현재 게시 중 12.21~12.27), rev 8 저장 상태 → rev 9 리로딩·계정·세션 보존, 콘솔 오류 0, 공용 DB 읽기 전용 회귀.
+- `python3 verify_r163.py` — 로컬 48/48 PASS: 시드 통계·마스킹·주차별 배정·qty/배정 일치, 게시현황 1주(12.21~12.27 · 공문 90칸 · 확정·게시 431칸)·4주(12.07~01.03 · 현재 주 ●), index(오늘 2026-12-23(수) 기준 · 추첨 대기 12.28~01.03 · 지금 접수 중 1월 1주차), status(현재 게시 중 12.21~12.27), rev 8 저장 상태 → rev 9 리로딩·계정·세션 보존, 콘솔 오류 0, 공용 DB 읽기 전용 회귀.
 - 라이브 배포 후 `https://tea100a-svg.github.io/seosan-banner-lottery/` 에서 rev 8 → 9 리로딩·공용 서버 저장(version 35 → 36), 게시현황 1주/4주 확인.
