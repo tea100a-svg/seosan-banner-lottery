@@ -6738,6 +6738,7 @@
                                  12월 2주차~2월 1주차 배정을 엑셀 그대로 적재(앱 1045 → 1536건 · 5,783매).
                                  현재 게첨 주 12월 4주차(12-21~12-27) 118건 409매 */
   var BOOT_EXCEL_RELOADED = false;   /* r163 — 부팅 중 엑셀 시드를 새 개정으로 리로딩했는지 (sbAfterInit 에서 공용 서버로 올림) */
+  var BOOT_BACKFILL_CLEANED = false; /* r164 — 부팅 중 시연 데이터 정리(DRAW_BACKFILL_REV 3)를 했는지 (sbAfterInit 에서 공용 서버로 올림) */
   function excelSeedReady() {
     return !!(EXCEL_SEED && Array.isArray(EXCEL_SEED.apps) && EXCEL_SEED.apps.length);
   }
@@ -7031,9 +7032,12 @@
        자리에 실제 drawEngine 으로 추첨 → 당첨 배정·낙첨·취소분.
      · 12월 2주차(게첨 12.07~12.13): 접수중(추첨대기·시안심사중)만 — 관리자 전산추첨 시연용.
      ═════════════════════════════════════════════════════════════════════════ */
-  var DRAW_BACKFILL_REV = 2;   /* 엑셀 리로딩(EXCEL_SEED_REV) 때 0 으로 되돌려 다시 만든다
+  var DRAW_BACKFILL_REV = 3;   /* 엑셀 리로딩(EXCEL_SEED_REV) 때 0 으로 되돌려 다시 만든다
                                   · rev 2 (2026-12-01): 기준일 12월 1일(화) 동기화 — 12월 2주차를 추첨 완료로 채우고
-                                    이번 회차(ROUND)를 12월 3주차로 옮겼다. */
+                                    이번 회차(ROUND)를 12월 3주차로 옮겼다.
+                                  · rev 3 (2026-12-23 r164 — 김재봉 님 "현재 게첨주 까지는 실제 데이터 반영"):
+                                    현재 게첨주(weekStartOf(CUR.start) · 2026-12-21) 이하에는 시연용 bf 접수·추첨을 만들지 않는다.
+                                    그 구간의 엑셀 실데이터(excelNo)만 남기고, 2026-12-28 자동 추첨(D-2026-W51 · locked)은 보존한다. */
   var BACKFILL_QTY = [[1, 34], [2, 27], [3, 17], [4, 11], [5, 7], [6, 4], [7, 2], [8, 2], [10, 1], [12, 1]];
 
   function backfillRnd(key) { return mulberry32(hash32('SBL-XL-DRAW|r' + DRAW_BACKFILL_REV + '|' + key)); }
@@ -7081,21 +7085,30 @@
        · 리비전을 올려 두 번 돌려도 같은 접수번호(R47-01 · R48-L01)가 겹치지 않게.
        · 엑셀 실데이터(X…·2026-W..-A-)와 사용자가 실제로 접수한 건은 건드리지 않는다. */
     var bfIdRe = /^R\d\d-(\d+|L\d+)$/;
-    db.apps = db.apps.filter(function (a) { return !(a && (a.bf || bfIdRe.test(String(a.id || '')))); });
-    /* 접수를 다시 만드는 주차(이번 주 게첨 ~ 이번 회차)의 추첨 기록도 함께 비운다 —
+    /* r164 — 현재 게첨주(weekStartOf(CUR.start)) 이하에는 시연용 bf 접수·추첨 데이터를 두지 않는다.
+       · 이 구간의 시연 접수(bf:1 · R47-01 형식)만 지운다 — 엑셀 실데이터(excelNo 보유)와
+         origin 'banner-manager' 접수는 그대로 둔다.
+       · 현재 게첨주 다음 주(2026-12-28)부터는 시연 데이터를 그대로 두고 새로 만드는 대상으로 삼는다.
+         (2026-12-28 자동 추첨 D-2026-W51 처럼 확정·잠금된 추첨 기록은 아래에서도 건드리지 않는다) */
+    var wkDemoCut = weekStartOf(CUR.start);         /* 이 주 이하에는 시연 데이터 없음 — 2026-12-21 */
+    var wkDemoFrom = addDays(wkDemoCut, 7);          /* 시연 데이터는 이 주(2026-12-28)부터 */
+    db.apps = db.apps.filter(function (a) {
+      if (!a || !(a.bf || bfIdRe.test(String(a.id || '')))) return true;
+      if (String(a.origin || '') === 'banner-manager') return true;       /* 실제 관리자 접수는 보존 */
+      var wk = a.start ? weekStartOf(a.start) : wkDemoCut;
+      return wk >= wkDemoFrom;                       /* 현재 게첨주 이하의 시연 접수만 제거 */
+    });
+    /* 접수를 다시 만드는 주차(현재 게첨주 다음 주 ~ 이번 회차)의 추첨 기록도 함께 비운다 —
        예전에 눌렀던 추첨 기록이 남아 있으면 접수번호가 사라진 결과표가 '추첨 완료'로 보인다. */
     var bfWeeks = {};
-    for (var bfw = weekStartOf(CUR.start); bfw <= weekStartOf(ROUND.postStart); bfw = addDays(bfw, 7)) bfWeeks[weekRoundId(bfw)] = 1;
-    var wipedLocked = 0;      /* r149 — 확정(잠금)된 추첨 기록을 지울 때는 감사 로그에 남긴다 */
+    for (var bfw = wkDemoFrom; bfw <= weekStartOf(ROUND.postStart); bfw = addDays(bfw, 7)) bfWeeks[weekRoundId(bfw)] = 1;
     db.draws = (db.draws || []).filter(function (d) {
       if (!d) return false;
+      if (d.locked || d.poolSeal) return true;      /* r164 — 확정·자동 추첨 기록(D-2026-W51 등)은 보존 */
       if (d.src === 'excel' || d.src === 'excel-backfill') return false;
-      if (bfWeeks[d.round]) { if (d.locked || d.poolSeal) wipedLocked += 1; return false; }
+      if (bfWeeks[d.round]) return false;
       return true;
     });
-    if (wipedLocked) {
-      try { audit('시스템', '시연 접수를 다시 만들면서 확정 추첨 기록 ' + wipedLocked + '건을 지웠습니다 — 테스트 초기화(관리자 직접 실행)'); } catch (e) { }
-    }
 
     /* 1) 실제 엑셀 접수 이력 → 업체 성향(접수 빈도 · 실제 문구 · 선호 게시대 분포) */
     var prof = {}, profList = [], boardPop = {};
@@ -7184,6 +7197,7 @@
     WEEKS.forEach(function (w) {
       var wk = weekStartOf(w.start);
       if (wk >= weekStartOf(CUR.start)) return;                 /* 이번 주 게첨분부터는 아래에서 따로 */
+      if (wk <= wkDemoCut) return;                              /* r164 — 현재 게첨주 이하는 시연 추첨 이력 없음 (엑셀 실데이터만) */
       var roundId = w.id;
       var real = db.apps.filter(function (a) {
         return a && weekStartOf(a.start) === wk && a.status !== '낙첨' && (a.assignedPlaces || []).length;
@@ -7232,7 +7246,8 @@
     Object.keys(freeLive).forEach(function (k) { freeTotal += freeLive[k]; });
     var rndLive = backfillRnd(rLive);
     var liveApps = [], liveReq = 0, guard = 0, perC = {};
-    var reqCap = Math.round(freeTotal * 0.85);
+    /* r164 — 현재 게첨주 이하에는 시연 접수를 만들지 않는다 (0 이면 아래 while·낙첨 보강·추첨 모두 건너뛴다) */
+    var reqCap = (wkLive >= wkDemoFrom) ? Math.round(freeTotal * 0.85) : 0;
     while (liveReq < reqCap && guard++ < 700) {
       var cl = backfillWeighted(rndLive, profList, function (x) { return Math.pow(x.n, 0.85); });
       if (!cl) break;
@@ -7343,6 +7358,8 @@
        · 이번 회차(ROUND)가 12월 3주차보다 뒤로 밀리면 그 사이 주차도 같은 방식으로 채운다. */
     for (var wkMid = addDays(weekStartOf(CUR.start), 7); wkMid < weekStartOf(ROUND.postStart); wkMid = addDays(wkMid, 7)) {
       var rMid = weekRoundId(wkMid), wMid = weekInfoOf(wkMid);
+      /* r164 — 이미 추첨 기록이 있는 주차(2026-12-28 자동 추첨 D-2026-W51 등)는 그대로 두고 건너뛴다 */
+      if ((db.draws || []).some(function (dx) { return dx && dx.round === rMid; })) continue;
       var freeMid = backfillFreeMap(wkMid), freeMidTotal = 0;
       Object.keys(freeMid).forEach(function (k) { freeMidTotal += freeMid[k]; });
       var rndMid = backfillRnd(rMid);
@@ -7509,6 +7526,19 @@
       d.seed = hit.seedHex; d.at = hit.at; d.seats = hit.seats;
       d.pool = hit.pool || d.pool; d.won = hit.awarded; d.lose = hit.losers;
     });
+    /* r164 — 현재 게첨주 이하 주차 요약은 엑셀 실데이터 기준(EXCEL_SEED.drawArchive)으로 되돌린다.
+       (백필이 시연 낙첨·시드로 덮어썼던 값 — 이제 그 구간에는 시연 접수가 없으니 실제 값 pool·won·seats·빈 시드) */
+    if (Array.isArray(EXCEL_SEED.drawArchive) && Array.isArray(db.drawArchive)) {
+      var realAr = {};
+      EXCEL_SEED.drawArchive.forEach(function (d) { if (d && d.week) realAr[weekStartOf(d.week)] = d; });
+      db.drawArchive.forEach(function (d) {
+        if (!d || !d.week || weekStartOf(d.week) > wkDemoCut) return;
+        var r = realAr[weekStartOf(d.week)];
+        if (!r) return;
+        d.seed = r.seed || ''; d.at = r.at || d.at; d.seats = r.seats;
+        d.pool = r.pool; d.won = r.won; d.lose = r.lose;
+      });
+    }
 
     /* 6) 이번 주 게첨 점유(inUse) 다시 계산 — 취소분은 빠진다 */
     var use = {};
@@ -7927,6 +7957,7 @@
       try {
         if (backfillExcelDraws()) {
           db.drawBackfillRev = DRAW_BACKFILL_REV;
+          BOOT_BACKFILL_CLEANED = true;          /* r164 — 부팅 중 정리했으면 sbAfterInit 에서 공용 서버로 올린다 */
           save();
         }
       } catch (e) { /* 백필 실패는 시연을 막지 않는다 */ }
@@ -27994,9 +28025,11 @@
        먼저 떨어진 브라우저도 이 시점에 부팅 때와 같은 규칙으로 새 시드로 다시 적재하고,
        그 결과를 공용 서버에도 바로 올린다 (SYNC.ready 가 이미 true 라 save() → sbQueueSave() 가 전송된다). */
     try {
-      if (excelSeedReady() && (Number(db.seedVersion || 14) < 15 || Number(db.excelSeedRev || 0) < EXCEL_SEED_REV)) {
+      if (excelSeedReady() && (Number(db.seedVersion || 14) < 15 || Number(db.excelSeedRev || 0) < EXCEL_SEED_REV
+          || Number(db.drawBackfillRev || 0) < DRAW_BACKFILL_REV)) {
         ensureDemoData();
         BOOT_EXCEL_RELOADED = false;
+        BOOT_BACKFILL_CLEANED = false;
         if (!SYNC.saving && !SYNC.pending) { SYNC.lastJson = ''; sbQueueSave(); }
       }
     } catch (e3b) { }
@@ -28142,8 +28175,9 @@
          (SYNC.ready 가 false 인 부팅 중의 save() 는 전송되지 않아 여기서 다시 올린다.
           db 가 서버에서 받은 state 객체와 같은 참조라 값 비교는 쓸 수 없고, 리로딩 때 세운 표시를 본다) */
       try {
-        if (BOOT_EXCEL_RELOADED) {
+        if (BOOT_EXCEL_RELOADED || BOOT_BACKFILL_CLEANED) {
           BOOT_EXCEL_RELOADED = false;
+          BOOT_BACKFILL_CLEANED = false;
           SYNC.lastJson = '';
           sbQueueSave();
         }
