@@ -6732,8 +6732,12 @@
      · 파일이 없으면 예전 시연 데이터로 그대로 동작한다(안전 장치). */
   var EXCEL_SEED = (typeof window !== 'undefined' && window.SEED_EXCEL) ? window.SEED_EXCEL : null;
   var EXCEL_STAFF_IDS = ['M-2004', 'M-2005'];   /* 협회직원은 2명만 남긴다 */
-  var EXCEL_SEED_REV = 8;   /* 엑셀 데이터 리로딩 개정 번호 — 올리면 브라우저 저장값도 다시 적재
-                               · rev 8 (2026-12-01): 접수번호를 한 가지 규칙(2026-W49-A-0001 · 공문 G-2026-W49-001)으로 통일 */
+  var EXCEL_SEED_REV = 9;   /* 엑셀 데이터 리로딩 개정 번호 — 올리면 브라우저 저장값도 다시 적재
+                               · rev 8 (2026-12-01): 접수번호를 한 가지 규칙(2026-W49-A-0001 · 공문 G-2026-W49-001)으로 통일
+                               · rev 9 (2026-12-23 r163): 「2026-현수막게시현황_261217_작업반영본」 반영 —
+                                 12월 2주차~2월 1주차 배정을 엑셀 그대로 적재(앱 1045 → 1536건 · 5,783매).
+                                 현재 게첨 주 12월 4주차(12-21~12-27) 118건 409매 */
+  var BOOT_EXCEL_RELOADED = false;   /* r163 — 부팅 중 엑셀 시드를 새 개정으로 리로딩했는지 (sbAfterInit 에서 공용 서버로 올림) */
   function excelSeedReady() {
     return !!(EXCEL_SEED && Array.isArray(EXCEL_SEED.apps) && EXCEL_SEED.apps.length);
   }
@@ -7813,7 +7817,30 @@
        엑셀 「2026-현수막게시현황」의 가입업체 연락처·10월~12월 1주차 설치현황으로 다시 채운다.
        협회직원은 한은지(M-2004)·최수석(M-2005) 2명만 남기고 나머지 시연 계정은 지운다. */
     if ((Number(db.seedVersion || 14) < 15 || Number(db.excelSeedRev || 0) < EXCEL_SEED_REV) && excelSeedReady()) {
+      /* r163 — 엑셀을 다시 적재해도 회원 계정 설정(r161 비밀번호 초기화·본인 변경·등록 이메일)과
+         이 기기의 로그인 세션은 그대로 이어 간다. 업체 정보(대표자·연락처·등급·접수이력)만 새 엑셀 값으로 바꾼다.
+         · 엑셀 회원(M-30xx)은 업체명으로, 협회직원·심사위원(M-2004 등)은 id 로 예전 계정을 찾는다. */
+      var keepAcctCo = {}, keepAcctId = {};
+      (db.members || []).forEach(function (m) {
+        if (!m || !m.id) return;
+        var acct = { pw: m.pw, email: m.email || '', mustChangePw: !!m.mustChangePw,
+          tempPwAt: m.tempPwAt || '', tempPwBy: m.tempPwBy || '', pwResetCnt: Number(m.pwResetCnt || 0),
+          pwUpdatedAt: m.pwUpdatedAt || '', whoSetPw: m.whoSetPw || '' };
+        keepAcctId[m.id] = acct;
+        if (m.company) keepAcctCo[m.company] = acct;
+      });
+      var keepSession = db.session || null;
       var fresh = excelSeedDatabase();
+      (fresh.members || []).forEach(function (m) {
+        var acct = (String(m.id).indexOf('M-30') === 0) ? keepAcctCo[m.company] : keepAcctId[m.id];
+        if (!acct) return;
+        if (acct.pw) m.pw = acct.pw;
+        if (acct.email) m.email = acct.email;
+        if (acct.mustChangePw) { m.mustChangePw = true; m.tempPwAt = acct.tempPwAt; m.tempPwBy = acct.tempPwBy; }
+        if (acct.pwResetCnt) m.pwResetCnt = acct.pwResetCnt;
+        if (acct.pwUpdatedAt) m.pwUpdatedAt = acct.pwUpdatedAt;
+        if (acct.whoSetPw) m.whoSetPw = acct.whoSetPw;
+      });
       var keepPlaces = db.placements || [];
       var keepRenames = db.placeRenames || {};
       for (var fk in fresh) {
@@ -7835,7 +7862,9 @@
       db.lowEdits = {};
       db.seedVersion = 15;
       db.excelSeedRev = EXCEL_SEED_REV;
-      try { resetRoundToSeed(); } catch (e) { }
+      db.session = (keepSession && memberById(keepSession)) ? keepSession : null;
+      BOOT_EXCEL_RELOADED = true;
+      try { resetRoundToSeed(); db.roundStart = ROUND.postStart; } catch (e) { }
       save();
     }
     /* 시연 데이터 v16 (2026-12-05) — 2주공문·정치행정 결재를 "2명(2단계)"으로 바로잡는다
@@ -28096,6 +28125,17 @@
       try { SYNC.lastJson = JSON.stringify(sbServerSnapshot()); } catch (e) { SYNC.lastJson = ''; }
       sbRenderBadge();
       sbStartPolling();
+      /* r163 — 공용 서버가 예전 엑셀 개정(rev 8) 상태여서 이 브라우저가 부팅 중 새 시드(rev 9)로
+         리로딩했다면, 그 결과를 공용 서버에도 올린다.
+         (SYNC.ready 가 false 인 부팅 중의 save() 는 전송되지 않아 여기서 다시 올린다.
+          db 가 서버에서 받은 state 객체와 같은 참조라 값 비교는 쓸 수 없고, 리로딩 때 세운 표시를 본다) */
+      try {
+        if (BOOT_EXCEL_RELOADED) {
+          BOOT_EXCEL_RELOADED = false;
+          SYNC.lastJson = '';
+          sbQueueSave();
+        }
+      } catch (eX) { }
     } else if (preloaded && preloaded.mode === 'seed') {
       SYNC.ready = true;
       SYNC.version = 0;
