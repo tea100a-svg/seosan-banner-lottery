@@ -47,5 +47,14 @@
   - 옛 base64 레코드 호환(표시·삭제 시 Storage DELETE 없음).
 - 공용 DB 읽기 전용 회귀 — version 변경 없음.
 
-### 라이브 (`verify_live_r166.py`)
-- (배포 후 기록 예정)
+### 라이브 (`verify_live_r166.py`, 17/17 PASS · 2026-12-25 · GitHub Pages 배포 뒤)
+- `https://tea100a-svg.github.io/seosan-banner-lottery/admin-photos.html?v=20261225r166` — app.js 캐시 버스터 `20261225r166` · `SEOSAN_VERIFY.photoStorage()` 버킷 `posting-photos` · 공용 서버 연결 · 콘솔 오류 0.
+- **Storage 직접 확인** — 공개키로 임시 JPEG 업로드 200 → 공개 URL 200(`image/jpeg`, 바이트 동일) → 목록에 표시 → 삭제 200 → 목록에서 사라짐. `_verify/` 목록 비어 있음(임시 객체 정리 완료).
+- **P03 테스트 1장 실제 업로드→정리** (2026-12-21 주차 · `P03` 석림주공사거리 · 전체 1면):
+  - 업로드 → `posting-photos/2026-12-21/P03/1798165592872-xuez33.jpg` (장변 1280px · 854px · JPEG 0.82 · 35,126 bytes) · 레코드 `PH-0001` 에 `data` 없음 · `url`·`path`·`bytes`·`w`·`h`·`quality` 만.
+  - 공용 DB `lottery_state` version 74→75 · photos 104→105장 · **state 용량 +450 bytes** (압축 후 35KB 사진이 base64 로 들어가면 +47KB 였음) · 업로드→공용 DB 저장 **2.9초** · `🔄 동기화 중…` 멈춤 없음.
+  - Storage 공개 URL 조회 HTTP 200 · `image/jpeg` · 레코드 `bytes` 와 일치 · JPEG(FFD8) · 관리자 카드 `img src` = 공개 URL.
+  - 삭제 → Storage DELETE · 공용 DB version 75→76 · photos 104장 원복 · `2026-12-21/P03` Storage 목록 비어 있음.
+  - **원상복구 확인** — 테스트 전후 `lottery_state` 구조 비교 결과 바뀐 키 없음(접수·추첨·배치·회원·시연 샘플 사진 104장 그대로). 최종 version 76 · 비샘플 사진 0장 · `data` 사진 0장.
+- 라이브 `status.html?v=20261225r166` 콘솔 오류 0 · 공용 서버 연결.
+- 참고: Supabase Storage 공개 URL 은 CDN 캐시(`cache-control: 3600`)가 있어 파일 삭제 직후에도 최대 1시간가량 캐시된 그림이 보일 수 있음(목록·DB 에서는 즉시 사라짐 — 테스트에서도 `list` 로 확인).

@@ -143,8 +143,8 @@ def main():
 
     uploaded = {'id': '', 'url': '', 'path': '', 'bytes': 0, 'raw': None}
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-        ctx = b.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True)
+        br = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        ctx = br.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True)
         pg = ctx.new_page()
         errs = []
         pg.on('console', lambda m: errs.append(m.type + ': ' + m.text) if m.type == 'error' else None)
@@ -177,6 +177,7 @@ def main():
             pnm == '석림주공사거리' and c0 == 0, (pnm, c0))
 
         # 실제 업로드
+        t_up0 = time.time()
         pg.set_input_files('#photoFile', img_path)
         try:
             pg.wait_for_function("(c) => window.SEOSAN_VERIFY.photosOf(c.week, c.pid, c.dong).some(p => p.storage)", arg=cell, timeout=60000)
@@ -194,6 +195,7 @@ def main():
 
         # 공용 DB 반영 기다림
         after_up = wait_rest(lambda r: r.get('version', 0) > v0 and len((r.get('state') or {}).get('photos') or []) == n0 + 1, timeout=150, desc='upload')
+        save_secs = time.time() - t_up0
         st1 = after_up.get('state') or {}
         ph1 = [x for x in (st1.get('photos') or []) if x.get('id') == uploaded.get('id')]
         rec = ph1[0] if ph1 else {}
@@ -203,8 +205,8 @@ def main():
             (v0, v1, n0, len(st1.get('photos') or [])),
             bool(rec) and ('data' not in rec) and rec.get('url') == uploaded.get('url') and rec.get('path') == uploaded.get('path')
             and rec.get('bytes') == uploaded.get('bytes') and len(json.dumps(rec, ensure_ascii=False)) < 1200, (v1, rec))
-        chk('lottery_state 용량 — 사진 1장 추가에 %+d bytes 만 증가(수 MB PATCH 멈춤 없음 · 저장 %.1f초 이내 완료)' % (size1 - size0, 0),
-            size1 > 0 and (size1 - size0) < 4096 and v1 == v0 + 1, (size0, size1, v1))
+        chk('lottery_state 용량 — 사진 1장 추가에 %+d bytes 만 증가(압축 35KB 사진이 base64 면 +47KB) · 업로드→공용 DB 저장 %.1f초 · PATCH 멈춤 없음' % (size1 - size0, save_secs),
+            size1 > 0 and (size1 - size0) < 4096 and v1 == v0 + 1 and save_secs < 30, (size0, size1, v1, round(save_secs, 1)))
 
         # 공개 URL 조회
         if rec.get('url'):
@@ -262,7 +264,7 @@ def main():
         ctx.close()
 
         # 다른 페이지 읽기 회귀 (status·index)
-        ctx2 = b.new_context(viewport={'width': 1280, 'height': 900})
+        ctx2 = br.new_context(viewport={'width': 1280, 'height': 900})
         pg2 = ctx2.new_page()
         e2 = []
         pg2.on('console', lambda m: e2.append(m.type + ': ' + m.text) if m.type == 'error' else None)
@@ -272,7 +274,7 @@ def main():
         s2 = pg2.evaluate("window.SEOSAN_VERIFY.syncState()")
         chk('라이브 status.html — 콘솔 오류 0 · 공용 서버 연결 · reading only', len(e2) == 0 and s2.get('online'), (e2[:3], s2))
         ctx2.close()
-        b.close()
+        br.close()
 
     final = rest_state()
     chk('최종 공용 DB — version %s · photos %d장(전부 시연 샘플) · 테스트 잔여물 없음' % (final['version'], len((final.get('state') or {}).get('photos') or [])),

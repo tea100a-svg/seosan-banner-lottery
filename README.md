@@ -284,4 +284,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 6. **기존 base64 레코드 호환** — `data` 가 있는 옛 사진, `svg` 시연 샘플은 그대로 표시·다운로드·ZIP 됩니다.
 7. **캐시 버스터** `20261225r166` (전 페이지 33개).
 
-검증: `python3 verify_r166.py` (로컬 — Storage 응답 목으로 업로드·조회·ZIP·삭제·호환 전 과정 확인; 실서버 공용 DB 읽기 전용 회귀 포함).
+검증: `python3 verify_r166.py` (로컬 37/37 — Storage 응답 목으로 업로드·조회·ZIP·삭제·호환 전 과정 확인; 실서버 공용 DB 읽기 전용 회귀 포함) · `python3 verify_live_r166.py` (라이브 17/17 — Storage 직접 업로드/공개조회/삭제, P03 테스트 1장 실제 업로드→정리, state +450 bytes·2.9초 저장, 원상복구 구조 동일, 콘솔 오류 0). 자세한 결과는 [`docs/releases-r166.md`](docs/releases-r166.md).
