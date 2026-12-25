@@ -78,6 +78,13 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **정순 / 역순 출력** — `[↕ 정순] [↕ 역순]` 칩으로 목록과 인쇄(A4)를 정확히 뒤집어 출력합니다 (수→화→월 · 동선 역방향).
 - 자세한 내용은 맨 아래 `r170 개정` 절과 `docs/releases-r170.md` 를 보세요.
 
+## 엑셀·접수대장 공문 전 화면 인정 · 게시위치 별도 역순 (r171, 2026-12-25)
+
+- 엑셀 `접수대장`·미니앱에서 들어온 공문(`db.apps[].official === true`)을 홈페이지 공문 우선접수(`db.official`)처럼 **전 화면에서 공문으로 인정·집계**합니다. `db.official` 로 복사하지 않아 이중집계·슬롯 충돌이 없습니다.
+- 2026-12-21 주차: 공문 **14건 · 87면** — `status.html` 카드 "공문 87면" · 추첨 접수대장 구분 `공문` 배지·공문 칩 14건 · 시청 신고 표지 공문 인지대 `-`(인지대 1,017,000원) · 게시지정서 "시청 인지대 0원 (공문 면제)" · A4 접수대장 공문 7,700원/매 · 공문 접수 화면에 `접수대장·엑셀 공문 14건 (87면)` 읽기 전용 목록.
+- 게시위치(`admin-loc.html`) 역순을 **광고건 [↕ 정순][↕ 역순]** 과 **설치지역 [↕ 정순][↕ 역순]** 두 개의 독립 토글로 분리했습니다.
+- 자세한 내용은 맨 아래 `r171 개정` 절과 `docs/releases-r171.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -366,3 +373,22 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **캐시 버스터** `20261225r170` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r170.py` 로컬 **42/42 PASS** · `python3 verify_live_r170.py` 라이브 **18/18 PASS** — `docs/releases-r170.md` 참고.
+
+---
+
+## r171 개정 (2026-12-25) — 엑셀·접수대장·미니앱 공문(`official:true`) 전 화면 인정·집계 · 게시위치 광고건/설치지역 별도 역순
+
+이전 조사(`handoffs/📋-홈페이지-엑셀-기준-공문-처리-반영`)에 따라, 라이브 `lottery_state` 에 이미 `official:true` 로 저장된 엑셀 공문(2026-12-21 주차 14건 87면 등)이 화면에 "공문 0면"·"일반"으로 나오던 결함을 고쳤습니다. 김재봉 님 추가 지시(`#56463` "광고건, 설치지역 별도 역순")도 함께 반영했습니다.
+
+1. **원칙** — `db.official` 에 앱을 복사하지 않음(이중집계·슬롯 충돌 금지). 코드에서 `a.official === true` 를 공문으로 인정 — `isOfficialApp(a)` · `officialAppSeatsOf(a)` · `officialAppsOf(week)` · `OFFICIAL_APP_VOID`.
+2. **화면별 수정 (`assets/app.js`)**
+   - `weekStatsOf()` — 공문 면수(`official`)·공문 건수(`officialN`)에 `official:true` 앱의 배정 면수·건수 합산(2026-12-21 → 87면 14건). `status.html` 카드 · `#drawWeekInfo` · `weekResultHTML` · `ledgerSheetHTML` · `drawResultSheetHTML` 함께 정상.
+   - `drawKindOf()` — `official:true` → `'official'`(공문 배지) · `drawMatch()` 공문 필터 정상 · `kindCnt.official` = 홈페이지 + 앱 · 전체 `drawTotalN`(2026-12-21: 전체 76 · 일반 62 · 공문 14).
+   - `reportRowsOf()` — `official:true` 앱을 공문(`off`, 업체명 + `(공문)`)으로 집계 → 인지대 `-`(면제). 2026-12-21 인지대 1,017,000원 · 금액 4,297,200원.
+   - `desigData()` — `out.official = isOfficialApp(a)` → 공문 지정서는 "시청 인지대 0원 (공문 면제)".
+   - `sheetFeeOf()` / `officialFeeOf()` — 공문 1매 7,700원(A4 접수대장 금액 · 안내문).
+   - `admin-official.html` `#offAppBox` — 그 주차 `official:true` 앱을 "📄 접수대장·엑셀 공문 N건 (M면) — 읽기 전용" 으로 표시(조회·게시 지정서 출력만, `db.official` 표·동작과 분리). `#offInfo`·`#offWeekNow` 공문 건수 포함.
+3. **게시위치 별도 역순** — r170 `ui.locRev` 하나를 `ui.locAppRev`(광고건 목록 · `data-locapprev`)과 `ui.locRowRev`(설치지역 코스 행·인쇄 · `data-locrowrev`) 두 독립 토글로 분리. 칩 `광고건 [↕ 정순][↕ 역순]` · `설치지역 [↕ 정순][↕ 역순]`. `style.css` `.loc-rev-grp`/`.loc-rev-lbl`.
+4. **캐시 버스터** `20261225r171` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 191).
+
+검증: `python3 verify_r171.py` 로컬 **56/56 PASS** · `python3 verify_live_r171.py` 라이브 **18/18 PASS** — `docs/releases-r171.md` 참고.
