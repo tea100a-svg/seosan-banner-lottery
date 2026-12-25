@@ -326,4 +326,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - 위치 집계·개소수(의료원사거리·의료원담장 = 1개소, 일반 78개소/110개소)·추첨·공문 규칙(`LOC_GROUP_MAP`·`OFFICIAL_FULL_BOARDS`·`RAW_PLACES`)은 건드리지 않았습니다. 라이브 `lottery_state` 공용 DB도 그대로입니다.
 3. **캐시 버스터** `20261225r168` (전 페이지 33개).
 
-검증: `python3 verify_r168.py` (로컬 — 아래 검증 결과) · `python3 verify_live_r168.py` (라이브 — 아래 검증 결과). 자세한 결과는 [`docs/releases-r168.md`](docs/releases-r168.md).
+검증: `python3 verify_r168.py` (로컬 17/17 PASS — 캐시 버스터 33개·WORK_ORDER_SEQ 108개·routeIdxOf 이름 우선·위치 집계/공문 규칙 유지 · 12-21 주차 `의료원사거리`(20줄) → `석림육교`(15줄) → `의료원담장`(F1·F2·G1·G2 4줄) → `애향삼거리` · 전체 보기 82곳 순서 오름차순 · 콘솔 오류 0) · `python3 verify_live_r168.py` (라이브 8/8 PASS — 라이브 `admin-docs.html?v=20261225r168` · 12-21 주차 `의료원사거리`(20줄) → `석림육교`(15줄) → `의료원담장`(4줄) → `애향삼거리` · 전체 보기 580줄·82곳 순서 · 콘솔 오류 0 · 공용 DB version 190 그대로). 자세한 결과는 [`docs/releases-r168.md`](docs/releases-r168.md).
