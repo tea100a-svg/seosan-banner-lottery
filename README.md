@@ -334,4 +334,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 2. **유지한 것** — 공문 우선배정 · 행사 우선접수 승인 · 친환경 30% 우선 · 세부 위치 지정 · 인접 게시대 택1 · 외곽 후순위 · 위치지정 1지망 · 고장 게시대 제외. 저장 데이터에 남아 있는 옛 `bonusCaps`·`urgentGrants`·`assocGrants` 필드는 읽지 않아 오류 없음(공용 DB는 읽기 전용 유지).
 3. **캐시 버스터** `20261225r169` (전 페이지 33개).
 
-검증: `python3 verify_r169.py` (로컬), `python3 verify_live_r169.py` (라이브) — `docs/releases-r169.md` 참고.
+검증: `python3 verify_r169.py` 로컬 **42/42 PASS** · `python3 verify_live_r169.py` 라이브 **18/18 PASS** (가산점 텍스트 0건 · 콘솔 오류 0 · 추첨 시뮬레이션 `rosterVer 2`·`grants` 없음·재계산 "검증 일치"·도장 "명단 그대로" · 60시드 승률 27:33 균등 · 공용 DB version 190 그대로) — `docs/releases-r169.md` 참고.

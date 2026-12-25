@@ -52,5 +52,15 @@
 
 ## 검증 결과
 
-### 로컬 `verify_r169.py` — (아래 결과로 갱신)
-### 라이브 `verify_live_r169.py` — (아래 결과로 갱신)
+### 로컬 `verify_r169.py` — 42/42 PASS (Chromium · 로컬 서버 · 공용 DB는 읽기 전용 주입 · version 190)
+- 정적 17: 캐시 버스터 전 페이지 33개 `20261225r169` · 구버전 0 · app.js 가산점 토큰 59개 0건 · `weightedShuffle` 없음·`shuffle()` 4곳·`stat` 가산점 필드 없음 · 추첨 로그 가산점 줄·`grants` 없음 · 명단 도장 v2(`SBL-ROSTER-v2` · 한 줄 6칸 · `rosterVer: 2` · 이전 도장 대조 안내) · `APPROVAL_TEAMS` 3개(행사·2주공문·정치행정) · `PERM_ROLES` 4열 · `PERM_PAGES` 회원관리 · 유지 규칙(공문·행사 우선·친환경·세부위치·인접 택1·외곽 후순위·위치지정) · HTML 33개 가산/가중치 0건·삭제 패널 id 0건 · admin-members/roles/grades 구성 · style.css 정리 · `WORK_ORDER_SEQ` 108개(r168 의료원사거리→석림육교→의료원담장→애향삼거리) · `EXCEL_SEED_REV 9` · README/릴리스 문서.
+- 동작 25: 주요 9페이지(`index`·`guide`·`apply`·`mypage`·`admin-draw`·`admin-members`·`admin-grades`·`admin-roles`·`admin-system`) 가산·가중치 텍스트 0건 · 삭제 패널 0개 · 콘솔 오류 0 · admin-members "회원 관리" 서브탭·협회 등록 회원사 86줄·제재 현황·가산점 패널 없음 · admin-roles 권한 매트릭스 4열(행사·2주공문·정치행정·협회직원)·17행 · 같은 조건 두 접수 60시드 승률 27:33(기준 12~48) · 옛 가산점 필드(`urgentGrants`·`assocGrants`·`roleBonusType`·`assocMember`·`grantCap`)가 붙어도 추첨 결과 10/10 시드 동일 · `stat` 가산점 필드 없음·명단 도장 v2·6칸 · 추첨 실행 `D-2026-W52-2520` — 당첨 113건 / 낙첨 3건(합 116건=풀 116건) · 배정 441매 · `rosterVer: 2` · `grants` 없음 · 로그 가산점 0건 · 같은 시드 재계산 "검증 일치" · 명단 도장 대조 "명단 그대로" · 추첨 중 콘솔 오류 0 · 전체 33페이지 가산/가중치 0건·콘솔 오류 0건 · 공용 DB 쓰기 요청 차단(PATCH·POST 10건) · 검증 중 공용 DB version 190 그대로.
+
+### 라이브 `verify_live_r169.py` — 18/18 PASS (GitHub Pages, version 190 · 감사 로그 최신 id 118 그대로)
+- 배포 `app.js` r169 — 가산점 코드/문구 0건 · `weightedShuffle` 없음 · `SBL-ROSTER-v2` · `rosterVer: 2` · r168 `WORK_ORDER_SEQ`(석림육교 다음 의료원담장) 유지.
+- 배포 HTML — admin-members 가산점 패널 없음·"회원 관리" 서브탭 · admin-roles 3개 팀 · apply `urgentHint` 없음 · `?v=20261225r169`.
+- 라이브 9페이지(`index`·`guide`·`apply`·`mypage`·`admin-draw`·`admin-members`·`admin-grades`·`admin-roles`·`admin-system`) — 가산/가중치 텍스트 0건 · 삭제 패널 0개 · app.js r169 · 콘솔 오류 0.
+- 라이브 화면 — admin-members "회원 관리" 서브탭·협회 등록 회원사 86줄·제재 현황 · admin-roles 권한 매트릭스 4열·17행.
+- 라이브 추첨 probe — 같은 조건 두 접수 60시드 승률 27:33(추첨 대기 116건) · 옛 가산점 필드 10/10 동일 · `stat` 가산점 필드 없음 · 명단 도장 v2·6칸.
+- 읽기 전용 — 공용 DB version 190·감사 로그 최신 id 118 그대로(비GET 요청 차단 6건).
+- 증적: `seosan-banner-lottery/evidence/r169/` — `live_admin-members.png` · `live_admin-roles.png` · `live_admin-draw.png` · `local_admin-members.png` · `local_admin-roles.png` · `local_admin-draw.png` · `local_apply.png` · `local_guide.png` · `local_draw_done.png`.
