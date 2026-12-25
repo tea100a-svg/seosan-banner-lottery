@@ -1834,7 +1834,8 @@ a.mp-back{text-decoration:none}
 .pp-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}
 .pp-head b{font-size:19px;letter-spacing:.14em}
 .pp-head span{font-size:11px;color:#333}
-table.pp-info{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px;table-layout:fixed}
+/* r167 — 전역 table{min-width:640px} 이 pp-info(폭 96mm 칸의 모아출력)까지 넣어 표가 페이지 밖으로 넘쳤다 */
+table.pp-info{width:100%;min-width:0;border-collapse:collapse;font-size:11px;margin-bottom:10px;table-layout:fixed}
 table.pp-info th,table.pp-info td{border:1px solid #333;padding:4px 6px;text-align:left;word-break:break-all}
 table.pp-info th{background:#eef2f8;font-weight:700}
 .pp-photo{border:1px solid #333;padding:4px;text-align:center;background:#fff}
@@ -1869,6 +1870,14 @@ table.pp-info th{background:#eef2f8;font-weight:700}
   body.print-photo .pp-per-2 .pp-photo img{max-height:86mm}
   body.print-photo .pp-per-4 .pp-photo img{max-height:78mm}
   body.print-photo .pp-per-6 .pp-photo img{max-height:40mm}
+  /* r167 — 가로(landscape) 인쇄: A4 가로(297×210mm − 여백 16mm = 281×194mm) 안에 맞춘다.
+     · 1장: 사진 125mm · 2장: 좌우 2열 · 4장: 2×2(사진 50mm) · 6장: 3열×2행(사진 50mm) */
+  body.print-photo.print-photo-land .pp-per-1 .pp-photo img{max-height:125mm}
+  body.print-photo.print-photo-land .pp-per-2{grid-template-columns:1fr 1fr}
+  body.print-photo.print-photo-land .pp-per-2 .pp-photo img{max-height:108mm}
+  body.print-photo.print-photo-land .pp-per-4 .pp-photo img{max-height:50mm}
+  body.print-photo.print-photo-land .pp-per-6{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr}
+  body.print-photo.print-photo-land .pp-per-6 .pp-photo img{max-height:50mm}
   body.print-photo .pp-per-4,body.print-photo .pp-per-6{gap:2mm}
   body.print-photo .pp-per-4 .pp-head,body.print-photo .pp-per-6 .pp-head{padding-bottom:3px;margin-bottom:5px}
   body.print-photo .pp-per-4 table.pp-info,body.print-photo .pp-per-6 table.pp-info{margin-bottom:4px}
@@ -2037,6 +2046,18 @@ html[data-device-view="mobile"] #adminSub .subtab{flex:0 0 auto;min-height:40px;
 .pp-per-2 .pp-photo img{max-height:105mm;object-fit:contain}
 .pp-per-4 .pp-photo img{max-height:60mm;object-fit:contain}
 .pp-per-6 .pp-photo img{max-height:40mm;object-fit:contain}
+/* ── r167 (2026-12-25) — 마이페이지 사진 출력: 모아출력(4장 2×2 · 6장 2×3) 화면 미리보기가
+   모달 폭(840px)을 넘어 오른쪽 칸의 표가 잘리던 것 + 인쇄 방향(세로/가로) 전환 ─────────── */
+.pp-per-4,.pp-per-6{width:100%;box-sizing:border-box;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pp-per-4 .pp-page,.pp-per-6 .pp-page{max-width:100%;min-width:0;box-sizing:border-box;padding:4mm 4mm}
+.pp-sheet{max-width:100%;box-sizing:border-box}
+/* 가로(landscape) 미리보기 — A4 가로 비율에 맞춰 2장은 좌우 2열, 6장은 3×2로 눕힌다 */
+.pp-land .pp-page{max-width:100%}
+.pp-land .pp-per-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pp-land .pp-per-6{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr 1fr}
+.pp-land .pp-photo img{max-height:72mm}
+.pp-land .pp-per-4 .pp-photo img,.pp-land .pp-per-6 .pp-photo img{max-height:42mm}
 /* (게첨사진 인쇄 규칙은 위 @media print 한 곳으로 통합) */
 
 /* 🔁 같은 값으로 매주 신청 (자동반복접수) — 3단계 하단 */

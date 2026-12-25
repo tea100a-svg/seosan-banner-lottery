@@ -13309,7 +13309,7 @@
   var printClsNow = '', printClsTimer = null;
   function printAfterCleanup() { printCleanup(); }
   function printCleanup() {
-    if (printClsNow && document.body && document.body.classList) document.body.classList.remove(printClsNow);
+    if (printClsNow) String(printClsNow).split(/\s+/).forEach(function (c) { if (c && document.body && document.body.classList) document.body.classList.remove(c); });
     printClsNow = '';
     var rule = $('#printPageRule');
     if (rule && rule.textContent) rule.textContent = '';
@@ -13321,7 +13321,7 @@
     var rule = $('#printPageRule');
     if (rule) rule.textContent = ruleText || '';
     printClsNow = cls || '';
-    if (printClsNow && document.body && document.body.classList) document.body.classList.add(printClsNow);
+    if (printClsNow && document.body && document.body.classList) String(printClsNow).split(/\s+/).forEach(function (c) { if (c) document.body.classList.add(c); });
     try { window.addEventListener('afterprint', printAfterCleanup); } catch (e) { }
     printClsTimer = setTimeout(printCleanup, 60000);   /* afterprint 미지원 대비 60초 */
     void document.body.offsetHeight;                   /* 인쇄용 스타일 재계산을 먼저 끝낸다 */
@@ -14163,6 +14163,22 @@
   /* A4 1장당 사진 수 — 1장(크게) · 2장(상하) · 4장(2×2) · 6장(2×3) (2026-11-23 김재봉 님 지시) */
   var PP_PER_PAGE = [1, 2, 4, 6];
   function ppPer() { return PP_PER_PAGE.indexOf(Number(ui.ppPer)) >= 0 ? Number(ui.ppPer) : 1; }
+  /* r167 — 인쇄 방향(세로 portrait / 가로 landscape). 예전에는 printPhotoProof 가 @page size 를 항상 portrait 로
+     박아 두어 브라우저 인쇄창에서 가로로 바꿔도 A4 세로로만 찍혔다 → 모달에서 방향을 고르게 한다. */
+  function ppOrient() { return ui.ppOrient === 'landscape' ? 'landscape' : 'portrait'; }
+  /* r167 — 육교·잠홍·석지·예천 등 2컷 게시대: 같은 게시대·동(게첨건)에 사진이 두 컷 이상 있으면
+     게첨 확인서 인쇄는 먼저 등록된 대표 1컷만 찍는다 (마이페이지 사진 출력). */
+  function photoProofList(a, list) {
+    var src = list || photosForApp(a);
+    var seen = {}, out = [];
+    (src || []).forEach(function (ph) {
+      var k = String(ph.pid) + '|' + String(ph.dong || '');
+      if (seen[k]) return;
+      seen[k] = true;
+      out.push(ph);
+    });
+    return out;
+  }
   function ppSheetsHTML(a, list, per) {
     per = PP_PER_PAGE.indexOf(Number(per)) >= 0 ? Number(per) : 1;
     var out = '', i;
@@ -14178,19 +14194,23 @@
     var id = box.getAttribute('data-app') || '';
     var a = findApp(id);
     if (!a) return;
-    var list = photosForApp(a);
+    var list = photoProofList(a);
     box.innerHTML = ppSheetsHTML(a, list, ppPer());
+    box.classList.toggle('pp-land', ppOrient() === 'landscape');
     var sheets = Math.ceil(list.length / ppPer());
-    if ($('#ppCountInfo')) $('#ppCountInfo').textContent = '사진 ' + list.length + '장 · A4 ' + sheets + '장 (1장당 ' + ppPer() + '장)';
+    if ($('#ppCountInfo')) $('#ppCountInfo').textContent = '사진 ' + list.length + '장 · A4 ' + sheets + '장 (1장당 ' + ppPer() + '장) · ' + (ppOrient() === 'landscape' ? '가로' : '세로');
     $$('#ppPerChips .chip').forEach(function (b) {
       b.classList.toggle('active', Number(b.getAttribute('data-ppper')) === ppPer());
+    });
+    $$('#ppOrientChips .chip').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-pporient') === ppOrient());
     });
   }
   function showPhotoProof(id, phId) {
     var a = findApp(id);
     if (!a) { toast('접수를 찾을 수 없습니다.', true); return; }
-    var list = photosForApp(a);
-    if (phId) list = list.filter(function (ph) { return ph.id === phId; });
+    var all = photosForApp(a);
+    var list = phId ? all.filter(function (ph) { return ph.id === phId; }) : photoProofList(a, all);
     if (!list.length) {
       openModal({
         title: '게첨 확인서(사진) 인쇄', sub: a.id,
@@ -14208,7 +14228,11 @@
         [[1, '1장(크게)'], [2, '2장(상하)'], [4, '4장(2×2)'], [6, '6장(2×3)']].map(function (x) {
           return '<button class="chip' + (ppPer() === x[0] ? ' active' : '') + '" type="button" data-ppper="' + x[0] + '">' + x[1] + '</button>';
         }).join('') + '</div><span class="hint-txt" id="ppCountInfo" style="margin:0"></span></div>' +
-        '<div id="photoProof" data-app="' + esc(a.id) + '">' + ppSheetsHTML(a, list, ppPer()) + '</div>',
+        '<div class="pp-per-row pp-orient-row"><span class="qn-label">인쇄 방향</span><div class="chips" id="ppOrientChips">' +
+        [['portrait', '세로(A4 세로)'], ['landscape', '가로(A4 가로)']].map(function (x) {
+          return '<button class="chip' + (ppOrient() === x[0] ? ' active' : '') + '" type="button" data-pporient="' + x[0] + '">' + x[1] + '</button>';
+        }).join('') + '</div><span class="hint-txt" style="margin:0">가로로 바꾸면 A4 가로(297×210mm)에 맞춰 미리보기와 인쇄가 함께 바뀝니다.</span></div>' +
+        '<div id="photoProof" data-app="' + esc(a.id) + '"' + (ppOrient() === 'landscape' ? ' class="pp-land"' : '') + '>' + ppSheetsHTML(a, list, ppPer()) + '</div>',
       foot: '<button class="btn ghost" data-close type="button">닫기</button>' +
         '<button class="btn primary" id="btnPhotoProofPrint" type="button">' + IC.print + '인쇄</button>',
       after: function () {
@@ -14219,19 +14243,22 @@
           ui.ppPer = Number(b.getAttribute('data-ppper'));
           renderPhotoProofBody();
         });
+        if ($('#ppOrientChips')) onEl('#ppOrientChips', 'click', function (e) {
+          var b = e.target && e.target.getAttribute ? e.target : null;
+          if (!b || !b.getAttribute('data-pporient')) return;
+          ui.ppOrient = b.getAttribute('data-pporient') === 'landscape' ? 'landscape' : 'portrait';
+          renderPhotoProofBody();
+        });
         onEl('#btnPhotoProofPrint', 'click', function () { printPhotoProof(); });
       }
     });
   }
   function printPhotoProof() {
-    var rule = $('#printPageRule');
-    if (rule) rule.textContent = '@page{size:A4 portrait;margin:8mm}';
-    if (document.body && document.body.classList) document.body.classList.add('print-photo');
-    try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
-    setTimeout(function () {
-      if (document.body && document.body.classList) document.body.classList.remove('print-photo');
-      if (rule) rule.textContent = '';
-    }, 600);
+    /* r167 — 인쇄 방향(세로/가로)에 따라 @page 크기를 바꾸고, 인쇄가 끝날 때(afterprint) 정리한다.
+       예전에는 600ms 뒤 무조건 정리해 인쇄 창이 열리기 전에 스타일이 풀릴 수 있었다. */
+    var land = ppOrient() === 'landscape';
+    printWithStyle('print-photo' + (land ? ' print-photo-land' : ''),
+      land ? '@page{size:A4 landscape;margin:8mm}' : '@page{size:A4 portrait;margin:8mm}');
   }
   /* 사진 카드 — 관리자(미리보기·삭제) / 보관함(미리보기·다운로드·삭제) / 접수자(다운로드·인쇄) */
   function photoCardHTML(ph, mode, a) {
@@ -14282,8 +14309,8 @@
       '<span class="sub">' + list.length + '장 · 배정 게시대·동 사진 자동 연결 · 회원 노출 3개월</span></div>' +
       '<div class="photo-grid">' + list.map(function (ph) { return photoCardHTML(ph, 'owner', a); }).join('') + '</div>' +
       '<div class="off-actions" style="margin-top:10px">' +
-        '<button class="btn primary" type="button" data-photoproof="' + esc(a.id) + '">🖨️ 게첨 확인서(사진) 전체 인쇄 (' + list.length + '장)</button>' +
-        '<span class="hint-txt" style="margin:0">사진마다 A4 1장 · 접수번호·광고주·문구·게시대/동·게첨기간이 함께 인쇄됩니다.</span>' +
+        '<button class="btn primary" type="button" data-photoproof="' + esc(a.id) + '">🖨️ 게첨 확인서(사진) 전체 인쇄 (' + photoProofList(a, list).length + '장)</button>' +
+        '<span class="hint-txt" style="margin:0">사진마다 A4 1장 · 접수번호·광고주·문구·게시대/동·게첨기간이 함께 인쇄됩니다. 같은 게시대·동에 사진이 두 컷 이상이면 대표 1컷만 인쇄합니다.</span>' +
       '</div>' + retainNote + '</div>';
   }
   /* 관리자 — 게시대 동 단위 등록 화면 */
@@ -28810,31 +28837,40 @@
     permRoleKey: function () { return permRoleKey(); },
     staffSignupLink: function () { return !!document.querySelector('#btnStaffSignup'); },
     pendingOfficers: function () { return officerList().filter(function (o) { return o.status === 'pending'; }).map(function (o) { return { id: o.id, name: o.name, role: o.role, loginId: o.loginId || '', by: o.by || '' }; }); },
-    openProof: function (id, per) { ui.ppPer = Number(per) || 1; showPhotoProof(id); return { per: ppPer(), sheets: document.querySelectorAll('#photoProof .pp-sheet').length, pages: document.querySelectorAll('#photoProof .pp-page').length }; },
+    openProof: function (id, per, orient) {
+      ui.ppPer = Number(per) || 1;
+      ui.ppOrient = orient === 'landscape' ? 'landscape' : 'portrait';
+      showPhotoProof(id);
+      return { per: ppPer(), orient: ppOrient(), sheets: document.querySelectorAll('#photoProof .pp-sheet').length, pages: document.querySelectorAll('#photoProof .pp-page').length,
+        land: document.querySelector('#photoProof').classList.contains('pp-land') };
+    },
     printPhoto: function () { return printPhotoProof(); },
     /* 인쇄 모드만 켜고 끄기 — PDF 검증용(@page A4 · print-photo 클래스) */
-    photoPrintMode: function (on) {
+    photoPrintMode: function (on, orient) {
       var rule = $('#printPageRule');
+      var land = orient === 'landscape';
       if (on) {
-        if (rule) rule.textContent = '@page{size:A4 portrait;margin:8mm}';
-        if (document.body && document.body.classList) document.body.classList.add('print-photo');
+        if (rule) rule.textContent = land ? '@page{size:A4 landscape;margin:8mm}' : '@page{size:A4 portrait;margin:8mm}';
+        if (document.body && document.body.classList) { document.body.classList.add('print-photo'); document.body.classList.toggle('print-photo-land', land); }
       } else {
         if (rule) rule.textContent = '';
-        if (document.body && document.body.classList) document.body.classList.remove('print-photo');
+        if (document.body && document.body.classList) { document.body.classList.remove('print-photo'); document.body.classList.remove('print-photo-land'); }
       }
       return !!on;
     },
     photoProofHTML: function (id) {
       var a = findApp(id); if (!a) return '';
-      return ppSheetsHTML(a, photosForApp(a), ppPer());
+      return ppSheetsHTML(a, photoProofList(a), ppPer());
     },
     photoProofState: function (id) {
       var a = findApp(id); if (!a) return null;
-      var list = photosForApp(a);
-      return { per: ppPer(), photos: list.length, sheets: Math.ceil(list.length / ppPer()),
+      var all = photosForApp(a);
+      var list = photoProofList(a, all);
+      return { per: ppPer(), orient: ppOrient(), photos: list.length, allPhotos: all.length, sheets: Math.ceil(list.length / ppPer()),
         domSheets: document.querySelectorAll('#photoProof .pp-sheet').length,
         domPages: document.querySelectorAll('#photoProof .pp-page').length,
-        perClass: (document.querySelector('#photoProof .pp-sheet') || {}).className || '' };
+        perClass: (document.querySelector('#photoProof .pp-sheet') || {}).className || '',
+        land: !!document.querySelector('#photoProof.pp-land') };
     },
     photoCount: function () { return photoStore().length; },
     photoPurge: function () {
@@ -28856,8 +28892,8 @@
     photoProof: function (id, phId) {
       var a = findApp(id);
       if (!a) return null;
-      var list = photosForApp(a);
-      if (phId) list = list.filter(function (ph) { return ph.id === phId; });
+      var all = photosForApp(a);
+      var list = phId ? all.filter(function (ph) { return ph.id === phId; }) : photoProofList(a, all);
       return { n: list.length, names: list.map(function (ph) { return photoFileName(a, ph); }),
         html: list.map(function (ph) { return photoProofPageHTML(a, ph); }).join('') };
     },
