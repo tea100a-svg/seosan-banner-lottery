@@ -269,3 +269,19 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 7. **건드리지 않은 것** — 라이브 `lottery_state` 공용 DB(읽기 전용, version 변경 없음) · r164 규칙(`DRAW_BACKFILL_REV 3`) · 엑셀 시드(`EXCEL_SEED_REV 9`) · 기존 게시대 번호·좌표.
 
 검증: `python3 verify_r165.py` (로컬 17/17). 캐시 버스터·정적 개소수 표기, `RAW_PLACES`·`PLACE_META`·`WORK_ORDER_SEQ`·지도 링크(P82), Chromium(공용 서버 동기화 OFF)에서 게시대 82장·P82 고잠교차로(부석면·화·5면·서산-123·주소·위치설명·시연점유 0)·기존 P52/P53/P55/P81 번호 유지, status.html 목록에 고잠교차로 표시, index.html 110개소 표기, 콘솔 오류 0, 공용 DB version 변경 없음.
+
+---
+
+## r166 개정 (2026-12-25) — 게첨사진 Supabase Storage 분리 (`posting-photos` 버킷)
+
+게첨사진을 `lottery_state` JSONB 의 base64(data URL) 안에 넣으면 state 가 수 MB 로 커져 공용 서버 PATCH(`🔄 공용 서버 동기화 중… · v72`)가 멈추는 문제가 있어, 사진 파일은 **Supabase Storage 버킷 `posting-photos`** 에 올리고 `db.photos` 에는 가벼운 메타데이터만 남깁니다.
+
+1. **Storage 버킷 `posting-photos`** — 공개 읽기(public) · 파일 1개 최대 256KB · `image/jpeg/png/webp`. 설정 SQL: [`docs/supabase-storage-setup-r166.sql`](docs/supabase-storage-setup-r166.sql) (Supabase SQL Editor 1회 실행 — 버킷 + storage.objects 정책 read/insert/update/delete).
+2. **업로드 (`assets/app.js`)** — `handlePhotoFiles()` 가 Canvas 로 장변 1280px·JPEG(≤240KB) 압축한 사진을 `POST /storage/v1/object/posting-photos/<게첨주>/<게시대-동>/<시각-랜덤>.jpg` 로 올리고(3장씩 병렬), `db.photos` 에는 `{ id, week, pid, dong, url, path, bytes, w, h, quality, name, at, uploadedAt, expiresAt }` 만 저장합니다. `data`(base64) 는 넣지 않습니다. 10장마다·마지막에 한 번만 `save()` 해 `lottery_state` PATCH 횟수를 줄였습니다.
+3. **조회·표시** — `photoDataOf(ph)` 가 `url`(Storage 공개 URL) → 옛 `data`(base64) → 시연 `svg` 순으로 돌려줘 보관함·미리보기·마이페이지·게첨 확인서 인쇄가 모두 같은 그림으로 동작합니다. 공개 URL: `/storage/v1/object/public/posting-photos/<path>`.
+4. **다운로드·ZIP** — Storage 사진은 원본 JPEG 바이트를 그대로 내려받고(`downloadPhoto`), ZIP 도 fetch 한 JPEG 바이트를 그대로 넣습니다(Canvas 변환 없음). 옛 base64·시연 샘플 경로는 종전과 같습니다.
+5. **삭제** — `deletePhoto()` 가 기록을 지우기 전에 `DELETE /storage/v1/object/posting-photos/<path>` 로 Storage 파일도 함께 삭제합니다(기존 base64·시연 샘플은 기록만).
+6. **기존 base64 레코드 호환** — `data` 가 있는 옛 사진, `svg` 시연 샘플은 그대로 표시·다운로드·ZIP 됩니다.
+7. **캐시 버스터** `20261225r166` (전 페이지 33개).
+
+검증: `python3 verify_r166.py` (로컬 — Storage 응답 목으로 업로드·조회·ZIP·삭제·호환 전 과정 확인; 실서버 공용 DB 읽기 전용 회귀 포함).

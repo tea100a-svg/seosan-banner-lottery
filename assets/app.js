@@ -13453,8 +13453,10 @@
      7-9. 현장 게첨사진 — 게시대 '동' 단위 등록 → 접수번호별 자동 매칭 · 다운로드 · 인쇄
      (2026-11-23 김재봉 님 지시 "실무자가 게첨사진 올리고 접수자는 접수번호별로
       사진 인쇄하거나 다운 받을수 있으면 좋겠다. 게첨사진은 게시대 동 단위로 올릴께.")
-     · db.photos 원소: { id, week(게첨 주 시작일), pid, dong('A'… · ''=동 미지정·1면),
-                         at, by, name, data(DataURL), w, h, sample }
+     · db.photos 원소(r166): { id, week(게첨 주 시작일), pid, dong('A'… · ''=동 미지정·1면),
+                         at, by, name, url, path, bytes, w, h, quality, uploadedAt, expiresAt }
+       — 사진 파일은 Supabase Storage 버킷 posting-photos 에 있고, db 에는 가벼운 메타데이터만 둔다.
+       — r162 이전 base64 레코드는 data(DataURL), 시연 샘플은 svg 를 그대로 호환한다.
      · 매칭: 접수의 배정(assignedPlaces[].slot)에서 동 글자를 뽑아 사진의 dong 과 비교한다.
        한쪽이 ''(동 미지정)이면 그 게시대의 사진과 모두 연결한다.
      ══════════════════════════════════════════════════════════════════════ */
@@ -13462,6 +13464,14 @@
      240KB 를 넘으면 품질을 0.82 → 0.74 → 0.66 → 0.58 → 0.50 순으로 낮춰 무료 1GB 에도 오래 보관되게 한다. */
   var PHOTO_MAX_SIDE = 1280, PHOTO_QUALITY = 0.82, PHOTO_MAX_BYTES = 240 * 1024;
   var PHOTO_QUALITY_STEPS = [0.82, 0.74, 0.66, 0.58, 0.50];
+  /* ── r166 · 게첨사진 Supabase Storage 분리 ──────────────────────────────
+     · 업로드 사진은 base64(DataURL) 로 lottery_state 에 넣지 않고 Storage 버킷 posting-photos 에 올린다.
+     · db.photos 원소에는 메타데이터 { id, week, pid, dong, url, path, bytes, w, h, name, at, uploadedAt, expiresAt … } 만 남긴다.
+     · 기존 base64(data) 레코드와 시연용 SVG(svg) 레코드는 photoDataOf() 가 그대로 돌려줘 호환한다.
+     · 버킷 설정 SQL: docs/supabase-storage-setup-r166.sql */
+  var SB_PHOTO_BUCKET = 'posting-photos';
+  var PHOTO_UPLOAD_CONCURRENCY = 3;
+  var PHOTO_UPLOAD_SAVE_EVERY = 10;
   /* ── 게첨사진 3개월(90일) 회원 노출 · 협회 보관함 (r162 개정) ──
      · 회원사 화면(마이페이지·게첨 확인서)에는 등록일(게첨일) 기준 최근 3개월(90일) 이내 사진만 보인다.
      · 90일이 지난 사진은 삭제하지 않고 협회직원 전용 보관함(admin-photos.html)에 계속 보관한다.
@@ -13618,10 +13628,86 @@
     var A = String(awardLetter || ''), P = String(photoLetter || '');
     return A === P || P === '' || A === '';
   }
-  /* 사진 실데이터 — 업로드본은 data(DataURL), 시연 샘플은 저장 없이 그때그때 합성한다 */
+  /* r166 — 게첨사진은 Supabase Storage 버킷 posting-photos 에 저장한다.
+     · 공개 조회 URL: SB_URL + /storage/v1/object/public/posting-photos/<path>
+     · 업로드     : POST SB_URL + /storage/v1/object/posting-photos/<path>  (apikey·Authorization 헤더)
+     · 삭제       : DELETE SB_URL + /storage/v1/object/posting-photos/<path> */
+  function photoStoragePathEnc(path) {
+    return String(path || '').replace(/^\/+/, '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  }
+  function photoStorageUrl(path) {
+    var p = photoStoragePathEnc(path);
+    return p ? SB_URL + '/storage/v1/object/public/' + SB_PHOTO_BUCKET + '/' + p : '';
+  }
+  function photoStorageUploadUrl(path) {
+    return SB_URL + '/storage/v1/object/' + SB_PHOTO_BUCKET + '/' + photoStoragePathEnc(path);
+  }
+  function photoStorageDeleteUrl(path) {
+    return SB_URL + '/storage/v1/object/' + SB_PHOTO_BUCKET + '/' + photoStoragePathEnc(path);
+  }
+  function photoUrlOf(ph) {
+    if (!ph) return '';
+    if (ph.url) return String(ph.url);
+    if (ph.path) return photoStorageUrl(ph.path);
+    return '';
+  }
+  function photoIsStorage(ph) { return !!(ph && (ph.path || /\/storage\/v1\/object\//.test(String(ph.url || '')))); }
+  /* Storage 에 올릴 경로 — 게첨주/게시대-동/시각-랜덤.jpg (한글 없이, 폴더 단위 정리 쉬움) */
+  function photoStoragePathFor(week, pid, dong, ext) {
+    var d = new Date();
+    var rand = Math.random().toString(36).slice(2, 8);
+    var p = String(pid || 'board') + (String(dong || '') ? '-' + String(dong) : '');
+    return weekStartOf(week) + '/' + p.replace(/[^A-Za-z0-9_-]/g, '') + '/' + d.getTime() + '-' + rand + '.' + (ext || 'jpg');
+  }
+  function photoDataUrlBlob(dataUrl, mime) {
+    var u8 = photoDataUrlBytes(dataUrl);
+    return new Blob([u8], { type: mime || 'image/jpeg' });
+  }
+  function photoStorageUpload(path, dataUrl) {
+    return new Promise(function (resolve) {
+      try {
+        var body = photoDataUrlBlob(dataUrl, 'image/jpeg');
+        fetch(photoStorageUploadUrl(path), {
+          method: 'POST',
+          headers: sbHeaders({ 'Content-Type': 'image/jpeg', 'x-upsert': 'true', 'cache-control': '3600' }),
+          body: body
+        }).then(function (res) {
+          return res.text().then(function (txt) {
+            var data = null;
+            try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+            resolve({ ok: res.ok, status: res.status, data: data });
+          });
+        }, function (err) { resolve({ ok: false, status: 0, error: String(err) }); });
+      } catch (e) { resolve({ ok: false, status: 0, error: String(e) }); }
+    });
+  }
+  function photoStorageDelete(path) {
+    return new Promise(function (resolve) {
+      try {
+        fetch(photoStorageDeleteUrl(path), { method: 'DELETE', headers: sbHeaders({}) }).then(function (res) {
+          return res.text().then(function (txt) {
+            var data = null;
+            try { data = txt ? JSON.parse(txt) : null; } catch (e2) { data = null; }
+            resolve({ ok: res.ok, status: res.status, data: data });
+          });
+        }, function (err) { resolve({ ok: false, status: 0, error: String(err) }); });
+      } catch (e) { resolve({ ok: false, status: 0, error: String(e) }); }
+    });
+  }
+  function photoFetchArrayBuffer(url, cb) {
+    try {
+      fetch(url, { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) { cb(null, res.status); return; }
+        res.arrayBuffer().then(function (buf) { cb(new Uint8Array(buf), res.status); }, function () { cb(null, 0); });
+      }, function () { cb(null, 0); });
+    } catch (e) { cb(null, 0); }
+  }
+  /* 사진 실데이터 — r166 Storage 사진은 url, 옛 업로드본은 data(DataURL), 시연 샘플은 저장 없이 그때그때 합성한다 */
   function photoDataOf(ph) {
     if (!ph) return '';
     if (ph.data) return ph.data;
+    var u = photoUrlOf(ph);
+    if (u) return u;
     var o = ph.svg || {};
     return samplePhotoSvg({ place: o.place || '', dong: o.dong || '', text: o.text || '', at: o.at || ph.at || '', seed: o.seed || 1 });
   }
@@ -13629,7 +13715,9 @@
     return { id: ph.id, week: weekStartOf(ph.week), pid: ph.pid, dong: String(ph.dong || ''), at: ph.at || '', by: ph.by || '',
       uploadedAt: ph.uploadedAt || ph.at || '', expiresAt: photoExpireISO(ph), daysLeft: photoDaysLeft(ph),
       archived: photoArchived(ph), bytes: photoBytesOf(ph), quality: Number(ph.quality) || 0,
-      name: ph.name || '', w: ph.w || 0, h: ph.h || 0, sample: !!ph.sample, size: String(photoDataOf(ph) || '').length,
+      name: ph.name || '', w: ph.w || 0, h: ph.h || 0, sample: !!ph.sample,
+      url: photoUrlOf(ph), path: ph.path || '', storage: photoIsStorage(ph),
+      size: String(photoDataOf(ph) || '').length,
       head: String(photoDataOf(ph) || '').slice(0, 40) };
   }
   /* r162 — 기본은 회원 노출 가능한 최근 3개월(90일) 사진만. opts.includeArchived 로 보관함까지 본다. */
@@ -13792,15 +13880,22 @@
   function addPhotoRecord(o) {
     o = o || {};
     var at = o.at || nowStamp();
+    var path = String(o.path || '');
+    var url = String(o.url || '') || (path ? photoStorageUrl(path) : '');
     var ph = {
       id: photoNextId(), week: weekStartOf(o.week || photoWeekOf()), pid: o.pid || ui.photoPid,
       dong: String(o.dong == null ? ui.photoDong : o.dong), at: at, uploadedAt: o.uploadedAt || at, by: o.by || photoByLabel(),
-      name: o.name || '게첨사진.png', data: o.data || '', w: o.w || 0, h: o.h || 0, sample: !!o.sample,
-      bytes: o.bytes || photoDataUrlByteLength(o.data || ''), quality: Number(o.quality) || 0,
+      name: o.name || '게첨사진.png', w: o.w || 0, h: o.h || 0, sample: !!o.sample,
+      bytes: o.bytes || (o.data ? photoDataUrlByteLength(o.data) : 0), quality: Number(o.quality) || 0,
       expiresAt: o.expiresAt || photoExpireISO({ at: at })
     };
+    /* r166 — Storage 로 올린 사진은 data(base64) 를 db 에 넣지 않고 url·path 메타데이터만 남긴다.
+       옛 호출(photoAdd({data}))은 종전처럼 data 를 저장한다(호환). */
+    if (path) ph.path = path;
+    if (url) ph.url = url;
+    if (o.data && !path && !url) ph.data = o.data;
     photoStore().push(ph);
-    save();
+    if (!o.deferSave) save();
     return ph;
   }
   function readAndScalePhoto(file, cb) {
@@ -13843,19 +13938,57 @@
     if (!photoCanEdit()) { toast('게첨사진 등록은 협회직원·마스터만 할 수 있습니다.', true); return; }
     var arr = Array.prototype.slice.call(files || []), imgs = arr.filter(function (f) { return /^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || ''); });
     if (!imgs.length) { toast('사진 파일(PNG·JPG)을 선택해 주세요.', true); return; }
-    var wk = photoWeekOf(), pid = targetPid || ui.photoPid, L = (targetDong != null) ? targetDong : ui.photoDong, n = 0, left = imgs.length;
+    var wk = photoWeekOf(), pid = targetPid || ui.photoPid, L = (targetDong != null) ? targetDong : ui.photoDong;
     if (targetPid) { ui.photoPid = targetPid; ui.photoDong = L; }
-    imgs.forEach(function (f) {
-      readAndScalePhoto(f, function (data, w, h, bytes, quality) {
-        if (data) { addPhotoRecord({ week: wk, pid: pid, dong: L, data: data, w: w, h: h, bytes: bytes, quality: quality, name: f.name || '게첨사진.jpg' }); n += 1; }
-        left -= 1;
-        if (!left) {
-          renderPhotoPanel();
-          var p = boardById(pid);
-          toast(n + '장의 게첨사진을 등록했습니다 — ' + (p ? p.name : '') + ' ' + photoDongLabel(pid, L) + ' (장변 1280px·JPEG 자동 압축 저장)');
-        }
-      });
-    });
+    /* r166 — 사진은 Canvas 로 장변 1280px·JPEG 압축(240KB 이하) 후 Supabase Storage posting-photos 로 올리고,
+       db.photos 에는 가벼운 메타데이터(url·path·bytes·w·h…)만 남긴다. 여러 장은 3장씩 나눠 올리고
+       저장(PATCH)은 10장마다·마지막에 한 번만 해 lottery_state PATCH 를 줄인다. */
+    var total = imgs.length, next = 0, active = 0, done = 0, okN = 0, failN = 0, firstErr = '', savedSince = 0, finished = false;
+    var msgEl = $('#photoMsg');
+    if (msgEl) msgEl.textContent = '⏳ Storage 업로드 준비 중… 0 / ' + total + '장';
+    function progress() {
+      if (!msgEl) return;
+      msgEl.textContent = (done < total) ? ('⏳ Storage 업로드 중… ' + done + ' / ' + total + '장') : '';
+    }
+    function finish() {
+      if (finished) return; finished = true;
+      progress();
+      if (okN > 0) { save(); renderPhotoPanel(); }
+      if (!okN) { toast('게첨사진 업로드 실패 — ' + (firstErr || 'Storage 오류'), true); return; }
+      var p = boardById(pid);
+      var tail = failN ? (' · 실패 ' + failN + '장: ' + firstErr) : '';
+      toast(okN + '장의 게첨사진을 등록했습니다 — ' + (p ? p.name : '') + ' ' + photoDongLabel(pid, L) +
+        ' (Storage 저장 · 장변 1280px·JPEG 자동 압축)' + tail, failN > 0);
+    }
+    function pump() {
+      while (active < PHOTO_UPLOAD_CONCURRENCY && next < total) {
+        (function (f) {
+          active += 1;
+          readAndScalePhoto(f, function (data, w, h, bytes, quality) {
+            if (!data) {
+              failN += 1; firstErr = firstErr || ('사진 읽기 실패' + (f && f.name ? ': ' + f.name : ''));
+              done += 1; active -= 1; progress(); pump(); return;
+            }
+            var path = photoStoragePathFor(wk, pid, L, 'jpg');
+            photoStorageUpload(path, data).then(function (res) {
+              if (res && res.ok) {
+                addPhotoRecord({ week: wk, pid: pid, dong: L, path: path, url: photoStorageUrl(path), w: w, h: h,
+                  bytes: bytes, quality: quality, name: f.name || '게첨사진.jpg', deferSave: true });
+                okN += 1; savedSince += 1;
+                if (savedSince >= PHOTO_UPLOAD_SAVE_EVERY) { save(); savedSince = 0; }
+              } else {
+                failN += 1;
+                firstErr = firstErr || (res && res.data && (res.data.message || res.data.error)) || ('Storage HTTP ' + (res ? res.status : '?'));
+              }
+              done += 1; active -= 1; progress(); pump();
+            });
+          });
+        })(imgs[next++]);
+      }
+      if (done >= total && active === 0) finish();
+    }
+    progress();
+    pump();
   }
   function addSamplePhotos() {
     if (!photoCanEdit()) { toast('게첨사진 등록은 협회직원·마스터만 할 수 있습니다.', true); return; }
@@ -13881,9 +14014,24 @@
     var store = photoStore(), i = -1;
     store.forEach(function (x, k) { if (x.id === id) i = k; });
     if (i < 0) return;
-    store.splice(i, 1);
-    save(); renderPhotoPanel();
-    toast('게첨사진을 삭제했습니다.');
+    var ph = store[i];
+    function removeLocal(msg, isErr) {
+      var idx = -1;
+      photoStore().forEach(function (x, k) { if (x.id === id) idx = k; });
+      if (idx >= 0) photoStore().splice(idx, 1);
+      save(); renderPhotoPanel();
+      toast(msg, !!isErr);
+    }
+    /* r166 — Storage 사진은 Storage 파일도 함께 삭제한다(기존 base64·시연 샘플은 기록만 삭제). */
+    if (ph && ph.path && !ph.sample) {
+      photoStorageDelete(ph.path).then(function (r) {
+        if (r && r.ok) removeLocal('게첨사진을 삭제했습니다 (Storage 파일 포함).');
+        else removeLocal('게첨사진 기록은 삭제했습니다. Storage 파일은 삭제하지 못했습니다' +
+          (r && r.status ? ' (HTTP ' + r.status + ')' : '') + '.', true);
+      });
+    } else {
+      removeLocal('게첨사진을 삭제했습니다.');
+    }
   }
   function previewPhoto(id) {
     var ph = null;
@@ -13907,7 +14055,9 @@
   }
   function photoPngOf(ph, cb) {
     var done = false;
+    var src = photoDataOf(ph);
     var img = new Image();
+    if (/^https?:/i.test(src)) { try { img.crossOrigin = 'anonymous'; } catch (eC) { } }
     img.onload = function () {
       if (done) return; done = true;
       try {
@@ -13922,7 +14072,7 @@
       } catch (e) { cb(photoDataOf(ph), ph.w || 900, ph.h || 600); }
     };
     img.onerror = function () { if (done) return; done = true; cb(photoDataOf(ph), ph.w || 900, ph.h || 600); };
-    img.src = photoDataOf(ph);
+    img.src = src;
   }
   function downloadDataUrl(url, name) {
     var a = document.createElement('a');
@@ -13968,6 +14118,23 @@
     var ph = null;
     photoStore().forEach(function (x) { if (x.id === phId) ph = x; });
     if (!ph) { toast('사진을 찾을 수 없습니다.', true); return; }
+    if (photoIsStorage(ph)) {
+      /* r166 — Storage 사진은 원본 JPEG 를 그대로 내려받는다 */
+      var sname = (a ? photoFileName(a, ph) : photoZipEntryName(ph, {}, 'jpg')).replace(/\.png$/i, '.jpg');
+      photoFetchArrayBuffer(photoUrlOf(ph), function (bytes) {
+        if (bytes && bytes.length) {
+          downloadBlobFile(new Blob([bytes], { type: 'image/jpeg' }), sname);
+          toast('게첨사진을 내려받았습니다 — ' + sname);
+        } else {
+          var name2 = a ? photoFileName(a, ph) : photoZipEntryName(ph, {}, 'png');
+          photoPngOf(ph, function (url) {
+            downloadDataUrl(url, name2);
+            toast('게첨사진을 내려받았습니다 — ' + name2);
+          });
+        }
+      });
+      return;
+    }
     var name = a ? photoFileName(a, ph) : photoZipEntryName(ph, {}, 'png');
     photoPngOf(ph, function (url) {
       downloadDataUrl(url, name);
@@ -14365,6 +14532,7 @@
     if (/^data:image\/jpeg/i.test(d)) { cb(d); return; }
     var done = false;
     var img = new Image();
+    if (/^https?:/i.test(d)) { try { img.crossOrigin = 'anonymous'; } catch (eC) { } }
     img.onload = function () {
       if (done) return; done = true;
       try {
@@ -14458,6 +14626,15 @@
       if (i >= list.length) { finish(); return; }
       var ph = list[i];
       if ($('#zipSummary')) $('#zipSummary').textContent = '⏳ ZIP 만드는 중… ' + (i + 1) + ' / ' + list.length + '장';
+      if (photoIsStorage(ph)) {
+        /* r166 — Storage 사진은 원본 JPEG 바이트를 그대로 ZIP 에 넣는다 */
+        photoFetchArrayBuffer(photoUrlOf(ph), function (bytes) {
+          if (bytes && bytes.length) entries.push({ name: photoZipEntryName(ph, used, 'jpg'), bytes: bytes });
+          i += 1;
+          setTimeout(step, 0);
+        });
+        return;
+      }
       photoJpegDataUrlOf(ph, function (dataUrl) {
         var ext = /^data:image\/jpeg/i.test(dataUrl) ? 'jpg' : (/^data:image\/png/i.test(dataUrl) ? 'png' : 'svg');
         entries.push({ name: photoZipEntryName(ph, used, ext), bytes: photoDataUrlBytes(dataUrl) });
@@ -28585,6 +28762,8 @@
     /* 게첨사진 보관기간 3개월(90일) — r162: 삭제하지 않고 회원 노출만 제한(보관함 행) · 검증용 훅 */
     photoRetainDays: function () { return PHOTO_RETAIN_DAYS; },
     photoQuality: function () { return { maxSide: PHOTO_MAX_SIDE, quality: PHOTO_QUALITY, maxBytes: PHOTO_MAX_BYTES, steps: PHOTO_QUALITY_STEPS.slice() }; },
+    photoStorage: function () { return { bucket: SB_PHOTO_BUCKET, publicBase: SB_URL + '/storage/v1/object/public/' + SB_PHOTO_BUCKET + '/',
+      uploadBase: SB_URL + '/storage/v1/object/' + SB_PHOTO_BUCKET + '/', concurrency: PHOTO_UPLOAD_CONCURRENCY }; },
     photoArchived: function (id) { var ph = null; photoStore().forEach(function (x) { if (x.id === id) ph = x; }); return ph ? photoArchived(ph) : null; },
     photoArchiveList: function () { return photoArchiveList().map(photoMeta); },
     photoArchiveCount: function () { return photoArchiveList().length; },
