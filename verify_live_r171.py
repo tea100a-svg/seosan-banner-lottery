@@ -160,7 +160,7 @@ def main():
                 route.continue_()
             else:
                 blocked.append(route.request.method + ' ' + route.request.url.split('?')[0])
-                route.abort()
+                route.fulfill(status=200, content_type='application/json', body='[]')   # 서버로 보내지 않고 브라우저에서만 응답
         ctx.route(re.compile(r'/rest/v1/'), guard)
         errs = []
         pg = ctx.new_page()

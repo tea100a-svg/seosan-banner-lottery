@@ -391,4 +391,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 3. **게시위치 별도 역순** — r170 `ui.locRev` 하나를 `ui.locAppRev`(광고건 목록 · `data-locapprev`)과 `ui.locRowRev`(설치지역 코스 행·인쇄 · `data-locrowrev`) 두 독립 토글로 분리. 칩 `광고건 [↕ 정순][↕ 역순]` · `설치지역 [↕ 정순][↕ 역순]`. `style.css` `.loc-rev-grp`/`.loc-rev-lbl`.
 4. **캐시 버스터** `20261225r171` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 191).
 
-검증: `python3 verify_r171.py` 로컬 **56/56 PASS** · `python3 verify_live_r171.py` 라이브 **18/18 PASS** — `docs/releases-r171.md` 참고.
+검증: `python3 verify_r171.py` 로컬 **56/56 PASS** · `python3 verify_live_r171.py` 라이브 **29/29 PASS** — `docs/releases-r171.md` 참고.
