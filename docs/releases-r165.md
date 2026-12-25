@@ -30,3 +30,9 @@
 ## 검증 (`verify_r165.py`, 로컬 17/17)
 - 정적: 캐시 버스터 33페이지 · 구버전 0 · RAW_PLACES/PLACE_META/WORK_ORDER_SEQ/지도 링크(P82, 좌표) · 정적 개소수 표기(구 표기 0).
 - Chromium(공용 서버 동기화 OFF): 게시대 82장(P52 다음 P82, P53~P81 그대로) · 고잠교차로(부석면·화·5면·서산-123·주소·위치설명·시연점유 0·고장 아님) · status.html 펼침 목록에 고잠교차로 표시·부석면 (6) · index.html 110개소 · 콘솔 오류 0 · 공용 DB version 변경 없음.
+
+## 라이브 검증 (`verify_live_r165.py`, 8/8 PASS · 2026-12-25)
+- `https://tea100a-svg.github.io/seosan-banner-lottery/status.html?v=20261225r165`
+  - 라이브 게시대 82장 · P82 고잠교차로(부석면·화·5면·서산-123·서산시 부석면 마룡리 277-13·마룡리입구 고잠교차로·시연점유 0) · P52 부석정류소앞 · P53 부석중학교 그대로.
+  - 110개소 · 일반 78개소 표기 · 펼침 목록에 고잠교차로 표시 · 부석면 (6) · 콘솔 오류 0 · index.html 110개소 표기.
+  - Supabase 동기화 연결됨 · 공용 DB version **71 유지**(읽기 전용, 로드 전후 동일 · excelSeedRev 9 · drawBackfillRev 3 · roundStart 2027-01-04).
