@@ -1540,8 +1540,7 @@
 
   /* ── 회원 (시연용) — 로그인하면 1단계 입력 자동 작성 · 마이페이지 접수 필터 ──────
      · type: direct = 일반업체(직접 신청) / agency = 옥외광고대행사(대행 신청)
-     · 회원 정보: 구분 · 업체명 · 대표자/담당자 · 연락처 · 사업자번호 · 이메일 · 옥외광고업 등록번호
-     · 가산점은 회원 직책이 아니라 **직책자가 대상(시한임박·회원사)에 부여**합니다 — 회원에 자동 가산이 붙지 않습니다. */
+     · 회원 정보: 구분 · 업체명 · 대표자/담당자 · 연락처 · 사업자번호 · 이메일 · 옥외광고업 등록번호 */
   var SEED_MEMBERS = [
     { id: 'M-1001', loginId: 'hatsal', pw: '1234', type: 'direct',
       company: '햇살농원', owner: '김정수', phone: phoneOf(0),
@@ -1556,50 +1555,50 @@
     /* ── 협회 관리자 직책자 7명 (2026-11-23 김재봉 님 지시 — 샘플회원에 관리자 추가)
        · OFFICERS(시연 임원 명단)와 같은 인물·업체. 로그인하면 관리자 화면 권한이 그대로 적용됩니다.
        · roleKey: 지부장=chief · 수석부지부장=senior · 사무국장=office · 협회직원=staff|field(2026-11-30 통합)
-                   감사1=audit1 · 감사2=audit2 / grantCap = 가산점 부여 한도(%)
+                   감사1=audit1 · 감사2=audit2
        · eventApprover: 행사심사위원(5명) 여부 */
     { id: 'M-2001', loginId: 'chief', pw: '1234', type: 'agency', admin: true, roleKey: 'chief', roleLabel: '지부장',
-      grantCap: 5, eventApprover: true, company: '서산광고기획(가상)', owner: '김서산', phone: '010-3000-0001',
+      eventApprover: true, company: '서산광고기획(가상)', owner: '김서산', phone: '010-3000-0001',
       biz: '301-11-10001', email: 'chief@seosan.kr', oade: '제 2016-4530186-08-5-00101 호' },
     { id: 'M-2002', loginId: 'senior', pw: '1234', type: 'agency', admin: true, roleKey: 'senior', roleLabel: '수석부지부장',
-      grantCap: 3, eventApprover: true, company: '해미애드(가상)', owner: '박해미', phone: '010-3000-0002',
+      eventApprover: true, company: '해미애드(가상)', owner: '박해미', phone: '010-3000-0002',
       biz: '301-12-10002', email: 'senior@seosan.kr', oade: '제 2017-4530186-08-5-00102 호' },
     { id: 'M-2003', loginId: 'office', pw: '1234', type: 'agency', admin: true, roleKey: 'office', roleLabel: '사무국장',
-      grantCap: 0, eventApprover: true, company: '부춘인쇄(가상)', owner: '이부춘', phone: '010-3000-0003',
+      eventApprover: true, company: '부춘인쇄(가상)', owner: '이부춘', phone: '010-3000-0003',
       biz: '301-13-10003', email: 'office@seosan.kr', oade: '제 2018-4530186-08-5-00103 호' },
     { id: 'M-2004', loginId: 'staff', pw: '1234', type: 'agency', admin: true, roleKey: 'staff', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: true, company: '석남디자인(가상)', owner: '한은지', phone: '010-3000-0004',
+      eventApprover: true, company: '석남디자인(가상)', owner: '한은지', phone: '010-3000-0004',
       biz: '301-14-10004', email: 'staff@seosan.kr', oade: '제 2019-4530186-08-5-00104 호' },
     { id: 'M-2005', loginId: 'field', pw: '1234', type: 'agency', admin: true, roleKey: 'field', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '수석현수막(가상)', owner: '최수석', phone: '010-3000-0005',
+      eventApprover: false, company: '수석현수막(가상)', owner: '최수석', phone: '010-3000-0005',
       biz: '301-15-10005', email: 'field@seosan.kr', oade: '제 2020-4530186-08-5-00105 호' },
     { id: 'M-2006', loginId: 'audit1', pw: '1234', type: 'agency', admin: true, roleKey: 'audit1', roleLabel: '감사',
-      grantCap: 0, eventApprover: false, company: '대산애드(가상)', owner: '홍대산', phone: '010-3000-0006',
+      eventApprover: false, company: '대산애드(가상)', owner: '홍대산', phone: '010-3000-0006',
       biz: '301-16-10006', email: 'audit1@seosan.kr', oade: '제 2021-4530186-08-5-00106 호' },
     { id: 'M-2007', loginId: 'audit2', pw: '1234', type: 'agency', admin: true, roleKey: 'audit2', roleLabel: '감사',
-      grantCap: 0, eventApprover: false, company: '팔봉기획(가상)', owner: '윤팔봉', phone: '010-3000-0007',
+      eventApprover: false, company: '팔봉기획(가상)', owner: '윤팔봉', phone: '010-3000-0007',
       biz: '301-17-10007', email: 'audit2@seosan.kr', oade: '제 2022-4530186-08-5-00107 호' },
     /* ── 협회 직원 6명 추가 (2026-11-30 김재봉 님 지시) — 사무실무·현장실무 구분 없이 '협회직원' 한 직책
        · 로그인 화면 '개인별 바로 로그인'에서 한은지·최수석과 함께 개인 단위로 골라 들어간다.
        · 아이디는 기존 그대로(staff2~staff4 · field2~field4) / 비밀번호 모두 1234 — 직책은 모두 협회직원.
        · id는 M-2014~M-2019 — M-2008~M-2013은 2026-11-24 '임의직원 6명'으로 이미 쓰고 있어 겹치지 않게 뒤 번호를 붙였습니다. */
     { id: 'M-2014', loginId: 'staff2', pw: '1234', type: 'staff', isStaff: true, admin: true, roleKey: 'staff', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '서산시지부 사무국(직원)', owner: '박지민', phone: '010-3100-0014',
+      eventApprover: false, company: '서산시지부 사무국(직원)', owner: '박지민', phone: '010-3100-0014',
       biz: '', email: 'staff2@seosan.kr', oade: '' },
     { id: 'M-2015', loginId: 'staff3', pw: '1234', type: 'staff', isStaff: true, admin: true, roleKey: 'staff', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '서산시지부 사무국(직원)', owner: '이수진', phone: '010-3100-0015',
+      eventApprover: false, company: '서산시지부 사무국(직원)', owner: '이수진', phone: '010-3100-0015',
       biz: '', email: 'staff3@seosan.kr', oade: '' },
     { id: 'M-2016', loginId: 'staff4', pw: '1234', type: 'staff', isStaff: true, admin: true, roleKey: 'staff', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '서산시지부 사무국(직원)', owner: '정민호', phone: '010-3100-0016',
+      eventApprover: false, company: '서산시지부 사무국(직원)', owner: '정민호', phone: '010-3100-0016',
       biz: '', email: 'staff4@seosan.kr', oade: '' },
     { id: 'M-2017', loginId: 'field2', pw: '1234', type: 'staff', isStaff: true, admin: true, roleKey: 'field', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '서산시지부 현장팀(직원)', owner: '강태현', phone: '010-3100-0017',
+      eventApprover: false, company: '서산시지부 현장팀(직원)', owner: '강태현', phone: '010-3100-0017',
       biz: '', email: 'field2@seosan.kr', oade: '' },
     { id: 'M-2018', loginId: 'field3', pw: '1234', type: 'staff', isStaff: true, admin: true, roleKey: 'field', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '서산시지부 현장팀(직원)', owner: '오세훈', phone: '010-3100-0018',
+      eventApprover: false, company: '서산시지부 현장팀(직원)', owner: '오세훈', phone: '010-3100-0018',
       biz: '', email: 'field3@seosan.kr', oade: '' },
     { id: 'M-2019', loginId: 'field4', pw: '1234', type: 'staff', isStaff: true, admin: true, roleKey: 'field', roleLabel: '협회직원',
-      grantCap: 5, eventApprover: false, company: '서산시지부 현장팀(직원)', owner: '임동혁', phone: '010-3100-0019',
+      eventApprover: false, company: '서산시지부 현장팀(직원)', owner: '임동혁', phone: '010-3100-0019',
       biz: '', email: 'field4@seosan.kr', oade: '' },
     /* ── 시연용 광고대행사 10곳 (2026-11-22 김재봉 님 지시) ─────────────────
        · 재봉기획 포함 10곳. 위 3곳(재봉기획·서산애드컴·해미미디어랩)은 5건 이상
@@ -1709,159 +1708,17 @@
   function isAgencyMember(m) { return !!m && m.type === 'agency'; }
   function isLargeAgency(m) { return !!m && LARGE_AGENCY_IDS.indexOf(m.id) >= 0; }
 
-  /* ── 추첨 가산점 — 직책자가 시한임박 현수막·협회 등록 회원사에 부여 ──────────
-     (김재봉 님 지시 2026-11-22 "가산점은 직책자한테 부여가 아니고 직책자가
-      시한임박현수막 회원사에 부여하는거야") → 접수자 본인의 직책으로 자동 가산하지 않습니다.
-     · 시한임박 현수막 · 협회 등록 회원사의 기본 가산은 **0%**(가중치 1.00배)입니다.
-     · 직책자는 자기 권한 한도 안에서 대상에 가산점을 부여하고,
-       부여 내역(직책·성명·%·시각)을 대상에 기록해 감사 로그에 남깁니다.
-         지부장 최대 +5% · 수석부지부장 +3% · 협회직원 +5%
-         (사무국장·감사·일반 회원은 부여 불가. 마스터는 지부장과 같은 5% 한도)
-     · 추첨 가중치 = 1.00 + 시한임박 부여 % + 협회 등록 회원사 부여 % */
-  var GRANT_LIMIT = [
-    { k: 'super', label: '마스터', limit: 5, memo: '시스템 관리자 — 지부장과 같은 한도' },
-    { k: 'chief', label: '지부장', limit: 5, memo: '시한임박·회원사 가산 최대 +5%' },
-    { k: 'senior', label: '수석부지부장', limit: 3, memo: '최대 +3%' },
-    { k: 'staff', label: '협회직원', limit: 5, memo: '최대 +5% (현장·사무 통합)' },
-    { k: 'office', label: '사무국장', limit: 0, memo: '부여 권한 없음' },
-    { k: 'audit1', label: '감사1', limit: 0, memo: '부여 권한 없음' },
-    { k: 'audit2', label: '감사2', limit: 0, memo: '부여 권한 없음' }
-  ];
-  function grantLimitMeta(k) {
-    var key = String(k == null ? '' : k);
-    /* 2026-11-30 통합 — 옛 'field'(현장실무원)·사무실무원 저장값은 협회직원(staff) 한도로 읽는다 */
-    if (key === 'field' || key === 'proxy_field' || key === 'proxy_office' || key === 'proxy_staff') key = 'staff';
-    for (var i = 0; i < GRANT_LIMIT.length; i++) { if (GRANT_LIMIT[i].k === key) return GRANT_LIMIT[i]; }
-    return { k: key, label: key || '권한 없음', limit: 0, memo: '부여 권한 없음' };
-  }
-  /* ── 직책별 가산점 부여 한도 — 최고권한(지부장·마스터)이 0~10%에서 조정해 저장
-     (2026-11-23 김재봉 님 지시 "가산점부여자에게 최고권한이 부여점수 변경하게 바꿔줘")
-     · db.bonusCaps = { chief: 5, senior: 3, staff: 5 } (기본값 · 2026-11-30 현장·사무 → 협회직원 통합)
-     · 사무국장·감사는 부여 권한이 없으므로 한도 대상이 아니다(항상 0%). */
-  var BONUS_CAP_MIN = 0, BONUS_CAP_MAX = 10;
-  var BONUS_CAP_KEYS = ['chief', 'senior', 'staff'];
-  var BONUS_CAP_DEFAULT = { chief: 5, senior: 3, staff: 5 };
-  function bonusCaps() {
-    var out = {}, src = (db && db.bonusCaps && typeof db.bonusCaps === 'object') ? db.bonusCaps : {};
-    BONUS_CAP_KEYS.forEach(function (k) {
-      var v = Number(src[k]);
-      out[k] = isFinite(v) && String(src[k] || '').length ? Math.max(BONUS_CAP_MIN, Math.min(BONUS_CAP_MAX, Math.round(v))) : BONUS_CAP_DEFAULT[k];
-    });
-    return out;
-  }
-  function bonusCapTotal() {
-    var c = bonusCaps(), n = 0;
-    BONUS_CAP_KEYS.forEach(function (k) { n += c[k]; });
-    return n;
-  }
-  function bonusCapOf(k) {
-    var key = String(k == null ? '' : k);
-    if (key === 'super') key = 'chief';      /* 마스터는 지부장과 같은 한도 */
-    var caps = bonusCaps();
-    return caps[key] != null ? caps[key] : 0;
-  }
-  function grantLimitOf(k) { return bonusCapOf(k); }
-  /* 한도 변경 권한 — **마스터 한 명만** (지부장은 부여만, 한도 변경 불가) */
-  function canEditBonusCaps() {
-    return currentAccessRole() === 'super';
-  }
-  function setBonusCap(role, pct) {
-    var k = String(role || '');
-    if (BONUS_CAP_KEYS.indexOf(k) < 0) { toast('조정할 수 없는 직책입니다.', true); return null; }
-    if (!canEditBonusCaps()) {
-      toast('가산점 부여 한도는 마스터만 바꿀 수 있습니다. 현재 접속: ' + accessRoleLabel(), true);
-      return null;
-    }
-    var raw = String(pct == null ? '' : pct).replace('%', '').trim();
-    var v = Math.round(Number(raw));
-    if (raw === '' || !isFinite(v)) { toast('0~10% 사이 숫자를 입력해 주세요.', true); return null; }
-    var clamped = Math.max(BONUS_CAP_MIN, Math.min(BONUS_CAP_MAX, v));
-    if (!db.bonusCaps || typeof db.bonusCaps !== 'object') db.bonusCaps = bonusCaps();
-    var before = bonusCapOf(k);
-    db.bonusCaps[k] = clamped;
+  /* 협회 등록 회원사 지정 — 회원 등급(광고대행사) 중 협회에 등록된 회원사 표시 (r169) */
+  function setAssocMember(id, on) {
+    if (!isTotalManager()) { toast('협회 등록 회원사 지정은 마스터만 할 수 있습니다.', true); return null; }
+    var m = memberById(id);
+    if (!m) return null;
+    m.assocMember = !!on;
+    if (m.assocMember && !m.isStaff && m.type !== 'staff') m.type = 'assoc';
+    else if (!m.assocMember && m.type === 'assoc') m.type = 'agency';
+    audit('회원', '협회 등록 회원사 지정 ' + m.company + ' — ' + (m.assocMember ? '등록' : '해제') + ' [' + accessRoleLabel() + ']');
     save();
-    return { k: k, label: grantLimitMeta(k).label, before: before, limit: clamped, clamped: clamped !== v };
-  }
-  /* 여러 직책을 한 번에 저장하고 감사 로그에 한 줄로 남긴다 */
-  function saveBonusCaps(changes) {
-    if (!canEditBonusCaps()) {
-      toast('가산점 부여 한도는 마스터만 바꿀 수 있습니다. 현재 접속: ' + accessRoleLabel(), true);
-      return null;
-    }
-    var out = [], bad = false;
-    (changes || []).forEach(function (c) {
-      var r = setBonusCap(c.k, c.pct);
-      if (!r) { bad = true; return; }
-      if (r.before !== r.limit) out.push(r);
-    });
-    if (out.length) {
-      audit('권한', '가산점 부여 한도 변경 — ' + out.map(function (r) {
-        return r.label + ' ' + r.before + '% → ' + r.limit + '%';
-      }).join(' · ') + ' (변경자 ' + accessDisplay().label + ')');
-      save();
-    }
-    renderGrantPanel(); renderAssocPanel(); renderUrgentGrantPanel(); renderBonusCapPanel();
-    if (out.length) {
-      toast('가산점 부여 한도를 바꿨습니다 — ' + out.map(function (r) { return r.label + ' ' + r.limit + '%'; }).join(' · ') +
-        ' · 부여 패널과 상한 검증에 바로 반영됩니다.');
-    } else if (!bad) {
-      toast('바뀐 한도가 없습니다.');
-    }
-    return out;
-  }
-  /* 한도 설정 패널 — 최고권한만 수정, 다른 직책은 읽기 전용 */
-  function renderBonusCapPanel() {
-    if (!has('bonusCapTable')) return;
-    var caps = bonusCaps(), editable = canEditBonusCaps();
-    if ($('#bonusCapInfo')) {
-      $('#bonusCapInfo').textContent = '부여자 ' + BONUS_CAP_KEYS.length + '인 합산 최대 +' + bonusCapTotal() + '% · ' +
-        (editable ? '최고권한 — 한도를 바꿀 수 있습니다' : '읽기 전용 (' + accessRoleLabel() + ')');
-    }
-    if ($('#bonusCapLock')) {
-      $('#bonusCapLock').classList.toggle('hidden', editable);
-      $('#bonusCapLock').textContent = '가산점 부여 한도는 마스터만 바꿀 수 있습니다. 현재 접속: ' +
-        accessRoleLabel() + ' — 지금 설정된 한도를 확인만 하실 수 있습니다.';
-    }
-    var box = $('#bonusCapTable');
-    if (!box) return;
-    box.innerHTML = '<table><thead><tr><th>직책 (부여자)</th><th style="text-align:right">현재 한도</th>' +
-      '<th style="text-align:right">변경 (0~10%)</th><th>비고</th></tr></thead><tbody>' +
-      BONUS_CAP_KEYS.map(function (k) {
-        var meta = grantLimitMeta(k);
-        return '<tr><td><span class="co">' + esc(meta.label) + '</span>' +
-          '<span class="sm">' + esc(meta.memo || '') + '</span></td>' +
-          '<td class="mono" style="text-align:right"><b>+' + caps[k] + '%</b>' +
-          '<span class="sm" id="bcNow_' + k + '">' + (caps[k] ? '' : '부여 불가') + '</span></td>' +
-          '<td style="text-align:right;white-space:nowrap">' +
-          '<input class="input sm bc-input" id="bc_' + k + '" type="number" min="' + BONUS_CAP_MIN + '" max="' + BONUS_CAP_MAX +
-          '" step="1" value="' + caps[k] + '" style="max-width:88px" data-bonuscap="' + k + '" aria-label="' + esc(meta.label) + ' 부여 한도"' +
-          (editable ? '' : ' disabled') + '> <span class="sm">%</span></td>' +
-          '<td class="sm">' + (caps[k] >= BONUS_CAP_MAX ? '최대(10%)' : (caps[k] === 0 ? '부여 불가로 설정' : '한도 내 부여')) + '</td></tr>';
-      }).join('') + '</tbody></table>' +
-      '<div class="off-actions" style="margin-top:10px">' +
-      '<button class="btn primary" id="btnBonusCapSave" type="button"' + (editable ? '' : ' disabled') + '>한도 저장</button>' +
-      '<button class="btn" id="btnBonusCapReset" type="button"' + (editable ? '' : ' disabled') + '>기본값으로 (5·3·5)</button>' +
-      '<span class="hint-txt" style="margin:0">바꾸면 <b>시한임박 가산점</b>·<b>회원사 가산점</b>의 선택지와 상한 검증·합산 안내가 곧바로 새 한도로 바뀌고 감사 로그에 남습니다. 사무국장·감사는 부여 권한이 없어 대상이 아닙니다.</span></div>';
-  }
-  function saveBonusCapsFromForm() {
-    var changes = BONUS_CAP_KEYS.map(function (k) {
-      var el = $('#bc_' + k);
-      return { k: k, pct: el ? el.value : bonusCapOf(k) };
-    });
-    return saveBonusCaps(changes);
-  }
-  function resetBonusCaps() {
-    return saveBonusCaps(BONUS_CAP_KEYS.map(function (k) { return { k: k, pct: BONUS_CAP_DEFAULT[k] }; }));
-  }
-  /* 지금 접속 권한으로 가산점을 부여할 수 있는가 — 승인 완료된 직책자 또는 마스터
-     + 권한 매트릭스의 **가산점부여** 행에서 권한해제된 직책은 부여할 수 없다 (2026-11-23 김재봉 님 지시) */
-  function isBonusManagerNow() {
-    if (ui.roleLoginPriority && currentMember()) {
-      var m = currentMember();
-      if (m.admin || memberTeamsOf(m).indexOf('bonus') >= 0) return true;
-    }
-    var r = currentAccessRole();
-    return r === 'bonus' || r === 'super';
+    return { id: m.id, company: m.company, assocMember: !!m.assocMember };
   }
   /* 2026-11-30 김재봉 님 지시 — 사무실무원·현장실무원을 '협회직원' 한 직책으로 통합.
      저장값(staff · field · proxy_office · proxy_field)은 모두 proxy_staff로 읽는다(하위 호환). */
@@ -1879,264 +1736,6 @@
     var nm = d.name ? String(d.name) : '';
     if (!nm || nm === '마스터' || nm === '미임명') return proxyStaffLabel();
     return (d.label || proxyStaffLabel()) + ' ' + nm;
-  }
-  function canGrantBonus() {
-    if (ui.roleLoginPriority && currentMember()) {
-      return memberTeamsOf(currentMember()).indexOf('bonus') >= 0;
-    }
-    return currentAccessRole() === 'bonus' && !!accessOfficer();
-  }
-  function myGrantLimit() { return canGrantBonus() ? 5 : 0; }
-  function myGrantLimitLabel() { return canGrantBonus() ? accessRoleLabel() + ' 최대 +' + myGrantLimit() + '%' : '없음 (가산점관리팀 전용)'; }
-  function myGrantWho() {
-    var who = accessDisplay();
-    return { role: who.role, label: who.label, name: who.name };
-  }
-  /* 부여 요청 % 검증 — 권한 없음·한도 초과는 거부합니다(초과분을 잘라 주지 않음). */
-  function checkGrantPct(pct) {
-    if (!canGrantBonus()) {
-      toast('가산점 부여 권한이 없습니다 — 가산점관리팀만 기한임박 가산점을 부여할 수 있습니다. 현재 접속 권한: ' + accessRoleLabel(), true);
-      return { ok: false, reason: 'no-authority', limit: 0 };
-    }
-    var lim = myGrantLimit();
-    var p = Math.round(Number(String(pct == null ? 0 : pct).replace('%', '').trim()));
-    if (!isFinite(p) || p < 0) p = 0;
-    if (p > lim) {
-      toast('부여 한도를 넘었습니다 — ' + accessRoleLabel() + josa(accessRoleLabel(), '은는') + ' 최대 ' + lim + '%까지 부여할 수 있습니다.', true);
-      return { ok: false, reason: 'over-limit', limit: lim };
-    }
-    return { ok: true, pct: p, limit: lim };
-  }
-  /* 부여자 배지 — '지부장 김서산 +5%' */
-  function grantBadgeHTML(g) {
-    if (!g) return '<span class="badge b-gray"><i></i>미부여 0%</span>';
-    return '<span class="badge b-purple"><i></i>' + esc(g.label || '') + ' ' + esc(g.name || '') + ' +' + g.pct + '%</span>' +
-      (g.at ? '<span class="sm"> ' + esc(g.at) + '</span>' : '');
-  }
-  /* 부여 내역 정규화 — {pct, role, label, name, at} */
-  function grantRecOf(g) {
-    if (!g) return null;
-    var pct = Math.round(Number(g.pct));
-    if (!isFinite(pct) || pct <= 0) return null;
-    return { pct: pct, role: String(g.role || ''), label: String(g.label || grantLimitMeta(g.role).label),
-      name: String(g.name || ''), at: String(g.at || '') };
-  }
-  function grantOptionsHTML(cur, limit) {
-    var out = '';
-    for (var p = 0; p <= limit; p++) out += '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + p + '%</option>';
-    return out;
-  }
-
-  /* ── 가산점은 **부여자별로 따로** 쌓고 마지막에 합산합니다 (김재봉 님 지시 2026-11-22
-     "가산점을 부여자 각각 최대 권한까지 부여 총종 합산되도록 변경") ─────────────────
-     · 대상(접수 건·회원사) 하나에 부여자마다 자기 직책 한도까지 각각 부여합니다.
-         지부장 +5% · 수석부지부장 +3% · 협회직원 +5%  →  최대 합산 +13%
-     · 같은 부여자(같은 직책)가 다시 부여하면 **그 부여자의 몫만** 바꾸고, 다른 부여자의
-       몫은 그대로 둡니다(덮어쓰지 않음). 해제도 자기 몫만 빠집니다.
-     · 자료 구조: [{ pct, role, label, name, at }, ...] — 부여자(직책)당 1항목
-     · 추첨 가중치 = 1.00 + (시한임박 합산 % + 회원사 합산 %) / 100 */
-  function grantListOf(v) {
-    var out = [];
-    if (Array.isArray(v)) {
-      v.forEach(function (g) { var r = grantRecOf(g); if (r) out.push(r); });
-    } else {
-      var one = grantRecOf(v);
-      if (one) out.push(one);
-    }
-    return out;
-  }
-  /* 같은 부여자(직책)의 항목 위치 — 없으면 -1 */
-  function grantIndexOf(list, role) {
-    var key = String(role == null ? '' : role);
-    for (var i = 0; i < (list || []).length; i++) { if (String(list[i].role || '') === key) return i; }
-    return -1;
-  }
-  function grantSumPct(list) {
-    return (list || []).reduce(function (s, g) { return s + (Math.round(Number(g && g.pct)) || 0); }, 0);
-  }
-  /* 부여자별 칩 — '지부장 김서산 +5%' '수석부지부장 박해미 +3%' */
-  function grantChipsHTML(list) {
-    if (!list || !list.length) return '<span class="badge b-gray"><i></i>미부여 0%</span>';
-    return list.map(function (g) {
-      return '<span class="badge b-purple" title="부여 시각 ' + esc(g.at || '기록 없음') + '"><i></i>' +
-        esc(g.label || '') + ' ' + esc(g.name || '') + ' +' + g.pct + '%</span>';
-    }).join(' ');
-  }
-  /* 최종 합산 배지 — '합계 +8%' */
-  function grantSumHTML(list) {
-    var n = (list || []).length, sum = grantSumPct(list);
-    if (!n) return '<span class="sm">합계 0% (미부여)</span>';
-    return '<span class="badge b-amber"><i></i>합계 +' + sum + '%' + (n > 1 ? ' · ' + n + '명' : '') + '</span>';
-  }
-  /* 합산 결과 하나로 묶은 기록 — 옛 단일 구조(urgentGrant·assocGrant)를 읽던 곳·API 호환용 */
-  function grantSummaryOf(list) {
-    var n = (list || []).length;
-    if (!n) return null;
-    var sum = grantSumPct(list), last = list[n - 1];
-    return { pct: sum, role: n === 1 ? list[0].role : 'multi',
-      label: n === 1 ? list[0].label : '합산',
-      name: n === 1 ? list[0].name : list.map(function (g) { return g.label + ' ' + g.name; }).join(' · '),
-      at: last.at || '', count: n, grants: list.slice() };
-  }
-  /* 감사 로그에 함께 남길 부여자 내역 */
-  function grantWhoTxt(list) {
-    if (!list || !list.length) return ' · 부여자 없음';
-    return ' · 부여자: ' + list.map(function (g) { return g.label + ' ' + g.name + ' +' + g.pct + '%'; }).join(', ');
-  }
-
-  /* ── 시한임박 현수막 가산점 — 접수 1건에 직책자가 각자 부여 ──────────────── */
-  function urgentGrantsOf(a) {
-    if (!a) return [];
-    return grantListOf(Array.isArray(a.urgentGrants) ? a.urgentGrants : a.urgentGrant);
-  }
-  function urgentGrantPctOf(a) { return grantSumPct(urgentGrantsOf(a)); }
-  function urgentGrantOf(a) { return grantSummaryOf(urgentGrantsOf(a)); }
-  function setUrgentGrant(id, pct) {
-    var a = findApp(id);
-    if (!a) return null;
-    var chk = checkGrantPct(pct);
-    if (!chk.ok) return null;
-    var who = myGrantWho();
-    var list = urgentGrantsOf(a);
-    var idx = grantIndexOf(list, who.role);
-    var before = grantSumPct(list);
-    if (chk.pct <= 0) {
-      if (idx >= 0) list.splice(idx, 1);
-      a.urgentGrants = list; delete a.urgentGrant;
-      var after = grantSumPct(list);
-      audit('가산점', a.id + ' ' + a.company + ' 시한임박 가산점 — ' + who.label + ' ' + who.name +
-        ' 몫 해제(내 몫 0%) · 합산 +' + before + '% → +' + after + '%' + grantWhoTxt(list));
-      save(); renderAdmin();
-      toast(a.company + ' 시한임박 가산점에서 ' + who.label + ' 몫을 해제했습니다 — 부여자 ' + list.length + '명 합산 +' + after + '%.');
-      return { id: a.id, pct: 0, total: after, grants: list.slice(), grant: grantSummaryOf(list), limit: chk.limit };
-    }
-    var rec = { pct: chk.pct, role: who.role, label: who.label, name: who.name, at: nowStamp() };
-    if (idx >= 0) list[idx] = rec; else list.push(rec);
-    a.urgentGrants = list; delete a.urgentGrant;
-    var sum = grantSumPct(list);
-    audit('가산점', a.id + ' ' + a.company + ' 시한임박 가산점 +' + chk.pct + '% 부여 — ' + who.label + ' ' + who.name +
-      ' (한도 ' + chk.limit + '%) · 합산 +' + sum + '%' + grantWhoTxt(list));
-    save(); renderAdmin();
-    toast(a.company + ' 시한임박 가산점 +' + chk.pct + '%를 부여했습니다 (' + who.label + ' ' + who.name + ' · 한도 ' + chk.limit +
-      '%) — 부여자 ' + list.length + '명 합산 +' + sum + '%.');
-    return { id: a.id, pct: chk.pct, total: sum, grants: list.slice(), grant: grantSummaryOf(list), limit: chk.limit };
-  }
-  /* 시한임박 부여 대상 — 문구에 행사 날짜가 있고 인정 범위(차차주) 안에 드는 접수 */
-  function urgentCandidateList() {
-    return db.apps.filter(function (a) {
-      if (a.round !== ROUND.id) return false;
-      if (a.status === '반려' || a.status === '취소') return false;
-      return urgentStateOf(a).urgent;
-    }).sort(function (x, y) { return (urgentStateOf(x).days || 0) - (urgentStateOf(y).days || 0); });
-  }
-  function renderUrgentGrantPanel() {
-    if (!has('urgentGrantTable')) return;
-    var list = urgentCandidateList();
-    var lim = myGrantLimit();
-    var withinN = list.filter(function (a) { return urgentStateOf(a).within; }).length;
-    var grantedN = list.filter(function (a) { return urgentGrantsOf(a).length > 0 && urgentStateOf(a).within; }).length;
-    var giverN = {};
-    list.forEach(function (a) { urgentGrantsOf(a).forEach(function (g) { giverN[g.role] = 1; }); });
-    if ($('#urgentGrantInfo')) $('#urgentGrantInfo').textContent =
-      '시한임박 감지 ' + list.length + '건 · 인정 범위(차차주까지) ' + withinN + '건 · 가산 부여 ' + grantedN + '건 (부여자 ' +
-      Object.keys(giverN).length + '명 · 부여자별 몫을 최종 합산) · 현재 부여 한도 ' +
-      (canGrantBonus() ? accessRoleLabel() + ' 최대 ' + lim + '%' : '없음 (부여 권한 없음)');
-    var box = $('#urgentGrantTable');
-    if (!box) return;
-    if (!list.length) {
-      box.innerHTML = '<div class="empty">' + IC.check + '<div>문구에 행사 날짜가 있는 접수가 없습니다.</div></div>';
-      return;
-    }
-    box.innerHTML = '<table><thead><tr><th>접수 · 문구</th><th>행사일</th><th>인정 범위</th>' +
-      '<th>부여자별 부여 내역 → 최종 합산</th><th>내 몫 (직책 한도)</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
-      list.map(function (a, i) {
-        var u = urgentStateOf(a), gs = urgentGrantsOf(a);
-        var mine = grantIndexOf(gs, currentAccessRole());
-        var myPct = mine >= 0 ? gs[mine].pct : 0;
-        return '<tr><td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(a.id) + ' · ' + esc(a.text) + '</span></td>' +
-          '<td class="sm">' + esc(u.date) + '<span class="sm">' + (u.days === 0 ? '게첨 시작일' : '게첨 ' + u.days + '일 전') + '</span></td>' +
-          '<td>' + (u.within ? '<span class="badge b-green"><i></i>차차주 이내</span>' : '<span class="badge b-gray"><i></i>차차주 이후</span>') + '</td>' +
-          '<td style="max-width:300px">' + (u.within
-            ? '<div>' + grantSumChipHTML(gs, '부여 내역 없음') + '</div><div style="margin-top:5px">' + grantSumHTML(gs) +
-              ' <span class="sm">가중치 ' + drawWeightOf(a).toFixed(2) + '배</span></div>'
-            : '<span class="sm">— (대상 아님)</span>') + '</td>' +
-          '<td>' + (u.within
-            ? (canGrantBonus() && lim ? '<select class="input sm" id="urgSel' + i + '" aria-label="내 시한임박 가산점 퍼센트">' + grantOptionsHTML(myPct, Math.max(lim, myPct)) + '</select>' +
-                ' <span class="sm">' + esc(accessRoleLabel()) + ' 최대 ' + lim + '%</span>'
-              : '<span class="sm">' + myPct + '% (권한 없음)</span>')
-            : '<span class="sm">— (대상 아님)</span>') + '</td>' +
-          '<td style="text-align:right;white-space:nowrap">' + (u.within
-            ? (canGrantBonus() ? '<button class="btn sm primary" type="button" data-urgentgrant="' + esc(a.id) + '" data-urgentidx="' + i + '">내 몫 부여</button>' +
-              (myPct > 0 ? ' <button class="btn sm ghost" type="button" data-urgentgrant="' + esc(a.id) + '" data-urgentpct="0">내 몫 해제</button>' : '')
-              : '<span class="sm">부여 권한 없음</span>')
-            : '<span class="sm">차차주 이후 — 대상 아님</span>') + '</td></tr>';
-      }).join('') + '</tbody></table>';
-  }
-
-  /* ── 협회 등록 회원사 가산점 — 직책자가 회원사에 각자 부여 → 최종 합산 ────── */
-  /* ── 회원 추천 가산점 고정 설정 (마스터 전용 · 2026-11-24 김재봉 님 지시) ── */
-  var ASSOC_FIXED_DEFAULT = 5;
-  function assocFixedPct() {
-    var v = Number(db && db.assocBonusPct);
-    if (db && db.assocBonusPct !== undefined && db.assocBonusPct !== null && String(db.assocBonusPct) !== '' && isFinite(v)) {
-      return Math.max(0, Math.min(20, Math.round(v)));
-    }
-    return ASSOC_FIXED_DEFAULT;
-  }
-  function setAssocFixedPct(pct) {
-    if (!isBonusManagerNow()) { toast('회원 추천 고정 가산점은 가산점관리팀·마스터만 변경할 수 있습니다.', true); return null; }
-    var raw = String(pct == null ? '' : pct).replace('%', '').trim();
-    var v = Math.round(Number(raw));
-    if (raw === '' || !isFinite(v) || v < 0 || v > 20) { toast('0~20% 사이 숫자를 입력해 주세요.', true); return null; }
-    var before = assocFixedPct();
-    db.assocBonusPct = v;
-    audit('가산점', '회원 추천 가산점 고정 설정 변경 — +' + before + '% → +' + v + '% (' + accessRoleLabel() + ')');
-    save();
-    renderAssocFixedPanel();
-    renderAssocPanel();
-    toast('회원 추천 고정 가산점을 +' + v + '%로 저장했습니다. 협회 등록 회원사 전체에 자동 적용됩니다.');
-    return v;
-  }
-  function renderAssocFixedPanel() {
-    var box = $('#assocFixedBox');
-    if (!box) return;
-    var cur = assocFixedPct();
-    var canEdit = isBonusManagerNow();
-    var cnt = assocMemberList().length;
-    if ($('#assocFixedInfo')) {
-      $('#assocFixedInfo').textContent = '현재 고정 +' + cur + '% · 협회 등록 회원사 ' + cnt + '곳 일괄 적용 · ' + (canEdit ? accessRoleLabel() + ' 수정 가능' : '읽기 전용');
-    }
-    box.innerHTML =
-      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #d9e4f5;border-radius:12px;background:#f8fbff">' +
-        '<label for="assocFixedInput" style="font-weight:700">회원 추천 고정 가산점</label>' +
-        '<input class="input sm" type="number" id="assocFixedInput" min="0" max="20" value="' + cur + '"' + (canEdit ? '' : ' disabled') + ' style="width:84px;text-align:center"> <b>%</b>' +
-        '<button class="btn primary sm" id="btnAssocFixedSave" type="button"' + (canEdit ? '' : ' disabled') + '>💾 고정 가산점 저장</button>' +
-        '<button class="btn ghost sm" id="btnAssocFixedReset" type="button"' + (canEdit ? '' : ' disabled') + '>↺ 기본 ' + ASSOC_FIXED_DEFAULT + '% 복원</button>' +
-        '<span class="sm" style="color:var(--muted)">' + (canEdit ? '저장하면 협회 등록 회원사 전체에 +' + cur + '%가 자동 적용됩니다.' : '🔒 마스터만 변경할 수 있습니다.') + '</span>' +
-      '</div>';
-  }
-
-  function assocRawGrantsOf(m) {
-    if (!m) return [];
-    return grantListOf(Array.isArray(m.assocGrants) ? m.assocGrants : m.assocGrant);
-  }
-  function assocGrantsOf(m) { return (m && m.assocMember) ? assocRawGrantsOf(m) : []; }
-  function assocGrantOf(m) { return (m && m.assocMember) ? { pct: assocFixedPct(), role: 'super', label: '마스터 고정', name: '', at: '' } : null; }
-  function assocGrantPctOfMember(m) { return (m && m.assocMember) ? (assocFixedPct() / 100) : 0; }
-  function assocRateOfMember(m) { return assocGrantPctOfMember(m); }
-  function assocRateOfApp(a) { return assocRateOfMember(memberOfApp(a)); }
-  function assocMemberList() { return memberList().filter(function (m) { return !!m.assocMember; }); }
-  function setAssocMember(id, on) {
-    if (!isBonusManagerNow()) { toast('회원사 가산점 관리는 가산점관리팀(또는 마스터)만 수정할 수 있습니다.', true); return null; }
-    var m = memberById(id);
-    if (!m) return null;
-    m.assocMember = !!on;
-    if (m.assocMember && !m.isStaff && m.type !== 'staff') m.type = 'assoc';
-    else if (!m.assocMember && m.type === 'assoc') m.type = 'agency';
-    var pct = m.assocMember ? assocFixedPct() : 0;
-    audit('가산점', '협회 등록 회원사 지정 ' + m.company + ' — ' + (m.assocMember ? ('등록 (+' + pct + '% 고정 적용)') : '해제 (가산 0%)') + ' [' + accessRoleLabel() + ']');
-    save();
-    return { id: m.id, company: m.company, assocMember: !!m.assocMember, rate: assocRateOfMember(m), pct: pct, total: pct };
   }
   function renderMemberPendingPanel() {
     if (!has('memberPendingTable')) return;
@@ -2208,34 +1807,30 @@
   function renderAssocPanel() {
     if (!has('assocTable')) return;
     var list = memberList();
-    var fixed = assocFixedPct();
     /* 2026-11-30 — 협회 등록 회원사(37)와 미등록 대행사·일반광고주(42)를 나눠 보여 준다 */
     var reg = list.filter(function (m) { return !!m.assocMember; });
     var unreg = list.filter(function (m) { return !m.assocMember && !isProxyStaffKey(m.roleKey) && !m.admin; });
-    if ($('#assocInfo')) $('#assocInfo').textContent = reg.length + '곳 협회 등록 · 미등록 ' + unreg.length + '곳 · 고정 가산점 +' + fixed + '% (마스터 설정)';
+    if ($('#assocInfo')) $('#assocInfo').textContent = reg.length + '곳 협회 등록 · 미등록 ' + unreg.length + '곳';
     function rowOf(m, i) {
       var on = !!m.assocMember;
-      var pct = on ? fixed : 0;
-      var w = (1 + pct / 100).toFixed(2);
       return '<tr><td><span class="co">' + esc(m.company) + '</span><span class="sm">' + esc(m.loginId || m.id) +
           (m.receipts ? ' · 최근 1년 접수 ' + m.receipts + '건' : '') + '</span></td>' +
         '<td class="sm">' + esc(m.owner || '') + ' · ' + esc(memberTypeLabel(m)) + (m.gradeNote ? ' <span class="badge b-gray" style="font-size:10px">' + esc(m.gradeNote) + '</span>' : '') + '</td>' +
         '<td><label class="check" style="margin:0"><input type="checkbox" id="assocOn' + i + '"' + (on ? ' checked' : '') + ' aria-label="협회 등록 회원사"> <span>등록</span></label></td>' +
-        '<td>' + (on ? '<span class="badge b-green"><i></i>고정 +' + fixed + '%</span>' : '<span class="sm">미등록 (0%)</span>') + '</td>' +
-        '<td class="sm"><b>' + w + '배</b></td>' +
+        '<td>' + (on ? '<span class="badge b-green"><i></i>등록 회원사</span>' : '<span class="sm">미등록</span>') + '</td>' +
         '<td><button class="btn sm" type="button" data-assocsave="' + esc(m.id) + '" data-associdx="' + i + '">저장</button></td></tr>';
     }
     function headOf(txt) {
-      return '<tr><td colspan="6" style="background:var(--soft,#f3f5f8);font-weight:700;font-size:12.5px;color:var(--muted)">' + txt + '</td></tr>';
+      return '<tr><td colspan="5" style="background:var(--soft,#f3f5f8);font-weight:700;font-size:12.5px;color:var(--muted)">' + txt + '</td></tr>';
     }
     var body = '';
-    if (reg.length) body += headOf('✅ 협회 등록 회원사 ' + reg.length + '곳 — 추첨 가산점 고정 +' + fixed + '%');
+    if (reg.length) body += headOf('✅ 협회 등록 회원사 ' + reg.length + '곳');
     reg.forEach(function (m, i) { body += rowOf(m, i); });
-    if (unreg.length) body += headOf('📇 미등록 대행사·일반광고주 ' + unreg.length + '곳 — 최근 1년 접수 이력 보유 (가산점 없음)');
+    if (unreg.length) body += headOf('📇 미등록 대행사·일반광고주 ' + unreg.length + '곳 — 최근 1년 접수 이력 보유');
     unreg.forEach(function (m, i) { body += rowOf(m, reg.length + i); });
     $('#assocTable').innerHTML = '<table><thead><tr><th>업체·단체</th><th>대표·구분</th><th>협회 등록</th>' +
-      '<th>추천 가산점 (고정)</th><th>추첨 가중치</th><th>처리</th></tr></thead><tbody>' +
-      (body || '<tr><td colspan="6" class="sm" style="text-align:center;padding:18px">등록된 회원사가 없습니다.</td></tr>') +
+      '<th>등록 상태</th><th>처리</th></tr></thead><tbody>' +
+      (body || '<tr><td colspan="5" class="sm" style="text-align:center;padding:18px">등록된 회원사가 없습니다.</td></tr>') +
       '</tbody></table>';
   }
   function saveAssocRow(id, idx) {
@@ -2244,10 +1839,9 @@
     if (!r) return null;
     renderAssocPanel();
     renderMemberGradesPanel();
-    renderAssocFixedPanel();
     renderDesigBatch();
     renderReportPanel(); renderAdmin();
-    toast(r.company + ' — 협회 등록 ' + (r.assocMember ? '지정 (+' + assocFixedPct() + '% 고정)' : '해제'));
+    toast(r.company + ' — 협회 등록 ' + (r.assocMember ? '지정' : '해제'));
     return r;
   }
 
@@ -2311,7 +1905,7 @@
     if ($('#gradeKpis')) {
       $('#gradeKpis').innerHTML =
         '<div class="kpi"><span class="k">일반광고주</span><span class="v">' + counts.direct + '<em>명</em></span><span class="s">직접 신청 · 등록증 매번 첨부</span></div>' +
-        '<div class="kpi"><span class="k">광고대행사</span><span class="v">' + (counts.agency + counts.assoc) + '<em>곳</em></span><span class="s">대행 신청 · 등록증 가입 시 1회 유지 · 협회 등록 회원사는 추천 가산점 +' + assocFixedPct() + '%</span></div>' +
+        '<div class="kpi"><span class="k">광고대행사</span><span class="v">' + (counts.agency + counts.assoc) + '<em>곳</em></span><span class="s">대행 신청 · 등록증 가입 시 1회 유지 · 협회 등록 회원사 포함</span></div>' +
         '<div class="kpi"><span class="k">협회직원</span><span class="v">' + counts.staff + '<em>명</em></span><span class="s">사무국 · 현장 직원</span></div>';
     }
     var q = ($('#gradeSearch') ? String($('#gradeSearch').value || '').trim().toLowerCase() : '');
@@ -2376,13 +1970,13 @@
     var why = memberDeleteBlockReason(m);
     if (why) { toast(why + josa(why, '은는') + ' 삭제할 수 없습니다.', true); return null; }
     var name = m.company || m.loginId || m.id;
-    var msg = '회원을 삭제할까요?\u000a\u000a· 업체·단체명: ' + name + '\u000a· 아이디: ' + (m.loginId || m.id) + '\u000a· 등급: ' + memberTypeLabel(m) + '\u000a\u000a로그인 정보·회원 등급·가산점·추첨 가중치가 모두 지워집니다.\n이미 접수된 현수막 기록은 그대로 남고, 삭제한 회원은 되돌릴 수 없습니다.';
+    var msg = '회원을 삭제할까요?\u000a\u000a· 업체·단체명: ' + name + '\u000a· 아이디: ' + (m.loginId || m.id) + '\u000a· 등급: ' + memberTypeLabel(m) + '\u000a\u000a로그인 정보·회원 등급이 지워집니다.\n이미 접수된 현수막 기록은 그대로 남고, 삭제한 회원은 되돌릴 수 없습니다.';
     if (typeof window.confirm === 'function' && !window.confirm(msg)) return null;
     db.members = memberList().filter(function (x) { return x.id !== id; });
     if (!Array.isArray(db.deletedMemberIds)) db.deletedMemberIds = [];
     if (db.deletedMemberIds.indexOf(id) < 0) db.deletedMemberIds.push(id);
     if (db.session === id) db.session = null;
-    /* 행사승인팀·가산점 명단에 남은 이 회원 자리도 같이 지운다 */
+    /* 행사승인팀 명단에 남은 이 회원 자리도 같이 지운다 */
     if (Array.isArray(db.eventApprovers)) {
       db.eventApprovers = db.eventApprovers.filter(function (x) { return (x.memberId || x.id) !== id; });
     }
@@ -2392,8 +1986,6 @@
     renderMemberPendingPanel();
     renderAssocPanel();
     renderMemberAppointPanel();
-    renderGrantLimitPanel();
-    renderUrgentGrantPanel();
     renderAuth();
     toast(name + ' 회원을 삭제했습니다.');
     return true;
@@ -2415,7 +2007,6 @@
     { k: 'event',     label: '행사승인팀',     icon: '🎪', defQuota: 5, defNeed: 3, minQuota: 1, maxQuota: 20, step: 'event',     page: 'admin-official-review.html' },
     { k: 'official',  label: '2주공문승인팀', icon: '📋', defQuota: 3, defNeed: 2, minQuota: 1, maxQuota: 20, step: 'official',  page: 'admin-official-review.html' },
     { k: 'political', label: '정치행정승인팀', icon: '⚖️', defQuota: 3, defNeed: 2, minQuota: 1, maxQuota: 20, step: 'political', page: 'admin-official-review.html' },
-    { k: 'bonus',     label: '가산점관리팀',   icon: '🎖', defQuota: 3, defNeed: 1, minQuota: 1, maxQuota: 20, step: '',          page: 'admin-members.html' }
   ];
   function teamMeta(k) {
     for (var i = 0; i < APPROVAL_TEAMS.length; i++) { if (APPROVAL_TEAMS[i].k === k) return APPROVAL_TEAMS[i]; }
@@ -3798,15 +3389,11 @@
     applyOffAccess();
     applyRolePanels();
     try { renderRolesLock(); } catch (e) { }
-    renderUrgentGrantPanel();
     renderAssocPanel();
-    renderGrantPanel();
-    renderBonusCapPanel();
     renderRoleQuotaPanel();
     renderMemberAppointPanel();
     renderMemberGradesPanel();
     try { renderAdminPwPanel(); } catch (ePwR) { }   /* r161 — 직책을 바꾸면 초기화 권한 표시도 갱신 */
-    renderAssocFixedPanel();
     renderEventPanel();
     renderPolPanel();
     /* r139 — 직책을 바꾸면 시안 심사 목록이 통째로 비어 버리던 문제(옛 상태값 '심사중'으로 거르고 있었음).
@@ -6852,7 +6439,6 @@
       excelSeedRev: EXCEL_SEED_REV,
       drawBackfillRev: 0,        /* 임의 추첨 백필 세대 — 엑셀을 다시 적재하면 0 부터 다시 만든다 */
       eventApprovers: [],
-      bonusCaps: { chief: 5, senior: 3, staff: 5 },
       penalties: [],
       reclaimed: {},
       customPlaces: [],
@@ -7001,7 +6587,6 @@
       }].concat(pastWeekOfficialSeed()),
       seedVersion: 6,
       eventApprovers: seedEventApprovers(),
-      bonusCaps: { chief: 5, senior: 3, field: 3, staff: 2 },
       penalties: SEED_PENALTIES.map(function (p) { var o = {}; for (var k in p) { o[k] = p[k]; } return o; }),
       pwResetRequests: [],       /* r161 — 회원 비밀번호 재설정 요청(아이디+등록 이메일 확인) */
       reclaimed: { P59: 2, P21: 1 },
@@ -7738,19 +7323,10 @@
       db.seedVersion = 9;
       save();
     }
-    /* 시연 데이터 v10 (2026-11-25) — 회원 4등급, 가산점관리팀, 전 단계 실무원 대리결재 */
+    /* 시연 데이터 v10 (2026-11-25) — 회원 4등급, 전 단계 실무원 대리결재 */
     if (Number(db.seedVersion || 9) < 10) {
-      db.teamQuotas = db.teamQuotas || {};
-      db.teamNeeds = db.teamNeeds || {};
-      if (!db.teamQuotas.bonus) db.teamQuotas.bonus = 3;
-      if (!db.teamNeeds.bonus) db.teamNeeds.bonus = 1;
       (db.members || []).forEach(function (m) {
         if (m.assocMember && !m.isStaff && m.type !== 'staff') m.type = 'assoc';
-        if ((m.id === 'M-1001' || m.id === 'M-2008' || m.id === 'M-2011') && Array.isArray(m.teams) && m.teams.indexOf('bonus') < 0) {
-          m.teams.push('bonus');
-        } else if ((m.id === 'M-1001' || m.id === 'M-2008' || m.id === 'M-2011') && !Array.isArray(m.teams)) {
-          m.teams = ['bonus'];
-        }
       });
       db.seedVersion = 10;
       save();
@@ -10317,7 +9893,6 @@
     renderApplyWeek();
     renderPickUI();
     syncAppType();
-    renderUrgentHint();
     renderDedupHint();
     renderSmsBox();
     syncEventBox();
@@ -10577,7 +10152,6 @@
     if ($('#textCount')) $('#textCount').textContent = String(($('#applyText') ? $('#applyText').value : '').length);
     renderApply();
     try { renderDedupHint(); } catch (e) { }
-    try { renderUrgentHint(); } catch (e) { }
     refreshApplyFolds();
     /* ── 시안 파일 복원 (r134) ── */
     var fname = String(a.file || a.fileName || '');
@@ -12713,7 +12287,6 @@
       repeatGroupId: v.autoRepeat ? repeatGroupNew() : '', repeatWeek: v.autoRepeat ? 1 : 0,
       polStatus: v.polApp ? '심사중' : 'none', polApprovals: [],
       text: v.text, appliedAt: nowStamp(),
-      urgentGrants: [],
       start: v.start, days: v.days,
       file: ui.file ? ui.file.name : null, preview: ui.filePreview || null,
       /* 시안 저장 (r134) — 원본은 전용 저장 공간(IndexedDB), db.apps 에는 연결고리·파일명·경량 썸네일만 */
@@ -12730,7 +12303,6 @@
       (app.randomMode ? ('🎲 무작위 선택(' + (app.randomLabel || (app.randomPool.length + '개소')) + ' · 1지망과 같은 룰)')
         : (app.designatedOnly ? '위치지정(1지망 ' + pr1.length + '개소)' : '1지망 ' + pr1.length + ' · 2지망 ' + pr2.length + ' · 3지망 ' + pr3.length + '개소')) +
       (slotAssignTxt(app) ? ' · 세부 위치 지정 ' + slotAssignTxt(app) : ' · 세부 위치 위치 무관') +
-      (urgentStateOf(app).urgent ? ' · 임박 행사 감지(' + urgentStateOf(app).date + ', 가산 기본 0% — 직책자 부여 시 부여자별 몫 합산)' : '') +
       (app.eventApp ? ' · 행사 심사 신청(' + app.eventName + ' · ' + app.eventPeriod + ') — 권한자 5명 중 3명 이상 찬성 시 우선 배정, 미승인 시 일반 추첨 전환' : '') +
       (app.autoRepeat ? ' · 🔁 매주 자동반복접수 (종료 ' + app.repeatEnd + ' · 당첨 시 자동해제 · 미당첨 시 자동 재접수 · 후결제)' : '') +
       ' · ' + won(f.total));
@@ -17821,7 +17393,6 @@
       if (el) el.value = '';
     });
     if ($('#textCount')) $('#textCount').textContent = '0';
-    if ($('#urgentHint')) $('#urgentHint').classList.add('hidden');
     try { renderFilePreview(); } catch (e) { }
     try { renderLicName(); } catch (e) { }
     $$('#step1 .field.invalid').forEach(function (f) { f.classList.remove('invalid'); });
@@ -18348,7 +17919,7 @@
      · 왜 바꾸나: Math.random() 은 앞뒤 값으로 다음 값을 계산할 수 있어서, 추첨 시드를
        그걸로 만들면 결과를 미리 알아낼 수 있다. window.crypto.getRandomValues 는
        운영체제가 주는 암호학적 난수다. (아주 옛 브라우저에서만 Math.random 으로 물러난다)
-     · 명단 확인 도장: 추첨 직전 신청자 명단(접수번호·신청자·수량·가산점·지망 게시대)을
+     · 명단 확인 도장: 추첨 직전 신청자 명단(접수번호·신청자·수량·지망 게시대)을
        정해진 순서의 글자로 만들어 SHA-256 으로 찍는다. 추첨 뒤 명단이 바뀌면 도장이
        달라지므로 변조를 알아챌 수 있다.
      · crypto.subtle 은 https·localhost 에서만 열린다. 열리지 않는 곳에서도 값이 같도록
@@ -18449,19 +18020,18 @@
     try { return Promise.resolve(sha256HexSync(s)); } catch (e2) { return Promise.resolve(''); }
   }
   /* ── 명단 확인 도장 — 추첨 직전 신청자 명단을 한 줄씩 정규화한 글자 ──────────────────
-     · 한 줄 = 접수번호(추첨 전 대기번호) · 신청자 · 수량 · 가산점 가중치 · 1·2·3지망 게시대
+     · 한 줄 = 접수번호(추첨 전 대기번호) · 신청자 · 수량 · 1·2·3지망 게시대
      · 추첨으로 접수번호가 공식번호로 바뀌어도 같은 값이 남도록 a.waitId 를 먼저 쓴다.
-     · 가산점은 '추첨 기준 주'(baseWeek)로 계산해, 회차가 넘어가도 같은 값이 나오게 한다. */
-  function drawRosterText(pool, baseWeek) {
+     · r169 — v2 형식(접수번호·신청자·수량·지망 게시대). */
+  function drawRosterText(pool) {
     function clean(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
     var rows = (pool || []).map(function (a) {
-      var w = Math.max(0.05, Number(drawWeightOf(a, baseWeek)) || 1);
-      return [clean(a.waitId || a.id), clean(a.company), String(qtyOf(a)), w.toFixed(3),
+      return [clean(a.waitId || a.id), clean(a.company), String(qtyOf(a)),
         prioOf(a, 1).slice().sort().join('+'), prioOf(a, 2).slice().sort().join('+'),
         prioOf(a, 3).slice().sort().join('+')].join('\t');
     });
     rows.sort(function (p, q) { return p < q ? -1 : (p > q ? 1 : 0); });
-    return 'SBL-ROSTER-v1\n' + rows.join('\n');
+    return 'SBL-ROSTER-v2\n' + rows.join('\n');
   }
   function drawSealOf(pool, baseWeek) { return sha256Hex(drawRosterText(pool, baseWeek)); }
   /* 화면에 보여 줄 짧은 도장 — 앞 16자리를 8-8로 끊어 읽기 쉽게 (전체 값은 도장 칸에 따로 표시) */
@@ -18604,9 +18174,6 @@
       ['result', 'resultQty', 'resultPlaces', 'resultSlots'].forEach(function (f) {
         if (d[f] && Object.prototype.hasOwnProperty.call(d[f], oldId)) { d[f][newId] = d[f][oldId]; delete d[f][oldId]; }
       });
-      if (d.grants && Array.isArray(d.grants.detail)) {
-        d.grants.detail.forEach(function (g) { if (g && g.app === oldId) g.app = newId; });
-      }
     });
     (db.penalties || []).forEach(function (p) { if (p && p.sourceApp === oldId) p.sourceApp = newId; });
     (db.apps || []).forEach(function (x) {
@@ -18665,15 +18232,6 @@
       }
       return a;
     }
-    /* 가중치 추첨 순서 — 직책 가산점(지부장 +5% 등) + 임박 행사(+5%)를 반영 (Efraimidis–Spirakis) */
-    function weightedShuffle(arr) {
-      var a = arr.map(function (x) {
-        var w = Math.max(0.05, Number(drawWeightOf(x)) || 1);
-        return { x: x, k: Math.pow(rnd(), 1 / w) };
-      });
-      a.sort(function (p, q) { return q.k - p.k; });
-      return a.map(function (o) { return o.x; });
-    }
     /* 접수 순서 = 대기번호 순서 — 추첨 뒤 공식번호로 바뀌어도 같은 순서로 재계산되게 waitId 를 먼저 본다 */
     pool = pool.slice().sort(function (p, q) { return cmpIdNum(p.waitId || p.id, q.waitId || q.id); });
     /* 이 풀이 속한 게첨 주 — 지망·공문·이미 확정된 자리를 같은 주 기준으로 본다
@@ -18705,14 +18263,7 @@
       ecoLeft[p.id] = Math.ceil(avail.length * 0.3);
     });
     var out = {};
-    var stat = { eco: 0, random: 0, seats: 0, places: 0, broken: 0, brokenSeats: 0, stage1: 0, stage2: 0, stage3: 0, designated: 0, designatedSeats: 0, adj: 0, slot: 0, slotMiss: 0, urgent: 0, urgentWins: 0,
-      urgentGranted: 0, urgentGrantWins: 0, urgentGrantSeats: 0, assocGranted: 0, assocGrantWins: 0, assocGrantSeats: 0, makerBlock: 0 };
-    pool.forEach(function (a) {
-      var u = urgentStateOf(a);
-      if (u.urgent && u.within) stat.urgent += 1;      /* 인정 범위(차차주) 안의 시한임박 접수 */
-      if (u.applied) stat.urgentGranted += 1;
-      if (assocRateOfApp(a) > 0) stat.assocGranted += 1;
-    });
+    var stat = { eco: 0, random: 0, seats: 0, places: 0, broken: 0, brokenSeats: 0, stage1: 0, stage2: 0, stage3: 0, designated: 0, designatedSeats: 0, adj: 0, slot: 0, slotMiss: 0, makerBlock: 0 };
     var placeSet = {};
 
     function got(a) { return out[a.id] ? out[a.id].qty : 0; }
@@ -18823,8 +18374,8 @@
           }
           return slotValid(p, c) ? c : '';
         }
-        var dEco = weightedShuffle(list.filter(function (a) { return a.eco && !!desigCode(a); }));
-        var dRest = weightedShuffle(list.filter(function (a) { return !a.eco && !!desigCode(a); }));
+        var dEco = shuffle(list.filter(function (a) { return a.eco && !!desigCode(a); }));
+        var dRest = shuffle(list.filter(function (a) { return !a.eco && !!desigCode(a); }));
         dEco.concat(dRest).forEach(function (a) {
           if (got(a) >= qtyOf(a) || hasPlace(a, pid)) return;
           var code = desigCode(a);
@@ -18837,13 +18388,13 @@
 
         /* ② 위치 무관 접수 — 남은 빈 자리(동·단)에 순서대로 배정 (친환경 우선 최대 30%) */
         function generic(a) { return !desigCode(a); }
-        var ecoC = weightedShuffle(list.filter(function (a) { return a.eco && generic(a); }));
+        var ecoC = shuffle(list.filter(function (a) { return a.eco && generic(a); }));
         ecoC.forEach(function (a) {
           if (capLeft[pid] <= 0 || ecoLeft[pid] <= 0 || hasPlace(a, pid) || got(a) >= qtyOf(a)) return;
           if (adjClash(a, pid)) { stat.adj += 1; return; }
           give(a, pid, true, stage, slotsLeft[pid][0]);
         });
-        var rest = weightedShuffle(list.filter(function (a) { return generic(a) && !hasPlace(a, pid) && got(a) < qtyOf(a); }));
+        var rest = shuffle(list.filter(function (a) { return generic(a) && !hasPlace(a, pid) && got(a) < qtyOf(a); }));
         rest.forEach(function (a) {
           if (capLeft[pid] <= 0 || hasPlace(a, pid) || got(a) >= qtyOf(a)) return;
           if (adjClash(a, pid)) { stat.adj += 1; return; }
@@ -18861,12 +18412,6 @@
       if (isEventApproved(a) && out[a.id]) { stat.eventWins += 1; stat.eventSeats += out[a.id].qty; }
     });
     Object.keys(out).forEach(function (id) { out[id].pid = out[id].places[0].pid; });
-    /* 가산점 결과 — 부여된 가산점 대상 중 당첨(배정) 건수·매수 */
-    pool.forEach(function (a) {
-      if (!out[a.id]) return;
-      if (urgentStateOf(a).applied) { stat.urgentGrantWins += 1; stat.urgentGrantSeats += out[a.id].qty; }
-      if (assocRateOfApp(a) > 0) { stat.assocGrantWins += 1; stat.assocGrantSeats += out[a.id].qty; }
-    });
     /* r153 — 후순위(외곽) 게시대 목록도 함께 돌려준다 (추첨 기록에 찍어 두고 재검증에 쓴다) */
     return { seed: hash32(seedStr), out: out, stat: stat, outerPids: outerPids };   /* r149 — 화면에 SEED 로 보이는 값(32비트 표시용) */
   }
@@ -20839,10 +20384,8 @@
     if (has('cancelWaitTable')) { try { renderCancelWait(); } catch (e) { } }
     var appsR = db.apps.filter(function (a) { return a.round === ROUND.id; });
     var reviewing = db.apps.filter(function (a) { return a.round === ROUND.id && a.status === '시안심사중'; });
-    /* 시한임박(행사·긴급) 건을 목록 최상단으로 (2026-11-23 김재봉 님 지시) */
+    /* 행사 우선접수 건을 목록 최상단으로 (2026-11-23 김재봉 님 지시) */
     reviewing = reviewing.slice().sort(function (a, b) {
-      var ua = urgentStateOf(a).urgent ? 1 : 0, ub = urgentStateOf(b).urgent ? 1 : 0;
-      if (ua !== ub) return ub - ua;
       var ea = a.eventApp ? 1 : 0, eb = b.eventApp ? 1 : 0;
       if (ea !== eb) return eb - ea;
       return String(a.appliedAt || '') < String(b.appliedAt || '') ? 1 : -1;
@@ -20917,11 +20460,8 @@
     renderMemberPendingPanel();
     try { renderAdminPwPanel(); } catch (ePwP) { }   /* r161 — 회원 비밀번호 관리 */
     renderAssocPanel();
-    renderUrgentGrantPanel();
     renderDesigBatch();
     renderPhotoPanel();
-    renderAssocFixedPanel();
-    renderBonusCapPanel();
     renderReportPanel();
     renderOffPanel();
     renderReview(reviewing);
@@ -20936,8 +20476,6 @@
     renderWorkOrder();
     renderLoc();
     renderPenalty();
-    renderGrantPanel();
-    renderUrgentGrantPanel();
     renderPolicyPanel();
     renderRolesLock();
     renderMemberGradesPanel();
@@ -21022,7 +20560,7 @@
   }
 
   /* ── r149 · 명단 확인 도장 대조 ─────────────────────────────────────────────────
-     · 추첨 때 찍은 도장과 지금 명단(신청자·수량·가산점·지망)으로 다시 찍은 도장을 비교한다.
+     · 추첨 때 찍은 도장과 지금 명단(신청자·수량·지망)으로 다시 찍은 도장을 비교한다.
      · 같으면 "추첨 뒤 명단이 바뀌지 않았다", 다르면 "바뀐 흔적이 있다"로 알려 준다. */
   function checkRosterSeal(draw) {
     var el = $('#sealRes');
@@ -21030,6 +20568,11 @@
     if (!draw.poolSeal) {
       el.className = 'res show';
       el.innerHTML = '이 회차는 엑셀 실데이터로 확정된 기록이라 명단 도장이 없습니다.';
+      return null;
+    }
+    if (draw.rosterVer !== 2) {
+      el.className = 'res show';
+      el.innerHTML = '이 회차는 지금(명단 도장 v2)과 다른 이전 형식으로 찍은 도장이라 다시 대조할 수 없습니다.';
       return null;
     }
     var pool = (db.apps || []).filter(function (a) { return a && a.drawId === draw.id; });
@@ -21040,7 +20583,7 @@
       el.className = 'res show ' + (same ? 'ok' : 'bad');
       el.innerHTML = (same ? IC.check : IC.x) + '<span>' + (same
         ? '명단 그대로 — 추첨 때와 같은 도장이 나왔습니다. (' + pool.length + '건)'
-        : '도장이 다릅니다 — 추첨 뒤 신청자 명단(신청자·수량·가산점·지망)이 바뀐 흔적이 있습니다. (' + pool.length + '건)') + '</span>';
+        : '도장이 다릅니다 — 추첨 뒤 신청자 명단(신청자·수량·지망)이 바뀐 흔적이 있습니다. (' + pool.length + '건)') + '</span>';
       return same;
     });
   }
@@ -21201,7 +20744,6 @@
     var poolSeal = (sealCtx && sealCtx.poolSeal) || '';
     /* 결과 확인 도장 — 배정 결과(접수번호:게시대)를 같은 SHA-256 으로 찍는다 */
     var resultSeal = sha256HexSync(awardedIds.slice().sort().map(function (id) { return id + ':' + res.out[id].places.map(function (x) { return x.pid; }).join('+'); }).join('|'));
-    ui.lastUrgentCount = res.stat.urgent || 0;
     var drawId = 'D-' + ROUND.id + '-' + pad2(t.getDate()) + hex8(hash32(seedStr)).slice(0, 2);
     var reqSeats = pool.reduce(function (s, a) { return s + qtyOf(a); }, 0);
     var partial = awardedIds.filter(function (id) { var a = null; pool.forEach(function (x) { if (x.id === id) a = x; }); return a && res.out[id].qty < qtyOf(a); }).length;
@@ -21213,24 +20755,6 @@
     var awardIds = awardedIds.map(newIdOf);
 
     var designatedN = pool.filter(function (a) { return a.designatedOnly; }).length;
-    /* 가산점 부여 현황 — 부여자별 몫을 최종 합산한 값까지 로그에 남긴다 */
-    var grantStat = (function () {
-      var uMax = 0, aMax = 0, uGivers = {}, aGivers = {}, n = 0;
-      pool.forEach(function (a) {
-        var s = urgentStateOf(a);
-        if (s.within && s.grants.length) {
-          uMax = Math.max(uMax, s.pct);
-          s.grants.forEach(function (g) { uGivers[g.role] = 1; });
-        }
-        var ags = assocGrantsOf(memberOfApp(a));
-        if (ags.length) {
-          aMax = Math.max(aMax, grantSumPct(ags));
-          ags.forEach(function (g) { aGivers[g.role] = 1; });
-        }
-        if ((s.within && s.grants.length) || ags.length) n += 1;
-      });
-      return { uMax: uMax, aMax: aMax, uGivers: Object.keys(uGivers).length, aGivers: Object.keys(aGivers).length, n: n };
-    })();
     ui.lastDrawLines = null;
     var lines = [
       { t: '[00.1]', m: '추첨 세션 시작 — 회차 ' + ROUND.id },
@@ -21246,8 +20770,6 @@
       { t: '[01.5]', m: '외곽·원거리 후순위 게시대 — 지망마다 일반 게시대 다음 마지막 순서 (지정 ' + (res.stat.outerList || []).length + '개소 · 배정 ' + (res.stat.outerSeats || 0) + '매)' },
       { t: '[01.6]', m: '위치지정 ' + designatedN + '건 — 1지망만 참여 (2·3지망 대체 배정 제외)' },
       { t: '[01.7]', m: '인접 게시대 택1 제한 — 같은 광고주 충돌 배정 차단 ' + res.stat.adj + '건 (18개 구역)' },
-      { t: '[01.75]', m: '시한임박 가산점 — 인정 범위(차차주) 감지 ' + (res.stat.urgent || 0) + '건 · 기본 0% · 부여 ' + (res.stat.urgentGranted || 0) + '건 · 부여자 ' + grantStat.uGivers + '명 몫 합산 최대 +' + grantStat.uMax + '% (배정 ' + (res.stat.urgentGrantSeats || 0) + '매)' },
-      { t: '[01.78]', m: '협회 등록 회원사 가산점 — 기본 0% · 부여 ' + (res.stat.assocGranted || 0) + '건 · 부여자 ' + grantStat.aGivers + '명 몫 합산 최대 +' + grantStat.aMax + '% (배정 ' + (res.stat.assocGrantSeats || 0) + '매)' },
       { t: '[01.8]', m: '결과 확정 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (부분 배정 ' + partial + '건)' },
       { t: '[01.82]', m: '당첨 확정 건 공식 접수번호 부여 — 대기번호(W-…) → ' + Object.keys(res.out).length + '건 1번부터 새로 채번 · 낙첨 ' + losers + '건은 대기번호 유지' },
       { t: '[01.9]', m: '당첨자 가상계좌 발급 — ' + awardedIds.length + '건 (농협 301-0123-4567-89)' },
@@ -21288,7 +20810,7 @@
           resultSlots: (function () { var m = {}; awardedIds.forEach(function (id) { m[newIdOf(id)] = res.out[id].places.map(function (x) { return x.slot || ''; }); }); return m; })(),
           resultHash: resultHash, awarded: awardedIds.length, seats: res.stat.seats, losers: losers,
           /* r149 — 명단·결과 확인 도장과 잠금 표시 (확정된 결과는 화면에서 다시 뽑거나 고칠 수 없다) */
-          poolSeal: poolSeal, poolSealShort: sealShort(poolSeal), poolSealAlgo: 'SHA-256',
+          rosterVer: 2, poolSeal: poolSeal, poolSealShort: sealShort(poolSeal), poolSealAlgo: 'SHA-256',
           poolSealCount: pool.length, poolSealBase: (sealCtx && sealCtx.sealBase) || ROUND.postStart,
           resultSeal: resultSeal, engine: DRAW_ENGINE, rand: 'crypto.getRandomValues(128bit)', locked: true,
           /* r153 — 이 회차에 적용한 외곽·원거리 후순위 게시대 목록과 배정 매수 (재검증용) */
@@ -21297,30 +20819,7 @@
           log: lines.map(function (x) { return x.t + ' ' + x.m; }).join(' | ')
         });
         audit('추첨', drawId + ' 전산 추첨 완료 — 당첨 ' + awardedIds.length + '건 / 낙첨 ' + losers + '건 · 배정 ' + res.stat.seats + '매 (1지망 ' + res.stat.stage1 + ' · 2지망 ' + res.stat.stage2 + ' · 3지망 ' + res.stat.stage3 + ' · 세부 위치 지정 ' + res.stat.slot + ' · 지정 자리 경합 낙첨 ' + res.stat.slotMiss + ' · 고장 ' + res.stat.broken + '개소 제외 · 외곽 후순위 ' + (res.stat.outerList || []).length + '개소 ' + (res.stat.outerSeats || 0) + '매) (SEED ' + hex8(res.seed) + ') · 명단 도장 ' + sealShort(poolSeal) + ' (SHA-256)');
-        /* 가산점 적용 내역 — 누가(직책·성명) 어떤 대상에 몇 %를 부여했고, 부여자별 몫이 몇 %로 합산됐는지 */
-        var grantApplied = [], grantDetail = [];
-        pool.forEach(function (a) {
-          var u = urgentStateOf(a), ags = assocGrantsOf(memberOfApp(a));
-          if (!u.applied && !ags.length) return;
-          grantApplied.push(a.company + ' ' + drawWeightNoteOf(a) +
-            ' (가중치 ' + (Number(drawWeightOf(a))).toFixed(2) + ') ' +
-            (res.out[a.drawKey || a.id] ? '당첨 ' + res.out[a.drawKey || a.id].qty + '매' : '낙첨'));
-          grantDetail.push({
-            app: a.id, company: a.company,
-            urgent: u.applied ? u.grants.map(function (g) { return g.label + ' ' + g.name + ' +' + g.pct + '%'; }) : [],
-            urgentPct: u.applied ? u.pct : 0,
-            assoc: ags.map(function (g) { return g.label + ' ' + g.name + ' +' + g.pct + '%'; }),
-            assocPct: grantSumPct(ags), weight: Number(drawWeightOf(a))
-          });
-        });
-        audit('가산점', drawId + ' — 부여자별 가산점 최종 합산 적용 — ' + (grantApplied.length ? grantApplied.join(' · ') : '부여된 가산점 없음 (모두 1.00배)'));
         pool.forEach(function (a) { delete a.drawKey; });   /* 추첨 전 대기번호 임시 키 정리 */
-        if (db.draws.length && db.draws[db.draws.length - 1].id === drawId) {
-          db.draws[db.draws.length - 1].grants = {
-            urgentSeats: res.stat.urgentGrantSeats || 0, assocSeats: res.stat.assocGrantSeats || 0,
-            applied: grantApplied.slice(), detail: grantDetail.slice()
-          };
-        }
         /* ── 추첨 완료 → 다음 접수 회차로 자동 전환 (2026-12-01 김재봉 님 지시) ──
            · 방금 추첨한 주차는 결과표로 그대로 남기고(ui.drawWeek), ROUND 는 다음 주차(+7일)로 넘긴다.
            · 상단 배너(roundName)·접수 화면·추첨 화면·안내문이 즉시 다음 회차 기준으로 바뀐다. */
@@ -21461,108 +20960,6 @@
   /* 페이지 진입 시 자동 추첨 확인 (결과가 늦게 와도 화면은 그대로 동작) */
   function autoDrawTick() {
     try { return runAutoDraw(); } catch (e) { return null; }
-  }
-
-  /* ── 시한임박 현수막 (김재봉 님 지시 2026-11-22) ───────────────────────
-     · 현수막 문구에서 날짜(11월 25일 · 12/3 · 12.3 · 12-3 등)를 찾아
-       이번 회차 게첨 시작일(ROUND.postStart) 기준으로 판단합니다.
-     · 인정 범위는 **차차주까지**입니다 — 게첨 시작일부터 2주 뒤 주(차차주) 일요일까지(20일 이내).
-       ("시한임박은 차차주까지 인정해주고") 그 뒤 일정은 시한임박 대상이 아니며 화면에 안내만 합니다.
-     · 자동 가산은 0%(1.00배)입니다 — 직책자가 권한 한도 안에서 부여할 때만 가중치가 올라갑니다
-       (2026-11-22 김재봉 님 지시 "기한 임박 가산점은 기본 0퍼센트"). */
-  var URGENT = { days: 20, weeks: 2 };
-  function urgentDateInText(text, baseStr) {
-    var t = String(text || '');
-    if (!t) return null;
-    var base = new Date((baseStr || ROUND.postStart) + 'T00:00:00');
-    if (isNaN(base.getTime())) return null;
-    var y = base.getFullYear(), best = null;
-    function consider(mo, dy) {
-      if (!(mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31)) return;
-      var d = new Date(y, mo - 1, dy);
-      if (d.getMonth() !== mo - 1) return;                 // 2월 30일 같은 값 제외
-      var diff = Math.round((d.getTime() - base.getTime()) / 86400000);
-      if (diff < 0) {                                      // 연말을 넘기는 일정(12/30 → 1/5)
-        d = new Date(y + 1, mo - 1, dy);
-        if (d.getMonth() !== mo - 1) return;
-        diff = Math.round((d.getTime() - base.getTime()) / 86400000);
-      }
-      if (diff < 0) return;
-      if (!best || diff < best.days) best = { days: diff, mo: mo, dy: dy, iso: d.getFullYear() + '-' + pad2(mo) + '-' + pad2(dy) };
-    }
-    var m, re1 = /(\d{1,2})\s*월\s*(\d{1,2})\s*일/g;
-    while ((m = re1.exec(t))) consider(Number(m[1]), Number(m[2]));
-    var re2 = /(?:^|[^0-9])(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?![0-9])/g;
-    while ((m = re2.exec(t))) consider(Number(m[1]), Number(m[2]));
-    if (!best) return null;
-    best.within = best.days <= URGENT.days;                 /* 차차주까지 인정 */
-    best.limitDays = URGENT.days;
-    best.limitLabel = '차차주(' + URGENT.weeks + '주 뒤)까지';
-    return best;
-  }
-  /* 접수 건의 시한임박 상태 — urgent(감지) / within(인정 범위) / grants(부여자별) / applied(가중치 적용) */
-  function urgentStateOf(a, baseStart) {
-    var u = urgentDateInText(a && a.text, (a && a.start) || baseStart || ROUND.postStart);
-    if (!u) return { urgent: false, within: false, days: null, date: '', applied: false, grant: null, grants: [], pct: 0, weight: 1, label: '' };
-    var gs = u.within ? urgentGrantsOf(a) : [];
-    var pct = grantSumPct(gs);
-    return {
-      urgent: true, within: !!u.within, days: u.days, date: u.iso, applied: gs.length > 0,
-      grant: grantSummaryOf(gs), grants: gs, pct: pct,
-      weight: 1 + pct / 100,
-      label: (u.mo + '월 ' + u.dy + '일 행사 · 게첨 시작 ' + (u.days === 0 ? '당일' : u.days + '일 전')) +
-        (gs.length ? grantWhoTxt(gs) + ' 합산 +' + pct + '%' : (u.within ? ' · 가산 0% (미부여)' : ' · 차차주 이후 — 시한임박 대상 아님'))
-    };
-  }
-  function urgentWeightOf(a) { return urgentStateOf(a).weight; }
-
-  /* ── 추첨 가중치 한 곳에서 계산 ────────────────────────────────────────────────────
-     가중치 = 1.00 + (시한임박 부여자 합산 % + 협회 등록 회원사 부여자 합산 %) / 100
-     · 직책자 본인의 직책에 따른 자동 가산은 없습니다(전부 0%).
-     · 한 대상에 여러 부여자가 부여하면 부여자별 %를 **모두 더합니다**(예: +5 +3 +3 +2 = +13%).
-     · 두 가산 모두 부여하지 않으면 1.00배입니다. */
-  function drawWeightOf(a, baseStart) {
-    var u = urgentStateOf(a, baseStart);
-    var upct = u.applied ? u.pct : 0;
-    var apct = Math.round(assocRateOfApp(a) * 100);
-    return 1 + (upct + apct) / 100;
-  }
-  /* 추첨 로그·감사 로그용 — '시한임박 +5%(지부장 김서산) +3%(수석부지부장 박해미) = 합산 +8%'
-     + '협회 회원사 +3%(협회직원 한은지) = 합산 +3%' */
-  function drawWeightNoteOf(a) {
-    var u = urgentStateOf(a), out = [];
-    function part(list) {
-      return list.map(function (g) { return '+' + g.pct + '%(' + g.label + ' ' + g.name + ')'; }).join(' ') +
-        ' = 합산 +' + grantSumPct(list) + '%';
-    }
-    if (u.applied && u.grants.length) out.push('시한임박 ' + part(u.grants));
-    var ags = assocGrantsOf(memberOfApp(a));
-    if (ags.length) out.push('협회 회원사 ' + part(ags));
-    return out.length ? out.join(' + ') : '가산점 없음';
-  }
-  /* 가산점 부여 요약 — '시한임박 2건 · 회원사 1건' */
-  function grantSummary(stat) {
-    if (!stat) return '';
-    var out = [];
-    if (stat.urgentGranted) out.push('시한임박 ' + stat.urgentGranted + '건');
-    if (stat.assocGranted) out.push('회원사 ' + stat.assocGranted + '건');
-    return out.join(' · ');
-  }
-  /* 1단계 문구 입력칸 — 인정 범위(차차주) 안의 날짜가 보이면 배지를 띄운다 */
-  function renderUrgentHint() {
-    if (!has('urgentHint')) return;
-    var el = $('#urgentHint');
-    if (!el) return;
-    var u = urgentDateInText($('#applyText') ? $('#applyText').value : '', ROUND.postStart);
-    if (u) {
-      el.classList.remove('hidden');
-      el.classList.toggle('off', !u.within);
-      el.textContent = u.within
-        ? '📅 시한임박 감지 — ' + u.mo + '월 ' + u.dy + '일 (게첨 ' + (u.days === 0 ? '당일' : u.days + '일 전') + ') · 추첨 가산 대상(협회 기준에 따라 부여) · 인정 범위 차차주까지'
-        : '📅 차차주 이후 일정 — ' + u.mo + '월 ' + u.dy + '일 (' + u.days + '일 뒤) · 가산 대상 아님 (인정 범위 차차주까지)';
-    } else {
-      el.classList.add('hidden');
-    }
   }
 
   /* ── 📍 게시위치(위치보기) — 게첨 사전작업 화면 ────────────────────────
@@ -21834,7 +21231,6 @@
     var src = previewOf(a);
     var adv = advOfApp(a);
     var specOk = !!(a.text && a.text.length >= 4);
-    var urg = urgentStateOf(a);
     openModal({
       wide: true,
       title: '시안 확대 — ' + (a.company || ''),
@@ -21856,7 +21252,6 @@
             '<span>✔ 실명제 박스 200×125mm</span>' +
             '<span>' + esc(a.status || '') + '</span>' +
           '</div></dd>' +
-          (urg.urgent ? '<dt>임박 행사</dt><dd><span class="urgent-badge">📅 ' + esc(urg.label) + '</span></dd>' : '') +
         '</dl></div>',
       foot: '<button class="btn ghost" data-close type="button">닫기</button>' +
         '<button class="btn danger" data-zoomreject="' + esc(a.id) + '" type="button">시안 반려</button>' +
@@ -21886,16 +21281,10 @@
       list.map(function (a) {
         var thumb = reviewThumbHTML(a);
         var cc = priorityCounts(a);
-        var urg = urgentStateOf(a);
         var dup = similarOfApp(a);
         var dupBadge = dup
           ? '<div class="dup-badge"><span class="badge b-red"><i></i>유사 의심 ' + dup.score + '%</span>' +
             '<span class="sm">비교 대상: ' + esc(dup.advertiser || dup.company) + ' · ' + esc(dup.id) + ' (' + esc(dup.kind) + ')</span></div>'
-          : '';
-        var urgCell = urg.urgent
-          ? '<div class="urgent-row"><span class="urgent-badge' + (urg.applied ? '' : ' off') + '">⏰ 임박 ' + esc(urg.date.slice(5).replace('-', '/')) +
-            (urg.applied ? ' · 가산 합산 +' + urg.pct + '%' + (urg.grants.length > 1 ? ' (' + urg.grants.length + '명)' : '')
-              : (urg.within ? ' · 가산 0% (미부여)' : ' · 차차주 이후 (대상 아님)')) + '</span></div>'
           : '';
         return '<tr><td>' + thumb + '<button class="btn sm ghost" data-zoom="' + esc(a.id) + '" type="button" style="margin-top:6px;width:100%">시안 확대</button></td>' +
           '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + (a.appType === 'agency' ? ' · 대행' : '') + ' · ' + esc(a.phone) + '</span>' + dupBadge +
@@ -21905,7 +21294,7 @@
             (a.designTone.crop ? '<div class="des-crop sm" style="margin-top:4px"><img src="' + a.designTone.crop + '" alt="좌측 하단 실명제 구역 확대"><span>🔍 실명제 구역</span></div>' : '') : '') +
           (a.eventApp ? '<div style="margin-top:4px">' + eventBadgeHTML(a) + '</div><div class="sm">' + esc(a.eventName || '') + ' · ' + esc(a.eventPeriod || '') + '</div>' : '') + '</td>' +
           '<td class="mono" style="text-align:right"><b>' + qtyOf(a) + '매</b></td>' +
-          '<td style="max-width:210px">' + esc(a.text) + urgCell + '</td>' +
+          '<td style="max-width:210px">' + esc(a.text) + '</td>' +
           '<td>' + (a.designatedOnly ? '<span class="badge b-purple"><i></i>위치지정</span><br>' : '') +
           '<span class="sm">1지망 ' + cc[1] + (a.designatedOnly ? ' (2·3지망 미적용)' : ' · 2지망 ' + cc[2] + ' · 3지망 ' + cc[3]) + '개소</span><br>' +
           esc(placeNamesTxt(prioOf(a, 1), 1)) + '</td>' +
@@ -21920,8 +21309,6 @@
           '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
-
-  /* 시한임박 가산점 인정/해제는 [기한임박 현수막 가산점 관리] 패널에서 합니다(가산점관리팀). */
 
   /* 시안 심사(승인·반려) 가능 여부 — 마스터는 열람만, 실무원(대리결재) 및 권한 팀 가능 */
   function canDoReviewWork() {
@@ -22534,105 +21921,6 @@
       }).join('') + '</tbody></table>';
   }
 
-  /* ── 관리자 전용 — 가산점 부여 권한 · 부여 내역 ─────────────────────────
-     · 가산점은 직책자 본인에게 주는 것이 아니라, 직책자가 시한임박 현수막·협회 등록 회원사에
-       부여하는 권한입니다. 기본 0%이며 부여 내역(직책·성명·%)을 한자리에서 봅니다. */
-  function grantEntryList() {
-    var out = [];
-    db.apps.forEach(function (a) {
-      var gs = urgentGrantsOf(a);
-      if (!gs.length) return;
-      gs.forEach(function (g) {
-        out.push({ kind: '시한임박', target: a.company, detail: a.text || '', pct: g.pct, total: grantSumPct(gs),
-          count: gs.length, label: g.label, name: g.name, at: g.at, appId: a.id });
-      });
-    });
-    memberList().forEach(function (m) {
-      var gs = assocGrantsOf(m);
-      if (!gs.length) return;
-      gs.forEach(function (g) {
-        out.push({ kind: '회원사', target: m.company, detail: m.owner || '', pct: g.pct, total: grantSumPct(gs),
-          count: gs.length, label: g.label, name: g.name, at: g.at, memberId: m.id });
-      });
-    });
-    return out.sort(function (x, y) { return String(y.at).localeCompare(String(x.at)); });
-  }
-  /* 🎖 가산점 부여 한도표 (2026-11-30 김재봉 님 지시 — 현장·사무 → 협회직원 5% 한 줄)
-     · 부여할 수 있는 직책(한도 > 0)만 보여 주고, 마스터는 지부장과 같은 한도라 따로 세지 않는다. */
-  function grantLimitRows() {
-    return GRANT_LIMIT.filter(function (r) { return r.k !== 'super' && bonusCapOf(r.k) > 0; });
-  }
-  function renderGrantLimitPanel() {
-    if (!$('#grantLimitTable')) return;
-    var caps = bonusCaps(), rows = grantLimitRows(), total = bonusCapTotal();
-    if ($('#grantLimitInfo')) $('#grantLimitInfo').textContent =
-      '부여자 ' + rows.length + '인 합산 최대 +' + total + '% · 기본 가산 0% · 부여자별 몫을 최종 합산';
-    if ($('#roleBonusChips')) {
-      $('#roleBonusChips').innerHTML = rows.map(function (r) {
-        var lim = bonusCapOf(r.k);
-        var on = lim > 0 && (r.k === currentAccessRole() || isProxyStaffKey(r.k));
-        return '<span class="chip' + (on ? ' on' : '') + '" style="cursor:default">' + esc(r.label) +
-          ' <b>최대 +' + lim + '%</b></span>';
-      }).join('') +
-        '<span class="chip" style="cursor:default">부여자 ' + rows.length + '인 합산 <b>최대 +' + total + '%</b></span>' +
-        '<span class="chip" style="cursor:default">사무국장·감사 <b>부여 불가</b></span>' +
-        (canEditBonusCaps() ? '<span class="chip" style="cursor:default">한도 변경 <b>마스터</b></span>' : '');
-    }
-    $('#grantLimitTable').innerHTML = '<table><thead><tr><th>직책 (부여자)</th>' +
-      '<th style="text-align:right">한도</th><th>비고</th></tr></thead><tbody>' +
-      rows.map(function (r) {
-        return '<tr><td><span class="co">' + esc(r.label) + '</span></td>' +
-          '<td class="mono" style="text-align:right"><b>+' + bonusCapOf(r.k) + '%</b></td>' +
-          '<td class="sm">' + esc(r.memo || '') + '</td></tr>';
-      }).join('') +
-      '<tr><td><span class="co">사무국장 · 감사</span></td>' +
-      '<td class="mono" style="text-align:right">—</td><td class="sm">부여 권한 없음</td></tr>' +
-      '</tbody></table>' +
-      '<div class="hint-txt" style="margin:8px 0 0">시한임박 현수막·협회 등록 회원사 가산점은 <b>부여자마다 자기 직책 한도</b>까지 주고, 한 대상에 부여된 %는 <b>최종 합산</b>됩니다(최대 +' + total + '%). 부여 한도는 <b>마스터</b>만 바꿀 수 있습니다.</div>';
-  }
-  function renderGrantPanel() {
-    renderGrantLimitPanel();
-    if (!has('adminRoleTable')) return;
-    var list = grantEntryList();
-    var lim = myGrantLimit();
-    var targets = {};
-    list.forEach(function (g) { targets[(g.appId || g.memberId || '')] = 1; });
-    if ($('#roleBonusInfo')) $('#roleBonusInfo').textContent =
-      '부여 내역 ' + list.length + '건(부여자별) · 대상 ' + Object.keys(targets).length + '곳 · 기본 0% · 부여자별 몫을 최종 합산 · 현재 부여 한도 ' +
-      (canGrantBonus() ? accessRoleLabel() + ' 최대 ' + lim + '%' : '없음 (부여 권한 없음)');
-    var chips = $('#roleBonusChips');
-    if (chips) {
-      var capsNow = bonusCaps();
-      chips.innerHTML = GRANT_LIMIT.map(function (r) {
-        var lim = bonusCapOf(r.k);
-        var on = lim > 0 && (r.k === currentAccessRole() || r.k === 'super');
-        return '<span class="chip' + (on ? ' on' : '') + '" style="cursor:default">' + esc(r.label) +
-          ' <b>' + (lim > 0 ? '최대 +' + lim + '%' : '부여 불가') + '</b></span>';
-      }).join('') +
-        '<span class="chip" style="cursor:default">부여자 ' + BONUS_CAP_KEYS.length + '인 합산 <b>최대 +' + bonusCapTotal() + '%</b></span>' +
-        (canEditBonusCaps() ? '<span class="chip" style="cursor:default">한도 변경 <b>최고권한</b></span>' : '');
-    }
-    var box = $('#adminRoleTable');
-    if (!box) return;
-    if (!list.length) {
-      box.innerHTML = '<div class="empty">' + IC.check + '<div>아직 부여된 가산점이 없습니다 — 모두 기본 0%(1.00배)입니다.</div></div>';
-      return;
-    }
-    box.innerHTML = '<table><thead><tr><th>구분</th><th>대상</th><th style="text-align:right">부여자 몫</th>' +
-      '<th style="text-align:right">이 대상 합산</th><th>부여자 (직책·성명)</th><th>부여 시각</th><th>이번 회차 추첨 가중치</th></tr></thead><tbody>' +
-      list.map(function (g) {
-        var a = g.appId ? findApp(g.appId) : null;
-        var m = g.memberId ? memberById(g.memberId) : null;
-        var w = a ? drawWeightOf(a) : (m ? 1 + assocRateOfMember(m) : 1);
-        return '<tr><td><span class="badge ' + (g.kind === '시한임박' ? 'b-amber' : 'b-green') + '"><i></i>' + g.kind + '</span></td>' +
-          '<td><span class="co">' + esc(g.target) + '</span><span class="sm">' + esc(g.detail) + '</span></td>' +
-          '<td class="mono" style="text-align:right">+' + g.pct + '%</td>' +
-          '<td class="mono" style="text-align:right"><b>+' + g.total + '%</b>' + (g.count > 1 ? '<span class="sm"> ' + g.count + '명</span>' : '') + '</td>' +
-          '<td class="sm">' + esc(g.label) + ' ' + esc(g.name) + '</td>' +
-          '<td class="sm">' + esc(g.at || '—') + '</td>' +
-          '<td class="mono" style="text-align:right">' + w.toFixed(2) + '배</td></tr>';
-      }).join('') + '</tbody></table>';
-  }
 
   /* ── 제작업체별 금지 게시대 (김재봉 님 지시 2026-11-21) ──────────────────
      · 업체명 또는 옥외광고업 등록번호로 등록합니다. 등록된 게시대는 그 업체(또는 그 출력업체
@@ -25376,7 +24664,6 @@
     { k: 'event', label: '🎪 행사승인팀' },
     { k: 'official', label: '📋 2주공문승인팀' },
     { k: 'political', label: '⚖️ 정치행정승인팀' },
-    { k: 'bonus', label: '🎖 가산점관리팀' },
     { k: 'proxy_staff', label: '🛠️ 협회직원' }
   ];
   var PERM_PAGES = [
@@ -25395,13 +24682,12 @@
     { k: 'photos', page: 'admin-photos', label: '게첨사진' },
     { k: 'board', page: 'admin-board', label: '게시대관리' },
     { k: 'course', page: 'admin-course', label: '테마코스·금지' },
-    { k: 'members', page: 'admin-members', label: '회원·가산점' },
+    { k: 'members', page: 'admin-members', label: '회원관리' },
     { k: 'system', page: 'admin-system', label: '공지·로그' }
   ];
   function permDefaultOn(roleKey, key) {
     return true;
   }
-  function applyGrantPermLock() { return false; }
   function permRoleKey() {
     var r = currentAccessRole();
     if (r === 'super') return 'event';
@@ -25417,7 +24703,7 @@
   }
   function permOf(role, key) {
     var t = (db.rolePermissions && db.rolePermissions[role]) || null;
-    if (!t || t[key] === undefined) return permDefaultOn(role, key);      /* 기본 — 페이지는 부여, 가산점부여는 직책별 기본값 */
+    if (!t || t[key] === undefined) return permDefaultOn(role, key);      /* 기본 — 권한 항목은 모두 부여 */
     return !!t[key];
   }
   function canSeePage(key, role) {
@@ -25438,7 +24724,6 @@
     save();
     renderPermMatrix();
     applySubtabPerms();
-    try { applyGrantPermLock(); } catch (e) { }
     return !!on;
   }
   /* 💾 권한 저장하기 — 저장 후 탭·직책바·하단 목록까지 즉시 다시 그린다 (2026-11-23 김재봉 님 지시) */
@@ -25453,7 +24738,6 @@
     try { renderRoleQuotaPanel(); } catch (e) { }
     try { renderMemberAppointPanel(); } catch (e) { }
     try { applyRolePanels(); } catch (e) { }
-    try { applyGrantPermLock(); } catch (e) { }
     try { renderAdmin(); } catch (e) { }
     try { renderStatus(); } catch (e) { }
     if ($('#permSaveInfo')) $('#permSaveInfo').textContent = '저장 완료 ' + nowStamp() + ' — 탭·하단 목록도 새로 고쳤습니다.';
@@ -25469,7 +24753,6 @@
     try { applySubtabPerms(); } catch (e) { }
     try { renderAdminRoleBar(); } catch (e) { }
     try { renderOfficerPanel(); } catch (e) { }
-    try { applyGrantPermLock(); } catch (e) { }
     try { renderAdmin(); } catch (e) { }
     if ($('#permSaveInfo')) $('#permSaveInfo').textContent = '초기값으로 되돌렸습니다 — 기본 권한이 적용됩니다.';
     toast('권한을 초기값으로 되돌렸습니다.');
@@ -25502,8 +24785,7 @@
       '<button class="btn primary" id="btnPermSave" type="button">💾 권한 저장하기</button>' +
       '<button class="btn ghost" id="btnPermReset" type="button">↺ 초기값으로 되돌리기</button>' +
       '<span class="sm" id="permSaveInfo">셀을 누르면 즉시 반영됩니다 — 저장하면 하단 목록·탭도 함께 새로 고칩니다.</span></div>' +
-      '<div class="hint-txt" style="margin-top:8px">셀을 누르면 즉시 <b>권한부여 ↔ 권한해제</b>가 바뀌고, 그 직책으로 접속했을 때 <b>협회관리자 서브탭 노출·페이지 접근</b>이 바로 따라 바뀝니다. <b>가산점부여</b> 행은 시한임박·회원사 가산점 부여/수정 권한입니다. 변경은 감사 로그에 기록됩니다.</div>';
-    try { applyGrantPermLock(); } catch (e) { }
+      '<div class="hint-txt" style="margin-top:8px">셀을 누르면 즉시 <b>권한부여 ↔ 권한해제</b>가 바뀌고, 그 직책으로 접속했을 때 <b>협회관리자 서브탭 노출·페이지 접근</b>이 바로 따라 바뀝니다. 변경은 감사 로그에 기록됩니다.</div>';
   }
 
   /* ── 3개 승인팀 정원 · 승인 필요 인원 설정 + 목록 중복 임명 ── */
@@ -25652,7 +24934,6 @@
       ['event', '🎪 행사승인팀 (' + teamMembersOf('event').length + ')'],
       ['official', '📋 2주공문팀 (' + teamMembersOf('official').length + ')'],
       ['political', '⚖️ 정치행정팀 (' + teamMembersOf('political').length + ')'],
-      ['bonus', '🎖 가산점관리팀 (' + teamMembersOf('bonus').length + ')']
     ];
     var bar = '<div class="ma-toolbar">' +
       '<div class="chips">' + tabs.map(function (t) {
@@ -25930,21 +25211,12 @@
       $('#rolesLock').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>' +
         '<div><b>읽기 전용</b> — 관리자 권한 부여·회수는 <b>마스터</b>만 할 수 있습니다. 현재 접속 권한: <b>' + accessRoleLabel() + '</b>. 시연용 직책 전환에서 마스터를 선택해 주세요.</div>';
     }
-    ['#btnOfficerAdd', '#btnBonusCapSave', '#btnBonusCapReset'].forEach(function (sel) {
+    ['#btnOfficerAdd'].forEach(function (sel) {
       if ($(sel)) $(sel).disabled = !can;
     });
-    $$('[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-assocsave],[data-urgentgrant]').forEach(function (b) {
+    $$('[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-assocsave]').forEach(function (b) {
       if (can) b.removeAttribute('disabled'); else b.setAttribute('disabled', 'disabled');
     });
-  }
-  /* 가산점 표시 — 평소엔 '합계 +N%' 배지만, 마우스 오버/탭하면 부여자별 세부내역 (2026-11-23 지시) */
-  function grantSumChipHTML(list, emptyLabel) {
-    var pct = grantSumPct(list || []);
-    var detail = (list || []).map(function (g) { return g.label + ' ' + g.name + ' +' + g.pct + '%'; }).join(' · ');
-    var title = detail || (emptyLabel || '부여 내역 없음');
-    return '<span class="grant-chip' + (pct ? ' on' : '') + '" tabindex="0" title="' + esc(title) + '" data-granttip="' + esc(title) + '">' +
-      '<b>' + (pct ? '합계 +' + pct + '%' : '0%') + '</b>' +
-      '<span class="gtip">' + esc(title) + '</span></span>';
   }
   function renderPolicyPanel() {
     var el = $('#policySkipWeek');
@@ -26228,7 +25500,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,#btnAssocFixedSave,#btnAssocFixedReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,#btnBonusCapSave,#btnBonusCapReset,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-urgentgrant],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],.grant-chip,[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -26279,11 +25551,8 @@
     if (el.id === 'btnOffFilePick') { if ($('#offFile')) $('#offFile').click(); return; }
     if (el.hasAttribute('data-offsample')) { loadOfficialSample(el.getAttribute('data-offsample')); return; }
     if (el.hasAttribute('data-offzoom')) { showOfficialZoom(); return; }
-    /* 가산점 부여 한도 — 최고권한만 저장 (2026-11-23) */
     if (el.id === 'btnViewToggle') { toggleDeviceView(); return; }
     if (el.id === 'btnViewAuto') { resetDeviceView(); return; }
-    if (el.id === 'btnBonusCapSave') { saveBonusCapsFromForm(); return; }
-    if (el.id === 'btnBonusCapReset') { resetBonusCaps(); return; }
     /* 행사 우선접수 — 5명 권한자 투표·권한자 변경 (2026-11-22) */
     if (el.hasAttribute('data-fccover')) { askFcCover(el.getAttribute('data-fccover')); return; }
     if (el.hasAttribute('data-polapprove')) { polApprove(el.getAttribute('data-polapprove'), el.getAttribute('data-polwho')); return; }
@@ -26339,11 +25608,6 @@
           approveApp(pxId);
         }
       }
-      return;
-    }
-    if (el.classList && el.classList.contains('grant-chip')) {
-      $$('.grant-chip.open').forEach(function (x) { if (x !== el) x.classList.remove('open'); });
-      el.classList.toggle('open');
       return;
     }
     if (el.hasAttribute('data-evraj')) { openEventReject(el.getAttribute('data-evraj')); return; }
@@ -26816,8 +26080,6 @@
       return;
     }
     if (el.hasAttribute('data-ma-unappoint')) { unappointMemberRole(el.getAttribute('data-ma-unappoint')); return; }
-    if (el.id === 'btnAssocFixedSave') { var afEl = $('#assocFixedInput'); setAssocFixedPct(afEl ? afEl.value : 5); return; }
-    if (el.id === 'btnAssocFixedReset') { setAssocFixedPct(ASSOC_FIXED_DEFAULT); return; }
     if (el.hasAttribute('data-ma-appointer')) { toggleMemberAppointer(el.getAttribute('data-ma-appointer')); return; }
     if (el.hasAttribute('data-mbapprove')) { approveNewMember(el.getAttribute('data-mbapprove')); return; }
     /* r161 — 비밀번호 초기화·변경·찾기 */
@@ -26874,14 +26136,6 @@
     if (el.hasAttribute('data-zoom')) { showDesignZoom(el.getAttribute('data-zoom')); return; }
     if (el.hasAttribute('data-zoomapprove')) { closeModal(); approveApp(el.getAttribute('data-zoomapprove')); return; }
     if (el.hasAttribute('data-zoomreject')) { closeModal(); rejectApp(el.getAttribute('data-zoomreject')); return; }
-    if (el.hasAttribute('data-urgentgrant')) {
-      var gid = el.getAttribute('data-urgentgrant');
-      var gidx = el.getAttribute('data-urgentidx');
-      var gpct = el.hasAttribute('data-urgentpct') ? el.getAttribute('data-urgentpct')
-        : (gidx != null && $('#urgSel' + gidx) ? $('#urgSel' + gidx).value : '0');
-      setUrgentGrant(gid, gpct);
-      return;
-    }
     if (el.hasAttribute('data-approve')) { approveApp(el.getAttribute('data-approve')); return; }
     if (el.hasAttribute('data-reject')) { rejectApp(el.getAttribute('data-reject')); return; }
     if (el.hasAttribute('data-payundo')) { undoPay(el.getAttribute('data-payundo')); return; }
@@ -27002,7 +26256,6 @@
     }, true);
     window.addEventListener('scroll', evTipHide, true);
     window.addEventListener('resize', evTipHide);
-    /* 관리자 — 회원사·시한임박 가산점 부여는 [부여] 버튼/저장 버튼으로 처리합니다 */
     document.addEventListener('change', function (e) {
       var el = e.target;
       if (!el || !el.getAttribute) return;
@@ -27318,7 +26571,6 @@
     onEl('#applyText', 'input', function () {
       if ($('#textCount')) $('#textCount').textContent = String(this.value.length);
       if ($('#fText')) $('#fText').classList.remove('invalid');
-      renderUrgentHint();
       syncApplyMedicalNote();
       syncApplyAbuseNote();
       syncYouthNote('#youthNote', this.value + ' ' + (($('#applyText') || {}).value || ''));
@@ -28521,50 +27773,7 @@
     /* 현장 게첨사진 — 저장 데이터에 photos 가 없으면 시연 샘플을 만든다 (2026-11-23) */
     if (!Array.isArray(db.photos)) db.photos = photoSampleSeed(db.apps);
     /* r162 — 3개월(90일)이 지난 사진은 삭제하지 않고 협회 보관함에서 계속 조회한다. */
-    /* 가산점 부여 한도 — 없으면 기본값(지부장 5 · 수석 3 · 협회직원 5)
-       2026-11-30 김재봉 님 지시 — 현장실무원·사무실무원을 '협회직원' 한 직책으로 통합했으므로
-       브라우저에 남아 있는 옛 field(3%)·staff(2%) 한도값은 지우고 협회직원 5% 하나로 정리한다. */
-    if (!db.bonusCaps || typeof db.bonusCaps !== 'object') {
-      db.bonusCaps = { chief: 5, senior: 3, staff: 5 };
-    } else {
-      var capLegacy = false;
-      if (Object.prototype.hasOwnProperty.call(db.bonusCaps, 'field')) { delete db.bonusCaps.field; capLegacy = true; }
-      if (Object.prototype.hasOwnProperty.call(db.bonusCaps, 'staff')) { delete db.bonusCaps.staff; capLegacy = true; }
-      if (capLegacy) db.bonusCaps.staff = 5;
-      BONUS_CAP_KEYS.forEach(function (k) {
-        if (!Object.prototype.hasOwnProperty.call(db.bonusCaps, k)) db.bonusCaps[k] = BONUS_CAP_DEFAULT[k];
-      });
-    }
     if (!memberById(db.session)) db.session = null;
-    /* 이전 저장 데이터 호환 — 가산점 구조(2026-11-22): 부여자 1명 단일 기록 → **부여자별 배열(최종 합산)**
-       · urgentGrant(단일) → urgentGrants(배열) · assocGrant(단일) → assocGrants(배열)
-       · 회원에 남은 옛 직책 가산(roleBonusType)은 지우고 가중치에 반영하지 않습니다.
-       · 옛 '관리자 인정/조정' 값은 '지부장 부여' 항목 하나로 옮겼습니다(다른 부여자 몫은 그대로 유지). */
-    db.members.forEach(function (m) {
-      if (m.roleBonusType !== undefined) delete m.roleBonusType;
-      if (m.roleBonusSetAt !== undefined) delete m.roleBonusSetAt;
-      var legacyAssocPct = 0;
-      if (m.assocRate !== undefined) {
-        legacyAssocPct = Math.round(Number(m.assocRate || 0) * 100);
-        delete m.assocRate;
-      }
-      var assocList = Array.isArray(m.assocGrants) ? grantListOf(m.assocGrants) : grantListOf(m.assocGrant);
-      if (!assocList.length && m.assocMember && legacyAssocPct > 0) {
-        assocList = grantListOf({ pct: Math.min(5, legacyAssocPct), role: 'chief', label: '지부장', name: '(이전 데이터)', at: '' });
-      }
-      m.assocGrants = assocList;
-      delete m.assocGrant;
-    });
-    db.apps.forEach(function (a) {
-      var urgList = Array.isArray(a.urgentGrants) ? grantListOf(a.urgentGrants) : grantListOf(a.urgentGrant);
-      if (!urgList.length && a.urgentAck === 'on') {
-        urgList = grantListOf({ pct: 5, role: 'chief', label: '지부장', name: '(이전 데이터)', at: '' });
-      }
-      a.urgentGrants = urgList;
-      delete a.urgentGrant;
-      if (a.urgentAck !== undefined) delete a.urgentAck;
-      if (a.urgentEvent !== undefined) delete a.urgentEvent;
-    });
     /* 이전 저장 데이터 호환 — 행사 심사 시드 5건(심사중 3건 포함) 보장
        (엑셀 실제 데이터 모드에서는 시연 행사 접수를 다시 넣지 않는다 · 2026-11-30) */
     if (!excelSeedReady()) (function () {
@@ -29033,14 +28242,7 @@
     locPrep: function (id, on) { return setLocPrep(id, on); },
     locPrint: function (id) { return printLoc(id); },
     locFilter: function (day, q) { ui.locDay = day || ''; ui.locq = q || ''; renderLoc(); return locApps().length; },
-    urgentDate: function (text, base) { return urgentDateInText(text, base || ROUND.postStart); },
     drawLines: function () { return (ui.lastDrawLines || []).slice(); },
-    urgentOf: function (id) { var a = findApp(id); return a ? urgentStateOf(a) : null; },
-    urgentWeightOf: function (id) { var a = findApp(id); return a ? urgentWeightOf(a) : 1; },
-    urgentHint: function () { return { hidden: !$('#urgentHint') || $('#urgentHint').classList.contains('hidden'), text: $('#urgentHint') ? String($('#urgentHint').textContent) : '' }; },
-    setUrgent: function (id, pct) { return setUrgentGrant(id, pct); },
-    grantLimits: function () { return GRANT_LIMIT.map(function (r) { return { k: r.k, label: r.label, limit: bonusCapOf(r.k) }; }); },
-    /* 부여 한도 설정 검증용 (2026-11-23) */
     deviceView: function () { return deviceView(); },
     autoDeviceView: autoDeviceView,
     setDeviceView: function (v) { return setDeviceView(v); },
@@ -29065,44 +28267,6 @@
             return r.height < 42;
           }).length };
     },
-    bonusCaps: function () { return bonusCaps(); },
-    bonusCapTotal: bonusCapTotal,
-    bonusCapOf: bonusCapOf,
-    canEditBonusCaps: function () { return canEditBonusCaps(); },
-    setBonusCap: function (k, pct) { var r = setBonusCap(k, pct); renderGrantPanel(); renderAssocPanel(); renderUrgentGrantPanel(); renderBonusCapPanel(); return r; },
-    saveBonusCaps: function (list) { return saveBonusCaps(list); },
-    resetBonusCaps: function () { return resetBonusCaps(); },
-    bonusCapPanel: function () {
-      renderBonusCapPanel();
-      return { info: String(($('#bonusCapInfo') || {}).textContent || ''),
-        rows: document.querySelectorAll('#bonusCapTable tbody tr').length,
-        disabled: Array.prototype.slice.call(document.querySelectorAll('#bonusCapTable input[data-bonuscap]')).map(function (el) { return !!el.disabled; }),
-        lock: !($('#bonusCapLock') || { classList: { contains: function () { return true; } } }).classList.contains('hidden') };
-    },
-    grantLimitOf: grantLimitOf,
-    canGrant: function () { return canGrantBonus(); },
-    myGrantLimit: function () { return myGrantLimit(); },
-    grantWho: function () { return myGrantWho(); },
-    urgentGrant: function (id) { var a = findApp(id); return a ? urgentGrantOf(a) : null; },
-    /* 부여자별 가산점 — 목록과 합산 값 (2026-11-22 다중 부여자 합산 구조 검증용) */
-    urgentGrants: function (id) { var a = findApp(id); return a ? urgentGrantsOf(a) : []; },
-    urgentGrantTotal: function (id) { var a = findApp(id); return a ? urgentGrantPctOf(a) : 0; },
-    assocGrants: function (id) { return assocGrantsOf(memberById(id)); },
-    assocGrantTotal: function (id) { return grantSumPct(assocGrantsOf(memberById(id))); },
-    urgentCandidates: function () {
-      return urgentCandidateList().map(function (a) {
-        var u = urgentStateOf(a), gs = urgentGrantsOf(a);
-        return { id: a.id, company: a.company, date: u.date, days: u.days, within: u.within, applied: u.applied,
-          pct: u.pct, total: u.pct, grants: gs, count: gs.length, grant: grantSummaryOf(gs), weight: drawWeightOf(a) };
-      });
-    },
-    urgentGrantPanel: function () {
-      renderUrgentGrantPanel();
-      return { info: String($('#urgentGrantInfo') ? $('#urgentGrantInfo').textContent : ''),
-        rows: document.querySelectorAll('#urgentGrantTable tbody tr').length,
-        html: String($('#urgentGrantTable') ? $('#urgentGrantTable').innerHTML : '') };
-    },
-    urgentLimitLabel: function (text, base) { var u = urgentDateInText(text, base || ROUND.postStart); return u ? { days: u.days, within: u.within, limitDays: u.limitDays, label: u.limitLabel, date: u.iso } : null; },
     /* 행사 우선접수 · 행사승인권한자 5명 과반수 승인 검증용 (2026-11-22) */
     eventApprovers: function () {
       return eventApprovers().map(function (x) { return { id: x.id, name: x.name, role: x.role, company: x.company }; });
@@ -29197,7 +28361,7 @@
         x.priority1 = [pid]; x.priority2 = []; x.priority3 = []; x.placements = [pid];
         x.priority1Slots = []; x.priority2Slots = []; x.priority3Slots = [];
         x.designatedOnly = false; x.eco = false; x.eventApp = false; x.polApp = false;
-        x.advertiser = '노후화검증'; x.company = '노후화검증'; x.oade = ''; x.urgentGrants = [];
+        x.advertiser = '노후화검증'; x.company = '노후화검증'; x.oade = '';
         var r = drawEngine([x], 5);
         return { seats: r.stat.seats, places: ((r.out['AGED-T'] || {}).places || []).map(function (p) { return p.slot; }) };
       }
@@ -29233,13 +28397,11 @@
     compRate: function (pid, week) { return compRateOf(placementById(pid), week || (ui.statusWeek || ROUND.postStart)); },
     statusOrder: function () { return statusVisible().map(function (p) { return p.id; }); },
     pickOrder: function () { return pickVisible().map(function (p) { return p.id; }); },
-    assocList: function () { return assocMemberList().map(function (m) { return { id: m.id, company: m.company, rate: assocRateOfMember(m) }; }); },
+    assocList: function () { return memberList().filter(function (m) { return !!m.assocMember; }).map(function (m) { return { id: m.id, company: m.company }; }); },
     assocSet: function (id, on, pct) { return setAssocMember(id, on, pct); },
-    assocRate: function (id) { return assocRateOfMember(memberById(id)); },
     assocPanel: function () { renderAssocPanel(); return { info: String($('#assocInfo') ? $('#assocInfo').textContent : ''),
       rows: document.querySelectorAll('#assocTable tbody tr').length,
       html: String($('#assocTable') ? $('#assocTable').innerHTML : '') }; },
-    drawWeight: function (id) { var a = findApp(id); return a ? drawWeightOf(a) : 1; },
     /* 행사 우선배정 지망 검증 — 같은 게시대 1자리에 '승인 행사'와 '일반'을 겨루게 하고 여러 시드로 반복한다.
        mode 'approved' → 승인 행사가 일반보다 먼저 자리를 잡는다 (모든 시드에서 행사 승)
        mode 'converted' → 미승인 행사는 일반 추첨에 섞여 함께 경쟁한다 (행사 우선 집계 0건) */
@@ -29256,7 +28418,7 @@
         x.priority1 = [pid]; x.priority2 = []; x.priority3 = [];
         x.placements = [pid]; x.priority1Slots = []; x.priority2Slots = []; x.priority3Slots = [];
         x.designatedOnly = false; x.eco = false; x.advertiser = adv; x.company = co; x.oade = '';
-        x.eventVotes = []; x.urgentGrants = [];
+        x.eventVotes = [];
       }
       for (var s = 0; s < n; s++) {
         var E = JSON.parse(JSON.stringify(evBase)), G = JSON.parse(JSON.stringify(genBase));
@@ -29278,10 +28440,6 @@
       codes.forEach(function (c, i) { setSlotFlags(p.id, [c], i === 0 ? '' : 'fault'); });
       return codes;
     },
-    /* 가산점 부여 — 직책자 권한 한도(지부장 5 · 수석 3 · 현장 3 · 사무 2) 검증용 */
-    grantPanel: function () { renderAdmin(); return { info: String($('#roleBonusInfo') ? $('#roleBonusInfo').textContent : ''), table: String($('#adminRoleTable') ? $('#adminRoleTable').innerHTML : ''), chips: String($('#roleBonusChips') ? $('#roleBonusChips').innerHTML : '') }; },
-    drawWeightOf: function (id) { var a = findApp(id); return a ? drawWeightOf(a) : 1; },
-    drawWeightNote: function (id) { var a = findApp(id); return a ? drawWeightNoteOf(a) : ''; },
     memberOfApp: function (id) { var a = findApp(id); var m = a ? memberOfApp(a) : null; return m ? m.id : null; },
     preview: function (id) { var a = findApp(id); return a ? previewOf(a) : ''; },
     zoomOpen: function (id) { showDesignZoom(id); return String($('#modalBody').innerHTML) + String($('#modalFoot').innerHTML); },
@@ -30170,7 +29328,7 @@
     adminMembers: function () {
       return SEED_MEMBERS.filter(function (m) { return !!m.admin; }).map(function (m) {
         return { id: m.id, company: m.company, owner: m.owner, roleKey: m.roleKey, roleLabel: m.roleLabel,
-          grantCap: m.grantCap, eventApprover: !!m.eventApprover };
+          eventApprover: !!m.eventApprover };
       });
     },
     members: function () {
