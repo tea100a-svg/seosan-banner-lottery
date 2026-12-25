@@ -361,7 +361,8 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 3. **정순 / 역순 출력**
    - `ui.locRev` · `#locRevChips` `[↕ 정순] [↕ 역순]` — `locRowsOf()` 가 정순(월→화→수 → 작업지시서 동선)을 정확히 뒤집고(수→화→월 · 동선 역방향) `locApps()` 목록 순서도 뒤집습니다.
    - `printLoc()` 인쇄(A4 세로)도 역순으로 출력 · 상세 머리에 `↕ 역순 출력` 표시 · 인쇄에서 진행률 칸·목록은 숨김.
+   - 인쇄 표 레이아웃 — 큰 표가 머리글 바로 아래에서 시작해 다음 장으로 이어지고(머리글만 있는 빈 첫 장 제거) · 장마다 표 머리글 반복 · 한 행은 장 경계에서 나뉘지 않음.
    - 검증 훅: `SEOSAN_VERIFY.locRev(on)` · `locProgress()` · `locWeek(wk)` · `locBaseIds()`.
 4. **캐시 버스터** `20261225r170` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r170.py` 로컬 **41/41 PASS** · `python3 verify_live_r170.py` 라이브 **18/18 PASS** — `docs/releases-r170.md` 참고.
+검증: `python3 verify_r170.py` 로컬 **42/42 PASS** · `python3 verify_live_r170.py` 라이브 **18/18 PASS** — `docs/releases-r170.md` 참고.
