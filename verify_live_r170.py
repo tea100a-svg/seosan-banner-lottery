@@ -207,13 +207,12 @@ def main():
         pg.wait_for_timeout(400)
         ids_rev = pg.evaluate("Array.from(document.querySelectorAll('#locList [data-locpick]')).map(b => b.getAttribute('data-locpick'))")
         rev_rows = pg.evaluate("(id) => window.SEOSAN_VERIFY.locRows(id).map(r => r.day + '|' + r.name + '|' + r.place + '|' + r.period)", target)
-        dom_first = pg.evaluate("document.querySelector('#locDetail tbody tr').innerText.replace(/\\s+/g, ' ').trim()")
-        dom_last = pg.evaluate("Array.from(document.querySelectorAll('#locDetail tbody tr')).slice(-1)[0].innerText.replace(/\\s+/g, ' ').trim()")
+        dom_days = pg.evaluate("Array.from(document.querySelectorAll('#locDetail tbody tr')).map(tr => tr.querySelectorAll('td')[1].innerText.trim())")
         head_txt = pg.evaluate("document.querySelector('.loc-detail-head').innerText")
         chk('라이브 역순 — 목록 %d건 정확한 역순 · 상세 코스 정확한 역순 (첫 행 수요일 · 마지막 행 월요일)' % len(ids_norm),
             len(ids_norm) == e2['apps'] and ids_rev == ids_norm[::-1] and rev_rows == norm_rows[::-1]
-            and dom_first.split(' ')[1] == '수' and dom_last.split(' ')[1] == '월' and '역순 출력' in head_txt,
-            (len(ids_norm), dom_first[:60], dom_last[:60]))
+            and dom_days and dom_days[0] == '수' and dom_days[-1] == '월' and '역순 출력' in head_txt,
+            (len(ids_norm), dom_days[:3], dom_days[-3:], head_txt[:80]))
         pg.screenshot(path=os.path.join(OUT, 'live_admin-loc_rev.png'))
 
         # ④ 역순 인쇄 (인쇄 화면 · PDF)
@@ -243,12 +242,17 @@ def main():
             d = fitz.open(pp)
             npg = d.page_count
             sz = (round(d[0].rect.width), round(d[0].rect.height))
-            txt = ''.join(x.get_text() for x in d)
+            pgt = [x.get_text() for x in d]
+            txt = ''.join(pgt)
             d.close()
         except Exception as e:
-            npg, sz, txt = 0, (0, 0), str(e)
+            npg, sz, txt, pgt = 0, (0, 0), str(e), []
         chk('라이브 역순 인쇄 PDF — A4 세로 %s · %d쪽 · 게시기간(MM/DD~MM/DD) 텍스트 있음' % (sz, npg),
             sz == (595, 842) and npg >= 1 and ('~' in txt and '/' in txt), (sz, npg, txt[:160]))
+        chk('라이브 인쇄 PDF 레이아웃 — 첫 장에 머리글과 표가 함께 시작(빈 첫 장 없음) · 다음 장 머리글 반복',
+            npg >= 1 and pgt and ('설치요일' in pgt[0]) and ('~' in pgt[0])
+            and (npg < 2 or ('설치요일' in pgt[1] and '~' in pgt[1])),
+            [len(x) for x in pgt] + [x[:80] for x in pgt[:2]])
         pg.screenshot(path=os.path.join(OUT, 'live_admin-loc_print_rev.png'))
         pg.emulate_media(media='screen')
         pg.wait_for_timeout(700)

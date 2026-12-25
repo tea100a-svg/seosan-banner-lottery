@@ -188,9 +188,12 @@ def static_checks():
         and "if (el.hasAttribute('data-locrev'))" in app and "locRev: function (on)" in app)
     chk('admin-loc.html — #locProgress · #locRevChips(정순/역순) · ?v=%s' % VER,
         'id="locProgress"' in al and 'id="locRevChips"' in al and VER in al)
-    chk('style.css — .loc-progress/.lp-bar/.lp-day · 인쇄에서 .loc-progress 숨김',
+    chk('style.css — .loc-progress/.lp-bar/.lp-day · 인쇄에서 .loc-progress 숨김 · 게시위치 표 장나눔(머리글 반복·행 안 나뉨)',
         '.loc-progress{' in css and '.lp-bar{' in css and '.lp-day{' in css
-        and 'body.print-loc .loc-progress{display:none !important}' in css)
+        and 'body.print-loc .loc-progress{display:none !important}' in css
+        and 'body.print-loc .loc-table{table-layout:fixed !important;width:100% !important;page-break-inside:auto;break-inside:auto}' in css
+        and 'body.print-loc .loc-table thead{display:table-header-group}' in css
+        and 'body.print-loc .loc-detail-head{page-break-after:avoid;break-after:avoid}' in css)
     wseq = parse_work_order_seq(app)
     chk('r168 작업지시서 순서 유지 — WORK_ORDER_SEQ 108개 · 의료원사거리 → 석림육교 → 의료원담장 → 애향삼거리 · EXCEL_SEED_REV 9',
         len(wseq) == 108 and wseq.index('석림육교') + 1 == wseq.index('의료원담장') == wseq.index('애향삼거리') - 1
@@ -447,13 +450,18 @@ def behavior(browser, base):
         d1 = fitz.open(p1path)
         np1 = d1.page_count
         sz1 = (round(d1[0].rect.width), round(d1[0].rect.height))
-        txt1 = ''.join(pg_i.get_text() for pg_i in d1)
+        pgt = [pg_i.get_text() for pg_i in d1]
+        txt1 = ''.join(pgt)
         d1.close()
     except Exception as e:
-        np1, sz1, txt1 = 0, (0, 0), str(e)
+        np1, sz1, txt1, pgt = 0, (0, 0), str(e), []
     chk('역순 인쇄 PDF — A4 세로 %s · %d쪽 · 본문에 게시기간·게시동이 있음' % (sz1, np1),
         sz1 == (595, 842) and np1 >= 1 and ('/' in txt1 and '~' in txt1) and ('게시' in txt1 or '의료원' in txt1 or '석림' in txt1),
         (sz1, np1, txt1[:200]))
+    chk('역순 인쇄 PDF 레이아웃 — 첫 장에 머리글과 표가 함께 시작(머리글만 있는 빈 첫 장 없음) · 다음 장에도 표 머리글 반복',
+        np1 >= 1 and len(pgt) >= 1 and ('설치요일' in pgt[0]) and ('~' in pgt[0])
+        and (np1 < 2 or ('설치요일' in pgt[1] and '~' in pgt[1])),
+        [len(x) for x in pgt] + [x[:80] for x in pgt[:2]])
     shot(pg, 'local_admin-loc_print_rev.png')
     pg.emulate_media(media='screen')
     pg.wait_for_timeout(700)
