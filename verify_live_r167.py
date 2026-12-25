@@ -197,6 +197,9 @@ def main():
             pass
         p2g.evaluate("() => { const el = document.querySelector('#bsDatePick'); if (el) { el.value = '2026-12-21'; el.dispatchEvent(new Event('change', {bubbles:true})); } }")
         p2g.wait_for_timeout(2500)
+        # 접힘 폴더(일반·공문전용 저단·정치행정) 펼치기
+        p2g.evaluate("() => { document.querySelectorAll('[data-bsfoldtoggle]').forEach(b => { if (b.getAttribute('aria-expanded') !== 'true') b.click(); }); }")
+        p2g.wait_for_timeout(600)
         txt = p2g.evaluate("() => (document.body.innerText || '')")
         head = p2g.evaluate("() => { const e = document.querySelector('.bs-date-nav, .xl-date, .view-head'); return (document.body.innerText || '').slice(0, 400); }")
         has_new = ('드림학원' in txt)

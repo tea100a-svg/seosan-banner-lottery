@@ -56,6 +56,13 @@
 
 ## 5) 캐시 버스터 `20261225r167` (전 페이지 33개)
 
-## 검증
-- 로컬 `verify_r167.py` — 결과는 배포 후 README·아래 기록 참조.
-- 라이브 `verify_live_r167.py` — 라이브 페이지에서 마이페이지 사진 출력(2컷→1컷 · 4장/6장 표 안 잘림 · 가로/세로 전환) · 2026-12-21 76건 426매 · 콘솔 오류 0.
+## 검증 결과
+### 로컬 `verify_r167.py` — 27/27 PASS
+- 정적 10: 캐시 버스터 33개 `20261225r167` · 구버전 0 · `photoProofList` · `ppOrient`·방향 칩 · `printPhotoProof` @page landscape/portrait·printWithStyle · `printWithStyle` 다중 클래스 · `table.pp-info min-width:0` · `.pp-per-4/6 minmax(0,1fr)` · 가로 규칙 · README/릴리스 문서 · `EXCEL_SEED_REV 9`.
+- 동작 17(Chromium, 로컬 서버, 공용 DB는 읽기 전용 주입): 12-21 주차 76건 426매 공문 14건 · 3190 드림학원·3244 공감디자인 5면·3252 한솔광고 3면 · 2컷 게시대 앱(광고랜드 3170: 25장 → 24장) · 4장/6장 표 폭 96.1mm ≤ 칸 폭 96.1mm · 세로 4장 PDF 6쪽(595×842) x1 573.0 · 가로 칩 → `.pp-land`·landscape·print-photo-land · 가로 4장 PDF 6쪽(842×595) x1 819.8·y1 573.0 · 세로 되돌림 · 콘솔 오류 0 · 공용 DB version 변경 없음.
+
+### 라이브 `verify_live_r167.py` — 17/17 PASS (GitHub Pages, version 189)
+- 라이브 `mypage.html?v=20261225r167` — app.js r167 · 공용 서버 연결 · 12-21 주차 76건 426매 · 2컷→1컷(24 < 25) · 4장/6장 표 96.1mm ≤ 96.1mm · 세로 4장 PDF 6쪽 595×842 x1 573.0 · 가로 전환 후 PDF 6쪽 842×595 x1 819.8 y1 573.0 · 세로 되돌림 · 콘솔 오류 0.
+- 게시현황 1주(12.21~12.27) — 새 엑셀 문구 `드림학원` 표시 · 옛 문구 `제8차미세먼지` 없음 · 콘솔 오류 0. 게시대 현황 상단 "현재 게시 중 12.21 ~ 12.27 · 76건 접수".
+- `index.html`·`status.html` 콘솔 오류 0 · 검증 중 공용 DB version 189 그대로.
+- 증적: `evidence/r167/` — `live_mypage_proof_4_portrait.png` · `live_mypage_proof_4_landscape.png` · `live_board_schedule_1w.png` · `live_status.png` · `live_per4_portrait.pdf` · `live_per4_landscape.pdf` · `01_mypage_proof_per4_portrait.png` · `r167_per4_*.pdf`.
