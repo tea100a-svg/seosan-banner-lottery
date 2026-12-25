@@ -3712,7 +3712,7 @@
     ranks: { 1: [], 2: [], 3: [] }, slots: {}, rank: 1, designatedOnly: false,
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
-    locSel: '', locDay: '', locq: '', woLow: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
+    locSel: '', locDay: '', locq: '', locRev: false, woLow: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
     theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
@@ -20967,10 +20967,31 @@
      · 오른쪽: 그 건의 설치코스 — 설치요일 · 게시장소(게시대+동·단) · 관리번호 · 주소 · 위치설명
      · 게시대를 아직 배정받지 않았으면 신청한 1·2·3지망 게시대를 '신청'으로 표시합니다. */
   function locDayOrder(d) { return ({ '월': 1, '화': 2, '수': 3 })[d] || 9; }
+  function locFirstDayOf(rows) {
+    var hit = '';
+    ['월', '화', '수'].some(function (d) { if (rows.some(function (r) { return r.day === d; })) { hit = d; return true; } return false; });
+    return hit || (rows.length ? rows[0].day : '');
+  }
+  /* r170 — 게시 시작일은 게시대 설치요일마다 다르다 (월 +0일 · 화 +1일 · 수 +2일).
+     · 예) 2026-12-21(월) 주차 → 월요일 게시대 12/21~12/27 · 화요일 12/22~12/28 · 수요일 12/23~12/29
+     · 공문 등으로 1주(7일)가 아닌 기간이나 월요일이 아닌 시작일이 명시된 건은 그 기간을 그대로 쓴다. */
+  function locExplicitPeriodOf(a) {
+    if (!a || !a.official) return null;
+    var d = Number(a.days), s = isoDayOf(a.start);
+    if ((isFinite(d) && d > 0 && d !== 7) || (s && wd(s) !== '월')) {
+      var st = officialStartISOOf(a), en = officialEndISOOf(a);
+      return (st && en) ? { start: st, end: en } : null;
+    }
+    return null;
+  }
+  function locPeriodTxt(start, end) { return mmdd(start) + '~' + mmdd(end); }
   function locRowsOf(a) {
     var out = [];
     var aw = awardedPlacesOf(a);
     var use = aw.length ? aw : requestedPlacesOf(a).map(function (pid) { return { pid: pid, qty: 1, slot: slotFor(a, pid) }; });
+    var wmA = weekMeta(a.round);
+    var wkA = weekStartOf(a.postStart || a.start || (wmA && wmA.start) || locWeekStart());
+    var exP = locExplicitPeriodOf(a);
     use.forEach(function (pl) {
       var p = boardById(pl.pid);
       if (!p) return;
@@ -20979,14 +21000,15 @@
       var allDong = slotBoardAll(slot);
       var letter = (slot && slot.length > 1) ? String(slot).charAt(0) : '';
       var rowNo = slot ? String(slot).replace(/[^0-9]/g, '') : '';
-      var wmA = weekMeta(a.round);
-      var pStart = (wmA && wmA.start) || a.postStart || boardPostStart(p);
+      var pStart = exP ? exP.start : boardPostStart(p, wkA);
+      var pEnd = exP ? exP.end : addDays(pStart, 6);
       var locName = locGroupName(p.name);
       out.push({
         pid: p.id, day: p.day, place: locName + (slot ? slot : ''), name: p.name, locName: locName, slot: slot,
         letter: letter, rowNo: allDong ? '' : rowNo, allDong: allDong,
         dong: locName + (locName !== p.name ? ' (' + p.name + ')' : '') + (letter ? ' ' + letter + '동' : ''),
-        period: pStart + ' ~ ' + addDays(pStart, 6), start: pStart,
+        period: locPeriodTxt(pStart, pEnd), periodFull: pStart + ' ~ ' + pEnd, start: pStart, end: pEnd,
+        explicitPeriod: !!exP,
         code: p.code || '', addr: p.addr || '', desc: p.desc || '',
         low: !!p.low, assigned: aw.length > 0
       });
@@ -20996,6 +21018,8 @@
         (routeIdxOf(x.name) - routeIdxOf(y.name)) ||
         (x.place < y.place ? -1 : (x.place > y.place ? 1 : 0));
     });
+    /* r170 — 역순 출력: 정순(월→화→수 · 작업지시서 동선)을 정확히 뒤집는다 (수→화→월 · 동선 역방향) */
+    if (ui.locRev) out.reverse();
     return out;
   }
   function locWeekStart() { return weekStartOf(ui.locWeek || ROUND.postStart); }
@@ -21009,12 +21033,19 @@
     if (a.postStart && weekStartOf(a.postStart) === wk) return true;
     return false;
   }
-  function locApps() {
-    var q = String(ui.locq || '').trim();
+  var LOC_HIDE_STATUS = ['반려', '낙첨', '미입고취소', '미입금취소', '강제취소', '본인취소', '접수취소', '부족당첨취소'];
+  /* 이번 회차 게시위치 대상 전체 (요일·검색 필터 없음) — 진행률 계산의 분모 */
+  function locBaseApps() {
     var wk = locWeekStart(), rid = locRoundId();
     return db.apps.filter(function (a) {
       if (!locMatchesWeek(a, wk, rid)) return false;
-      if (['반려', '낙첨', '미입고취소', '미입금취소', '강제취소', '본인취소', '접수취소', '부족당첨취소'].indexOf(a.status) >= 0) return false;
+      if (LOC_HIDE_STATUS.indexOf(a.status) >= 0) return false;
+      return true;
+    });
+  }
+  function locApps() {
+    var q = String(ui.locq || '').trim();
+    var list = locBaseApps().filter(function (a) {
       if (ui.locDay) {
         var rows = locRowsOf(a);
         if (!rows.length || !rows.some(function (r) { return r.day === ui.locDay; })) return false;
@@ -21022,6 +21053,74 @@
       if (q && String(a.company + ' ' + (a.text || '')).indexOf(q) < 0) return false;
       return true;
     });
+    /* r170 — 역순: 목록 순서도 정확히 뒤집는다 */
+    if (ui.locRev) list = list.slice().reverse();
+    return list;
+  }
+  function locPct(n, d) { return d ? Math.round((n / d) * 1000) / 10 : 0; }
+  /* r170 — 해당 주 게시위치 설치 진행률
+     · 게첨 사전준비(locPrep 체크) · 입고확인(delivered) 두 상태를 건수·매수(게시대 수)와 요일별(월/화/수)로 센다. */
+  function locProgress() {
+    var list = locBaseApps();
+    var out = { apps: list.length, rows: 0,
+      prep: { apps: 0, rows: 0 }, deliv: { apps: 0, rows: 0 },
+      byDay: { '월': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0 },
+        '화': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0 },
+        '수': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0 } } };
+    list.forEach(function (a) {
+      var rows = locRowsOf(a);
+      if (!rows.length) return;
+      var prep = !!a.locPrep, deliv = !!a.delivered;
+      out.rows += rows.length;
+      if (prep) { out.prep.apps += 1; out.prep.rows += rows.length; }
+      if (deliv) { out.deliv.apps += 1; out.deliv.rows += rows.length; }
+      var seen = {};
+      rows.forEach(function (r) {
+        var d = out.byDay[r.day];
+        if (!d) return;
+        d.rows += 1;
+        if (prep) d.prep += 1;
+        if (deliv) d.deliv += 1;
+        if (!seen[r.day]) {
+          seen[r.day] = 1;
+          d.apps += 1;
+          if (prep) d.prepApps += 1;
+        }
+      });
+    });
+    out.prepPct = locPct(out.prep.apps, out.apps);
+    out.prepRowPct = locPct(out.prep.rows, out.rows);
+    out.delivPct = locPct(out.deliv.apps, out.apps);
+    out.delivRowPct = locPct(out.deliv.rows, out.rows);
+    ['월', '화', '수'].forEach(function (d) {
+      var x = out.byDay[d];
+      x.pct = locPct(x.prep, x.rows);
+      x.appsPct = locPct(x.prepApps, x.apps);
+    });
+    return out;
+  }
+  function renderLocProgress(wkLabel, pg) {
+    if (!$('#locProgress')) return;
+    pg = pg || locProgress();
+    var days = ['월', '화', '수'].map(function (d) {
+      var x = pg.byDay[d];
+      var on = (ui.locDay || '') === d;
+      return '<button type="button" class="chip theme-chip lp-day d-' + (d === '월' ? 'mon' : (d === '화' ? 'tue' : 'wed')) + (on ? ' active' : '') + '" data-locday="' + d + '" title="' +
+        d + '요일 — 게첨 사전준비 ' + x.prep + '/' + x.rows + '매 (' + x.pct.toFixed(1) + '%) · ' + x.prepApps + '/' + x.apps + '건 (' + x.appsPct.toFixed(1) + '%) · 이 요일만 보기">' +
+        d + '요일 <span class="tc">' + x.prep + '/' + x.rows + '매 (' + x.pct.toFixed(1) + '%)</span></button>';
+    }).join('');
+    $('#locProgress').innerHTML =
+      '<div class="lp-head"><b>📊 ' + esc(wkLabel) + ' 설치 진행률</b>' +
+        '<span class="sm">대상 ' + pg.apps + '건 · ' + pg.rows + '매 — ✓ 게첨 사전준비 완료 체크 · 📦 입고확인 기준</span></div>' +
+      '<div class="lp-row"><span class="lp-lab">✓ 게첨 사전준비</span>' +
+        '<div class="lp-bar lp-prep"><i style="width:' + pg.prepPct + '%"></i></div>' +
+        '<span class="lp-num">' + pg.prep.apps + ' / ' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)</span>' +
+        '<span class="lp-sub">' + pg.prep.rows + ' / ' + pg.rows + '매 (' + pg.prepRowPct.toFixed(1) + '%)</span></div>' +
+      '<div class="lp-row"><span class="lp-lab">📦 입고 확인</span>' +
+        '<div class="lp-bar lp-deliv"><i style="width:' + pg.delivPct + '%"></i></div>' +
+        '<span class="lp-num">' + pg.deliv.apps + ' / ' + pg.apps + '건 (' + pg.delivPct.toFixed(1) + '%)</span>' +
+        '<span class="lp-sub">' + pg.deliv.rows + ' / ' + pg.rows + '매 (' + pg.delivRowPct.toFixed(1) + '%)</span></div>' +
+      '<div class="lp-days" id="locProgDays"><span class="lp-days-t">요일별 게첨</span>' + days + '</div>';
   }
   function locMissedCount() {
     var wk = locWeekStart(), rid = locRoundId();
@@ -21035,15 +21134,24 @@
     var wm = weekMeta(wk);
     var wkLabel = wm ? wm.label : weekKpiLabel(wk);
     var list = locApps();
+    var pg = locProgress();
     var assignedN = list.filter(function (a) { return awardedPlacesOf(a).length; }).length;
-    $('#locInfo').textContent = wkLabel + ' ' + list.length + '건 · 배정 완료 ' + assignedN + '건 · 미입고 ' + locMissedCount() + '건';
+    $('#locInfo').textContent = wkLabel + ' ' + list.length + '건 · 배정 완료 ' + assignedN + '건 · 미입고 ' + locMissedCount() + '건 · 게첨 완료 ' + pg.prep.apps + '/' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)';
+    renderLocProgress(wkLabel, pg);
+    if ($('#locRevChips')) {
+      $('#locRevChips').innerHTML = [['0', '↕ 정순'], ['1', '↕ 역순']].map(function (x) {
+        var on = (!!ui.locRev) === (x[0] === '1');
+        return '<button class="chip theme-chip' + (on ? ' active' : '') + '" data-locrev="' + x[0] + '" type="button" title="' +
+          (x[0] === '1' ? '목록·인쇄를 정순(월→화→수 · 작업지시서 동선)의 역순으로 출력' : '월→화→수 · 작업지시서 동선 순서로') + '">' + x[1] + '</button>';
+      }).join('');
+    }
     if ($('#locDayChips')) {
       $('#locDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
         var on = (ui.locDay || '') === x[0];
         return '<button class="chip' + (on ? ' active' : '') + '" data-locday="' + x[0] + '" type="button">' + x[1] + '</button>';
       }).join('');
     }
-    if ($('#locCount')) $('#locCount').textContent = '미입고 현수막 ' + locMissedCount() + '건 · 목록 ' + list.length + '건';
+    if ($('#locCount')) $('#locCount').textContent = '미입고 현수막 ' + locMissedCount() + '건 · 목록 ' + list.length + '건 · 게첨 완료 ' + pg.prep.apps + '/' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)';
     if ($('#locSearch') && $('#locSearch').value !== (ui.locq || '')) $('#locSearch').value = ui.locq || '';
     if (!ui.locSel || !list.some(function (x) { return x.id === ui.locSel; })) ui.locSel = list.length ? list[0].id : '';
     $('#locList').innerHTML = list.length ? list.map(function (a, i) {
@@ -21054,7 +21162,7 @@
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="tag' + (a.delivered ? '' : ' broken') + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +
-        '<span class="li-sub"><b>' + qtyOf(a) + '매</b> · 게시대 ' + rows.length + '곳 · ' + esc(rows.length ? rows[0].day + '요일 시작' : '미배정') + prep + '</span>' +
+        '<span class="li-sub"><b>' + qtyOf(a) + '매</b> · 게시대 ' + rows.length + '곳 · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + prep + '</span>' +
         '</button>';
     }).join('') : '<div class="empty">조건에 맞는 배정·접수 건이 없습니다.</div>';
     renderLocDetail();
@@ -21068,7 +21176,7 @@
     var rows = locRowsOf(a);
     var assigned = awardedPlacesOf(a).length > 0;
     var head = '<div class="loc-detail-head"><div><b>' + esc(a.company) + ' · ' + esc(a.text || '') + ' 의 설치코스</b>' +
-      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + '</div></div>' +
+      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + (ui.locRev ? ' · <b style="color:var(--blue-d)">↕ 역순 출력</b>' : '') + '</div></div>' +
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
@@ -21093,7 +21201,7 @@
           '<td>' + colTxt + '</td>' +
           '<td class="loc-addr"><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
-          '<td class="mono">' + esc(r.period) + '</td>' +
+          '<td class="mono" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '">' + esc(r.period) + '</td>' +
           '<td style="text-align:center">' + (a.delivered
             ? '<span class="badge b-green" data-locdeliver="' + esc(a.id) + '"><i></i>입고완료</span>'
             : '<button class="btn sm primary" type="button" data-locdeliver="' + esc(a.id) + '">📦 입고확인</button>') + '</td></tr>';
@@ -25500,7 +25608,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locrev],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -26115,6 +26223,7 @@
       return;
     }
     if (el.hasAttribute('data-locday')) { ui.locDay = el.getAttribute('data-locday') || ''; renderLoc(); return; }
+    if (el.hasAttribute('data-locrev')) { ui.locRev = el.getAttribute('data-locrev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
     if (el.hasAttribute('data-locdeliver')) { toggleLocDelivered(el.getAttribute('data-locdeliver')); return; }
     if (el.hasAttribute('data-locprep')) {
       var lpEl = el;
@@ -28242,6 +28351,10 @@
     locPrep: function (id, on) { return setLocPrep(id, on); },
     locPrint: function (id) { return printLoc(id); },
     locFilter: function (day, q) { ui.locDay = day || ''; ui.locq = q || ''; renderLoc(); return locApps().length; },
+    locRev: function (on) { if (on !== undefined) { ui.locRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locRev; },
+    locProgress: function () { return locProgress(); },
+    locWeek: function (wk) { if (wk) { ui.locWeek = weekStartOf(wk); ui.locSel = ''; renderLoc(); } return locWeekStart(); },
+    locBaseIds: function () { return locBaseApps().map(function (a) { return a.id; }); },
     drawLines: function () { return (ui.lastDrawLines || []).slice(); },
     deviceView: function () { return deviceView(); },
     autoDeviceView: autoDeviceView,

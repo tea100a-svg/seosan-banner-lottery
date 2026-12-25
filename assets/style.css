@@ -1001,6 +1001,24 @@ details.faq p{font-size:13px;color:var(--body);margin-top:9px;line-height:1.65}
 .loc-day-tag{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;border-radius:6px;font-size:11px;font-weight:800;background:#eef3fb;color:#22407a}
 .loc-prep{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px;border:1px dashed #cfe0d1;border-radius:10px;background:#f6fbf7}
 .loc-prep.off{border-color:#e2c9c9;background:#fdf7f7}
+/* r170 — 게시위치 해당 주 설치 진행률(게첨 사전준비·입고확인) · 정순/역순 출력 토글 */
+.loc-progress{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin:0 0 12px;box-shadow:var(--sh-sm)}
+.loc-progress:empty{display:none}
+.lp-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:2px}
+.lp-head b{font-size:13px;color:var(--navy)}
+.lp-head .sm{font-size:11px;color:var(--muted);font-weight:700}
+.lp-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px}
+.lp-lab{flex:0 0 auto;min-width:96px;font-size:11.5px;font-weight:800;color:var(--body)}
+.lp-bar{flex:1 1 180px;min-width:110px;height:10px;border-radius:999px;background:#e8eef7;overflow:hidden}
+.lp-bar i{display:block;height:100%;border-radius:999px;background:var(--blue);transition:width .25s}
+.lp-bar.lp-deliv i{background:var(--ok)}
+.lp-num{font-size:12px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp-sub{font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp-days{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.lp-days-t{font-size:11px;font-weight:800;color:var(--muted)}
+.lp-day{padding:4px 10px;font-size:11px}
+.lp-day .tc{font-variant-numeric:tabular-nums}
+.loc-rev-chips{margin-left:auto}
 @media (max-width:900px){.loc-wrap{grid-template-columns:minmax(0,1fr)}.loc-list{max-height:340px}}
 /* ---------- 행사 우선접수 · 행사승인권한자 5명 (2026-11-22) ---------- */
 .ev-apply{border:1px solid #d8d2f2;border-radius:12px;background:#faf9ff;padding:12px;max-width:100%;box-sizing:border-box}
@@ -1411,6 +1429,7 @@ html[data-device-view="mobile"] .ev-who{height:40px;font-size:13px}
   /* 게시위치(위치보기) 인쇄 — 설치코스만 A4 세로 */
   body.print-loc > header.site-header, body.print-loc > nav.tabs, body.print-loc > footer.footer, body.print-loc > .demo-tools, body.print-loc > .toast{display:none !important}
   body.print-loc #locPanel .callout, body.print-loc #locPanel .loc-left, body.print-loc #locPanel .loc-tools,
+  body.print-loc #locPanel .loc-progress, body.print-loc .loc-progress,
   body.print-loc #locPanel .loc-detail-actions, body.print-loc #locPanel .admin-head{display:none !important}
   body.print-loc #locPanel{box-shadow:none !important;border:0 !important;padding:0 !important;margin:0 !important}
   body.print-loc .loc-wrap{display:block !important}
@@ -3238,7 +3257,7 @@ html.big-text .tabs{flex-wrap:wrap}
   body.print-photo #photoProof, body.print-photo #photoProof *{visibility:visible !important}
   body.print-loc #locPanel, body.print-loc #locPanel *{visibility:visible !important}
   /* 게시위치 종이에는 설치코스 표만 — 회차 조회 바·사전준비 칸·화면 제목은 빼고 위 여백도 없앤다 */
-  body.print-loc .view-head, body.print-loc #locPanel .loc-weekbar, body.print-loc #locPanel .loc-prep{display:none !important}
+  body.print-loc .view-head, body.print-loc #locPanel .loc-weekbar, body.print-loc #locPanel .loc-prep, body.print-loc .loc-progress{display:none !important}
   body.print-loc #adminSub.subtabs{display:none !important}
   body.print-loc main.main{padding-top:0 !important}
   /* ③ 접수대장·추첨결과 — 숨긴 관리 화면이 높이를 그대로 차지해 뒤에 빈 종이가 붙었다.
