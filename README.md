@@ -310,4 +310,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - `printPhotoProof()` 가 `printWithStyle()`(afterprint 정리)를 쓰도록 바꿔 인쇄 창이 열리기 전 600ms 뒤 스타일이 풀리던 것도 없앴습니다(`printWithStyle` 이 클래스 여러 개를 받게 함).
 5. **캐시 버스터** `20261225r167` (전 페이지 33개).
 
-검증: `python3 verify_r167.py` (로컬) · `python3 verify_live_r167.py` (라이브 — 마이페이지 사진 출력 2컷→1컷 · 4장/6장 표 안 잘림 · 가로/세로 전환 · 게시현황 12/21 76건 · 콘솔 오류 0). 자세한 결과는 [`docs/releases-r167.md`](docs/releases-r167.md).
+검증: `python3 verify_r167.py` (로컬 27/27 PASS) · `python3 verify_live_r167.py` (라이브 17/17 PASS — 마이페이지 사진 출력 2컷→1컷 · 4장/6장 표 안 잘림 · 가로/세로 전환 · 게시현황 12/21 76건 · 콘솔 오류 0 · version 189 그대로). 자세한 결과는 [`docs/releases-r167.md`](docs/releases-r167.md).
