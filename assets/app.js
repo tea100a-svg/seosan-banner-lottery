@@ -3712,7 +3712,7 @@
     ranks: { 1: [], 2: [], 3: [] }, slots: {}, rank: 1, designatedOnly: false,
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
-    locSel: '', locDay: '', locq: '', locRev: false, woLow: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
+    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, woLow: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
     theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
@@ -4106,6 +4106,18 @@
     db.placements.forEach(function (p) { n += weekFreeSeats(p.id, s); });
     return n;
   }
+  /* ── r171 — 엑셀·접수대장·미니앱에서 들어온 공문(db.apps[].official === true)을 공문으로 인정 ──
+     · 홈페이지 공문 우선접수(db.official)에 복사하지 않는다(이중집계·슬롯 충돌 방지).
+     · 화면별 집계가 db.official + official:true 앱을 함께 '공문'으로 센다. */
+  var OFFICIAL_APP_VOID = ['반려', '미입고취소', '미입금취소', '강제취소', '본인취소', '접수취소', '부족당첨취소'];
+  function isOfficialApp(a) { return !!(a && a.official === true); }
+  function officialAppSeatsOf(a) { return (isOfficialApp(a) && OFFICIAL_APP_VOID.indexOf(a.status) < 0) ? awardedOf(a) : 0; }
+  function officialAppsOf(week) {
+    var s = weekStartOf(week || activeWeekStart());
+    return db.apps.filter(function (a) {
+      return isOfficialApp(a) && OFFICIAL_APP_VOID.indexOf(a.status) < 0 && weekStartOf(a.start || a.week || ROUND.postStart) === s;
+    });
+  }
   /* 그 주 전체 요약 — 접수 건수 · 신청 매수 · 배정 매수 · 공문 배정 · 잔여 */
   function weekStatsOf(start) {
     var s = weekStartOf(start), list = appsOfWeek(s).filter(function (a) { return a.status !== '반려'; });
@@ -4113,10 +4125,16 @@
     list.forEach(function (a) { qty += qtyOf(a); if (a.mine) mine += 1; });
     db.placements.forEach(function (p) { seats += p.cap; });
     var awarded = weekAwardedOnPlaces(s);
-    var off = 0;
+    var off = 0, offAppN = 0;
     (db.official || []).forEach(function (o) {
       if (o.status !== 'active' || !officialCoversWeek(o, s)) return;
       off += (o.pids || []).length;
+    });
+    /* r171 — 엑셀·접수대장·미니앱 유래 공문(official:true)의 배정 면수(일반게시대 + 공문전용 저단)와 건수 */
+    list.forEach(function (a) {
+      if (!isOfficialApp(a) || OFFICIAL_APP_VOID.indexOf(a.status) >= 0) return;
+      off += awardedOf(a);
+      offAppN += 1;
     });
     var left = weekFreeOnPlaces(s);
     /* 정치행정 건수 — 주간 요약에 반영 (r140 · H5) */
@@ -4130,7 +4148,8 @@
     });
     var offN = 0;
     (db.official || []).forEach(function (o) { if (o.week === s && o.status !== 'canceled') offN += 1; });
-    return { start: s, n: list.length, qty: qty, awarded: awarded, mine: mine, official: off, officialN: offN,
+    offN += offAppN;   /* r171 — 엑셀·접수대장·미니앱 공문 건수 포함 */
+    return { start: s, n: list.length, qty: qty, awarded: awarded, mine: mine, official: off, officialN: offN, officialApps: offAppN,
       event: eventDayStats(list), political: pol,
       cap: seats, left: left, apps: list };
   }
@@ -4617,7 +4636,7 @@
     if (page === 'official') {
       s = weekStartOf(ui.offWeek || ROUND.postStart);
       extra = officialDaysSel() !== 7 ? (' (' + officialDaysSel() + '일)') : '';
-      return weekRangeTxt(s) + extra + ' · 공문 ' + officialRoundList(s).length + '건';
+      return weekRangeTxt(s) + extra + ' · 공문 ' + (officialRoundList(s).length + officialAppsOf(s).length) + '건';
     }
     if (page === 'draw') {
       s = weekStartOf(ui.drawWeek || ROUND.postStart);
@@ -12570,7 +12589,7 @@
     } else {
       out.no = a.id; out.status = awardedOf(a) > 0 ? '확정' : '가접수';
       out.advertiser = advOfApp(a).name; out.company = a.company; out.phone = a.phone;
-      out.text = a.text; out.appliedAt = a.appliedAt || ''; out.official = false;
+      out.text = a.text; out.appliedAt = a.appliedAt || ''; out.official = isOfficialApp(a);   /* r171 — 엑셀·미니앱 공문도 공문(면제) 형식 */
       awardedPlacesOf(a).forEach(function (x) { push(x.pid, x.qty || 1, x.slot || slotFor(a, x.pid)); });
     }
     out.qty = rows.length;
@@ -12649,6 +12668,14 @@
       if (weekStartOf(a.start || ROUND.postStart) !== wk) return;
       var seats = awardedOf(a);
       if (seats <= 0) return;
+      /* r171 — 엑셀·접수대장·미니앱 유래 공문(official:true)은 일반(gen)이 아니라 공문(off)으로 집계 → 시청 인지대 - (면제) */
+      if (isOfficialApp(a)) {
+        var ko = String(a.company || (advOfApp(a) || {}).name || '공문');
+        if (ko.indexOf('(공문)') < 0) ko += '(공문)';
+        if (!off[ko]) { off[ko] = { company: ko, count: 0, seats: 0, official: true }; oorder.push(ko); }
+        off[ko].count += 1; off[ko].seats += seats;
+        return;
+      }
       var k = a.company || '(업체명 없음)';
       if (!gen[k]) { gen[k] = { company: k, count: 0, seats: 0, official: false }; order.push(k); }
       gen[k].count += 1; gen[k].seats += seats;
@@ -19620,6 +19647,34 @@
         }).join('') + '</tbody></table></div></details>';
   }
 
+  /* r171 — 접수대장(엑셀)·미니앱에서 들어온 공문(db.apps[].official === true) 열람용 목록
+     · 홈페이지 공문 우선접수(db.official) 등록·해제와 섞지 않는다 — 조회와 게시 지정서 출력만 한다. */
+  function offAppListHTML(owk) {
+    var list = officialAppsOf(owk).slice().sort(function (a, b) {
+      return String(a.excelNo || a.id).localeCompare(String(b.excelNo || b.id), 'ko', { numeric: true });
+    });
+    if (!list.length) return '';
+    var seats = 0;
+    list.forEach(function (a) { seats += officialAppSeatsOf(a); });
+    var rows = list.map(function (a) {
+      var st = isoDayOf(a.start) || weekStartOf(a.start || a.week || ROUND.postStart);
+      var en = officialEndISOOf(a);
+      return '<tr data-offapp="' + esc(a.id) + '"><td class="mono">' + esc(a.excelNo ? '접수 ' + a.excelNo : a.id) + '</td>' +
+        '<td><span class="badge b-green"><i></i>공문</span></td>' +
+        '<td><span class="co">' + esc(a.company || '—') + '</span>' + (a.appType === 'agency' ? '<span class="sm">대행</span>' : '') +
+          '<span class="sm">' + esc(a.advertiser && a.advertiser !== a.company ? a.advertiser : '') + '</span></td>' +
+        '<td class="sm">' + esc(a.text || '') + '</td>' +
+        '<td class="mono" style="text-align:right">' + officialAppSeatsOf(a) + '면</td>' +
+        '<td class="sm mono">' + esc(st + ' ~ ' + en) + '</td>' +
+        '<td>' + statusBadge(a.status) + '</td>' +
+        '<td><button class="btn sm ghost" type="button" data-desig="' + esc(a.id) + '">게시 지정서</button></td></tr>';
+    }).join('');
+    return '<div class="off-app-box" data-offappbox="1" style="margin-top:14px">' +
+      '<div class="sect-label">📄 접수대장·엑셀 공문 ' + list.length + '건 (' + seats + '면) <span>읽기 전용 — 조회 · 게시 지정서 출력</span></div>' +
+      '<div class="hint-txt" style="margin:0 0 8px">접수대장(엑셀)·미니앱에서 공문으로 들어온 건입니다. 위 공문 우선접수 등록·해제와 별개이므로 여기서는 조회와 게시 지정서 출력만 합니다.</div>' +
+      '<div class="table-wrap"><table><thead><tr><th>접수번호</th><th>구분</th><th>업체(대행)</th><th>현수막 문구</th>' +
+      '<th style="text-align:right">면수</th><th>게시기간</th><th>상태</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  }
   function renderOffPanel() {
     if (!has('offPlaces')) return;
     if (!$('#offPlaces')) return;
@@ -19629,9 +19684,13 @@
     var list = officialRoundList(owk);
     var pend = list.filter(function (o) { return o.status === 'pending'; }).length;
     var rejList = officialRejectedList(owk);
-    if ($('#offInfo')) $('#offInfo').textContent = '게첨 주 ' + weekRangeTxt(owk) + ' · 공문 ' + list.length + '건 (확정 ' + (list.length - pend) + ' · 결재 중 ' + pend +
-      (rejList.length ? ' · 반려 ' + rejList.length : '') + ') · 사전 배정 ' +
-      officialSeatsTotal(owk) + '면 (일반 추첨 제외) · 게시대별 상한 40% 이하 · 1주(7일) 이하는 즉시 확정 · 8~28일은 장기공문 심사(' + officialNeedTxt() + ') 결재 후 확정';
+    /* r171 — 접수대장(엑셀)·미니앱에서 온 공문(official:true)도 이 주차에서 함께 참고·조회한다 (읽기 전용) */
+    var offApps = officialAppsOf(owk);
+    var offAppSeats = 0;
+    offApps.forEach(function (a) { offAppSeats += officialAppSeatsOf(a); });
+    if ($('#offInfo')) $('#offInfo').textContent = '게첨 주 ' + weekRangeTxt(owk) + ' · 공문 ' + (list.length + offApps.length) + '건 (확정 ' + (list.length - pend) + ' · 결재 중 ' + pend +
+      (rejList.length ? ' · 반려 ' + rejList.length : '') + (offApps.length ? ' · 접수대장·엑셀 ' + offApps.length + '건 ' + offAppSeats + '면' : '') + ') · 사전 배정 ' +
+      (officialSeatsTotal(owk) + offAppSeats) + '면 (일반 추첨 제외) · 게시대별 상한 40% 이하 · 1주(7일) 이하는 즉시 확정 · 8~28일은 장기공문 심사(' + officialNeedTxt() + ') 결재 후 확정';
     $('#offDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
       var on = (ui.offDay || '') === x[0];
       return '<button class="chip' + (on ? ' active' : '') + '" data-offday="' + x[0] + '" type="button">' + x[1] + '</button>';
@@ -19857,6 +19916,8 @@
             '<button class="btn sm ghost" data-offcancel="' + o.id + '" type="button">해제</button></div></td></tr>';
         }).join('') + '</tbody></table>'
       : '<div class="empty">' + IC.doc + '<div>등록된 시청 공문 우선배정이 없습니다. 위에서 기관·문구·게시대를 골라 등록하면 추첨 전에 면이 먼저 배정됩니다.</div></div>';
+    /* r171 — 접수대장(엑셀)·미니앱에서 온 공문(official:true)은 별도 읽기 전용 목록으로 보여 준다 (db.official과 분리) */
+    if ($('#offAppBox')) $('#offAppBox').innerHTML = offAppListHTML(owk);
     /* 반려된 공문은 접힘 잠에서 — 표에는 섞지 않고 건수만 머리에 적는다 */
     if ($('#offRejBox')) {
       $('#offRejBox').innerHTML = rejList.length ? offRejFoldHTML(rejList) : '';
@@ -20124,7 +20185,13 @@
      "접수대장도 출력해서 파일링해야 될꺼 같은데" · "게시대추첨도 결과출력해야되지?"
      · 선택한 게첨 주차의 접수대장·추첨결과를 A4 파일링용 인쇄 뷰로 만든다. */
   function sheetWeekLabel(s) { return (weekMeta(weekRoundId(s)) || {}).label || weekRoundId(s); }
-  function sheetFeeOf(a) { return feeFor(Math.max(1, awardedOf(a) > 0 ? awardedOf(a) : qtyOf(a)), a.days || 7).total; }
+  /* r171 — 공문(엑셀·접수대장·미니앱 유래 official:true 포함)은 1매 7,700원(탈부착·관리비 7,000 + 부가세 700 · 시청 인지대 0원 면제) 단가 */
+  function officialFeeOf(qty) { return FEE.official * Math.max(1, Number(qty) || 0); }
+  function sheetFeeOf(a) {
+    var q = Math.max(1, awardedOf(a) > 0 ? awardedOf(a) : qtyOf(a));
+    if (isOfficialApp(a)) return officialFeeOf(q);
+    return feeFor(q, a.days || 7).total;
+  }
   function sheetHeadHTML(title, s, w) {
     return '<div class="sh-head">' +
       '<div class="sh-org">사단법인 충청남도옥외광고협회 서산시지부</div>' +
@@ -20169,7 +20236,7 @@
       '<thead><tr><th>연번</th><th>접수번호</th><th>업체(신청)</th><th>실제 광고주</th><th>광고 문구</th>' +
       '<th>수량</th><th>1지망</th><th>2지망</th><th>3지망</th><th>결과</th><th>배정</th><th>금액</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="12" class="c">해당 주차 접수가 없습니다.</td></tr>') + '</tbody></table>' +
-      '<div class="sh-note">※ 금액은 배정 매수(미배정 시 신청 매수) 기준 1매 10,700원(탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000) · 1주(7일) 기준입니다.</div>' +
+      '<div class="sh-note">※ 금액은 배정 매수(미배정 시 신청 매수) 기준 1매 10,700원(탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000) · 1주(7일) 기준입니다. 공문(official) 건은 1매 7,700원(탈부착·관리비 7,000 + 부가세 700 · 시청 인지대 0원 면제)입니다.</div>' +
       sheetSignHTML() + '</div>';
   }
   function drawResultSheetHTML(s) {
@@ -20276,10 +20343,10 @@
        · 공문은 별도 표에만 있어 “이번 주 전체를 한 장으로” 볼 수 없었다.
        · 접수대장에 공문 행을 함께 넣고, 구분 칩으로 유형별로 걸러 본다. */
     var kindD = String(ui.drawKind || '');
-    function drawKindOf(a) { return a.polApp ? 'political' : (a.eventApp ? 'event' : 'normal'); }
+    function drawKindOf(a) { return isOfficialApp(a) ? 'official' : (a.polApp ? 'political' : (a.eventApp ? 'event' : 'normal')); }
     var DRAW_KIND_META = { normal: { l: '일반', c: 'b-blue' }, event: { l: '행사', c: 'b-amber' }, official: { l: '공문', c: 'b-green' }, political: { l: '정치', c: 'b-purple' } };
     function drawMatch(a) {
-      if (kindD && kindD !== 'official' && drawKindOf(a) !== kindD) return false;
+      if (kindD && drawKindOf(a) !== kindD) return false;
       if (statD && String(a.status || '') !== statD) return false;
       if (!qD) return true;
       var t = [a.id, a.waitId, a.company, a.owner, a.text, (advOfApp(a) || {}).name,
@@ -20296,11 +20363,14 @@
       return t.indexOf(qD) >= 0;
     }) : [];
     offRows.sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
-    var kindCnt = { normal: 0, event: 0, official: (db.official || []).filter(function (o) { return o.status !== 'canceled' && weekStartOf(o.week || officialStartISOOf(o) || '') === s; }).length, political: 0 };
+    /* r171 — kindCnt.official = 홈페이지 공문접수(offHomeN) + official:true 앱(아래 allRows 집계) */
+    var offHomeN = (db.official || []).filter(function (o) { return o.status !== 'canceled' && weekStartOf(o.week || officialStartISOOf(o) || '') === s; }).length;
+    var kindCnt = { normal: 0, event: 0, official: offHomeN, political: 0 };
     allRows.forEach(function (a) { kindCnt[drawKindOf(a)] = (kindCnt[drawKindOf(a)] || 0) + 1; });
+    var drawTotalN = allRows.length + offHomeN;
     if ($('#drawKindChips')) {
       $('#drawKindChips').innerHTML = '<span class="chip-lbl">구분</span>' +
-        '<button class="chip' + (kindD ? '' : ' active') + '" type="button" data-drawkind="">전체 <b>' + (allRows.length + kindCnt.official) + '</b></button>' +
+        '<button class="chip' + (kindD ? '' : ' active') + '" type="button" data-drawkind="">전체 <b>' + drawTotalN + '</b></button>' +
         ['normal', 'event', 'official', 'political'].map(function (k) {
           return '<button class="chip' + (kindD === k ? ' active' : '') + '" type="button" data-drawkind="' + k + '">' + DRAW_KIND_META[k].l + ' <b>' + (kindCnt[k] || 0) + '</b></button>';
         }).join('');
@@ -20324,8 +20394,8 @@
     if ($('#drawListInfo')) {
       var filt = (qD || statD || kindD);
       $('#drawListInfo').innerHTML = '접수 <b>' + (rows.length + offRows.length) + '건</b>' +
-        (kindD === 'official' ? ' <span class="sm">(공문 접수만)</span>' : (offRows.length ? ' <span class="sm">(일반·행사·정치 ' + rows.length + ' + 공문 ' + offRows.length + ')</span>' : '')) +
-        (filt ? ' <span class="sm">(전체 ' + (allRows.length + kindCnt.official) + '건 중 검색·필터)</span>' : '') +
+        (kindD === 'official' ? ' <span class="sm">(공문만)</span>' : (offRows.length ? ' <span class="sm">(일반·행사·공문·정치 ' + rows.length + ' + 홈페이지 공문 ' + offRows.length + ')</span>' : '')) +
+        (filt ? ' <span class="sm">(전체 ' + drawTotalN + '건 중 검색·필터)</span>' : '') +
         (rows.length > 60 && !ui.drawAll ? ' · <b class="sm">60건씩 보기</b>' : '') +
         (filt ? ' <span class="sm">· A4 출력은 필터와 관계없이 이 주차 전체 ' + allRows.length + '건</span>' : '');
     }
@@ -20366,7 +20436,7 @@
           : '')
       : '<div class="empty">' + IC.empty + '<div>' +
         ((qD || statD || kindD)
-          ? '검색·필터에 해당하는 접수 건이 없습니다. (이 주차 전체 ' + (allRows.length + kindCnt.official) + '건)'
+          ? '검색·필터에 해당하는 접수 건이 없습니다. (이 주차 전체 ' + drawTotalN + '건)'
           : weekRangeTxt(s) + ' 게첨 주에 접수된 건이 없습니다.') + '</div></div>';
     /* 검색어 입력이 멈추면 다시 그린다 — 한 번만 연결 */
     var dqIn = $('#drawSearchIn');
@@ -21018,8 +21088,8 @@
         (routeIdxOf(x.name) - routeIdxOf(y.name)) ||
         (x.place < y.place ? -1 : (x.place > y.place ? 1 : 0));
     });
-    /* r170 — 역순 출력: 정순(월→화→수 · 작업지시서 동선)을 정확히 뒤집는다 (수→화→월 · 동선 역방향) */
-    if (ui.locRev) out.reverse();
+    /* r171 — 설치지역(코스) 행 역순: 광고건 역순(ui.locAppRev)과 따로 독립 동작한다 */
+    if (ui.locRowRev) out.reverse();
     return out;
   }
   function locWeekStart() { return weekStartOf(ui.locWeek || ROUND.postStart); }
@@ -21053,8 +21123,8 @@
       if (q && String(a.company + ' ' + (a.text || '')).indexOf(q) < 0) return false;
       return true;
     });
-    /* r170 — 역순: 목록 순서도 정확히 뒤집는다 */
-    if (ui.locRev) list = list.slice().reverse();
+    /* r171 — 광고건 역순(ui.locAppRev): 목록 순서만 뒤집는다 (설치지역 역순 ui.locRowRev와 독립) */
+    if (ui.locAppRev) list = list.slice().reverse();
     return list;
   }
   function locPct(n, d) { return d ? Math.round((n / d) * 1000) / 10 : 0; }
@@ -21139,11 +21209,16 @@
     $('#locInfo').textContent = wkLabel + ' ' + list.length + '건 · 배정 완료 ' + assignedN + '건 · 미입고 ' + locMissedCount() + '건 · 게첨 완료 ' + pg.prep.apps + '/' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)';
     renderLocProgress(wkLabel, pg);
     if ($('#locRevChips')) {
-      $('#locRevChips').innerHTML = [['0', '↕ 정순'], ['1', '↕ 역순']].map(function (x) {
-        var on = (!!ui.locRev) === (x[0] === '1');
-        return '<button class="chip theme-chip' + (on ? ' active' : '') + '" data-locrev="' + x[0] + '" type="button" title="' +
-          (x[0] === '1' ? '목록·인쇄를 정순(월→화→수 · 작업지시서 동선)의 역순으로 출력' : '월→화→수 · 작업지시서 동선 순서로') + '">' + x[1] + '</button>';
-      }).join('');
+      /* r171 — 광고건 순서 · 설치지역(코스) 순서를 따로 뒤집는다 (두 개의 독립 토글) */
+      function locRevChipsHTML(lbl, attr, flag, titleOn, titleOff) {
+        return '<span class="loc-rev-grp"><span class="loc-rev-lbl">' + lbl + '</span>' + [['0', '↕ 정순', titleOff], ['1', '↕ 역순', titleOn]].map(function (x) {
+          var on = (!!flag) === (x[0] === '1');
+          return '<button class="chip theme-chip' + (on ? ' active' : '') + '" ' + attr + '="' + x[0] + '" type="button" title="' + x[2] + '">' + x[1] + '</button>';
+        }).join('') + '</span>';
+      }
+      $('#locRevChips').innerHTML =
+        locRevChipsHTML('광고건', 'data-locapprev', ui.locAppRev, '왼쪽 광고건 목록을 역순으로', '광고건 목록을 정순으로') +
+        locRevChipsHTML('설치지역', 'data-locrowrev', ui.locRowRev, '상세 표·인쇄의 설치지역(코스) 행을 역순(수→화→월 · 동선 역방향)으로', '설치지역(코스) 행을 월→화→수 · 작업지시서 동선 순서로');
     }
     if ($('#locDayChips')) {
       $('#locDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
@@ -21151,7 +21226,7 @@
         return '<button class="chip' + (on ? ' active' : '') + '" data-locday="' + x[0] + '" type="button">' + x[1] + '</button>';
       }).join('');
     }
-    if ($('#locCount')) $('#locCount').textContent = '미입고 현수막 ' + locMissedCount() + '건 · 목록 ' + list.length + '건 · 게첨 완료 ' + pg.prep.apps + '/' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)';
+    if ($('#locCount')) $('#locCount').textContent = '미입고 현수막 ' + locMissedCount() + '건 · 목록 ' + list.length + '건' + (ui.locAppRev ? ' (광고건 ↕ 역순)' : '') + ' · 게첨 완료 ' + pg.prep.apps + '/' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)';
     if ($('#locSearch') && $('#locSearch').value !== (ui.locq || '')) $('#locSearch').value = ui.locq || '';
     if (!ui.locSel || !list.some(function (x) { return x.id === ui.locSel; })) ui.locSel = list.length ? list[0].id : '';
     $('#locList').innerHTML = list.length ? list.map(function (a, i) {
@@ -21176,7 +21251,7 @@
     var rows = locRowsOf(a);
     var assigned = awardedPlacesOf(a).length > 0;
     var head = '<div class="loc-detail-head"><div><b>' + esc(a.company) + ' · ' + esc(a.text || '') + ' 의 설치코스</b>' +
-      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + (ui.locRev ? ' · <b style="color:var(--blue-d)">↕ 역순 출력</b>' : '') + '</div></div>' +
+      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
@@ -25608,7 +25683,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locrev],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -26223,7 +26298,8 @@
       return;
     }
     if (el.hasAttribute('data-locday')) { ui.locDay = el.getAttribute('data-locday') || ''; renderLoc(); return; }
-    if (el.hasAttribute('data-locrev')) { ui.locRev = el.getAttribute('data-locrev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
+    if (el.hasAttribute('data-locapprev')) { ui.locAppRev = el.getAttribute('data-locapprev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
+    if (el.hasAttribute('data-locrowrev')) { ui.locRowRev = el.getAttribute('data-locrowrev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
     if (el.hasAttribute('data-locdeliver')) { toggleLocDelivered(el.getAttribute('data-locdeliver')); return; }
     if (el.hasAttribute('data-locprep')) {
       var lpEl = el;
@@ -28351,7 +28427,9 @@
     locPrep: function (id, on) { return setLocPrep(id, on); },
     locPrint: function (id) { return printLoc(id); },
     locFilter: function (day, q) { ui.locDay = day || ''; ui.locq = q || ''; renderLoc(); return locApps().length; },
-    locRev: function (on) { if (on !== undefined) { ui.locRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locRev; },
+    locRev: function (on) { if (on !== undefined) { ui.locAppRev = !!on; ui.locRowRev = !!on; ui.locAddrRows = {}; renderLoc(); } return { app: !!ui.locAppRev, row: !!ui.locRowRev }; },
+    locAppRev: function (on) { if (on !== undefined) { ui.locAppRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locAppRev; },
+    locRowRev: function (on) { if (on !== undefined) { ui.locRowRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locRowRev; },
     locProgress: function () { return locProgress(); },
     locWeek: function (wk) { if (wk) { ui.locWeek = weekStartOf(wk); ui.locSel = ''; renderLoc(); } return locWeekStart(); },
     locBaseIds: function () { return locBaseApps().map(function (a) { return a.id; }); },
@@ -28679,6 +28757,9 @@
     makerPanel: function () { renderAdmin(); return { info: String($('#makerBlockInfo') ? $('#makerBlockInfo').textContent : ''), table: String($('#makerBlockTable') ? $('#makerBlockTable').innerHTML : '') }; },
     /* 공문 2주 전자결재 */
     approveOfficial: function (id, who) { var r = approveOfficial(id, who); return r ? { id: r.id, status: r.status, days: r.days, done: officialDoneCount(r), next: officialNextStep(r), chain: officialChainTxt(r) } : null; },
+    offAppList: function (wk) { return officialAppsOf(wk).map(function (a) { return { id: a.id, excelNo: a.excelNo || '', company: a.company, seats: officialAppSeatsOf(a), status: a.status }; }); },
+    /* r171 검증용 — 공문 접수 화면에서 날짜 입력칸으로 지난 주차를 읽기 전용 조회 */
+    offWeekShow: function (s0) { var s = weekStartOf(s0); if ($('#offStart')) $('#offStart').value = s; if ($('#offEnd')) $('#offEnd').value = isoAddDays(s, 6); renderOffPanel(); return weekRangeTxt(s); },
     officialRound: function () {
       return officialRoundList().map(function (o) {
         return { id: o.id, org: o.org, status: o.status, days: officialDaysOf(o), done: officialDoneCount(o), next: officialNextStep(o), chain: officialChainTxt(o) };
@@ -28690,7 +28771,7 @@
     setStatusWeek: function (s) { calPickWeek('status', s); return weekStartOf(ui.statusWeek); },
     setApplyWeek: function (s) { return setApplyWeek(s, { silent: true }); },
     setOffWeek: function (s) { calPickWeek('official', s); return weekStartOf(ui.offWeek); },
-    weekStats: function (s) { var r = weekStatsOf(s || activeWeekStart()); return { start: r.start, n: r.n, qty: r.qty, awarded: r.awarded, official: r.official, cap: r.cap, left: r.left }; },
+    weekStats: function (s) { var r = weekStatsOf(s || activeWeekStart()); return { start: r.start, n: r.n, qty: r.qty, awarded: r.awarded, official: r.official, officialN: r.officialN, officialApps: r.officialApps, cap: r.cap, left: r.left }; },
     weekApps: function (s) { return appsOfWeek(s || activeWeekStart()).map(function (a) { return { id: a.id, company: a.company, advertiser: a.advertiser, start: a.start, status: a.status, qty: a.qty, memberId: a.memberId }; }); },
     weekOptions: function (ym) { return monthWeeksOf(ym || (ui.calMonth.status || currentPostingWeek().slice(0, 7))); },
     officialChainOf: function (id) { var o = null; (db.official || []).forEach(function (x) { if (x.id === id) o = x; }); return o ? { days: officialDaysOf(o), exception: !!o.exception, chain: officialChainFor(o).map(function (c) { return c.k; }), done: officialDoneCount(o), next: officialNextStep(o), len: officialChainLen(o), status: o.status, week: officialWeekOf(o), slots: (o.slots || []).slice(), pids: (o.pids || []).slice() } : null; },
@@ -29318,7 +29399,7 @@
     offPick: function (pid) { toggleOffPick(pid); return offSelList(); },
     offClear: function () { ui.offSel = {}; renderOffPanel(); return []; },
     offDay: function (d) { ui.offDay = d || ''; renderOffPanel(); return true; },
-    offPanel: function () { renderOffPanel(); return { info: String($('#offInfo') ? $('#offInfo').textContent : ''), table: String($('#offTable').innerHTML), picks: String($('#offPlaces').innerHTML), pickInfo: String($('#offPickInfo').textContent) }; },
+    offPanel: function () { renderOffPanel(); return { info: String($('#offInfo') ? $('#offInfo').textContent : ''), table: String($('#offTable').innerHTML), picks: String($('#offPlaces').innerHTML), pickInfo: String($('#offPickInfo').textContent), appbox: String($('#offAppBox') ? $('#offAppBox').innerHTML : ''), weekNow: String($('#offWeekNow') ? $('#offWeekNow').textContent : '') }; },
 
     /* 자동반복접수 · 한 주 쉬어가기 정책 검증용 */
     repeatState: function () { return repeatState(); },
