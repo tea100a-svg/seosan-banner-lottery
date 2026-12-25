@@ -452,6 +452,7 @@ def behavior(browser, base):
         sz1 = (round(d1[0].rect.width), round(d1[0].rect.height))
         pgt = [pg_i.get_text() for pg_i in d1]
         txt1 = ''.join(pgt)
+        d1[0].get_pixmap(dpi=100).save(os.path.join(SHOTS, 'local_print_rev_p1.png'))
         d1.close()
     except Exception as e:
         np1, sz1, txt1, pgt = 0, (0, 0), str(e), []
@@ -462,7 +463,6 @@ def behavior(browser, base):
         np1 >= 1 and len(pgt) >= 1 and ('설치요일' in pgt[0]) and ('~' in pgt[0])
         and (np1 < 2 or ('설치요일' in pgt[1] and '~' in pgt[1])),
         [len(x) for x in pgt] + [x[:80] for x in pgt[:2]])
-    shot(pg, 'local_admin-loc_print_rev.png')
     pg.emulate_media(media='screen')
     pg.wait_for_timeout(700)
     chk('인쇄 뒤 정리 — body.print-loc 해제 · @page 규칙 비움',

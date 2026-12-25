@@ -244,6 +244,7 @@ def main():
             sz = (round(d[0].rect.width), round(d[0].rect.height))
             pgt = [x.get_text() for x in d]
             txt = ''.join(pgt)
+            d[0].get_pixmap(dpi=100).save(os.path.join(OUT, 'live_print_rev_p1.png'))
             d.close()
         except Exception as e:
             npg, sz, txt, pgt = 0, (0, 0), str(e), []
@@ -253,7 +254,6 @@ def main():
             npg >= 1 and pgt and ('설치요일' in pgt[0]) and ('~' in pgt[0])
             and (npg < 2 or ('설치요일' in pgt[1] and '~' in pgt[1])),
             [len(x) for x in pgt] + [x[:80] for x in pgt[:2]])
-        pg.screenshot(path=os.path.join(OUT, 'live_admin-loc_print_rev.png'))
         pg.emulate_media(media='screen')
         pg.wait_for_timeout(700)
         chk('라이브 인쇄 뒤 정리 — body.print-loc 해제 · @page 규칙 비움',
