@@ -96,4 +96,13 @@
   - 새로고침 후 5등분 유지 · 2026-12-21 주차 철거 420매 (월 156 · 화 155 · 수 109) · 이어 게시 14매 제외 (전주 434매) · 설치 426매 그대로.
   - 합성(메모리 복사본만 수정 — 공용 DB 무변경) — ① BM-261224-162 20매 `directInstall` → 협회설치 404매 · 직접설치 20매 · 분할표·경계 목표 재계산(누적 일치) ② BM-261224-132 첫 자리 문구·업체를 전주 게시분과 같게 → 이어 게시 10매 · 철거 416매 (월 167 · 화 156 · 수 93).
   - 모바일 390px 가로 넘침 0 · 플로팅 표시 · 경계 15행 · 콘솔 오류 0 · 비GET 차단 11건 · 공용 DB version 306 그대로(해시 그대로).
-  - 증적: `seosan-banner-lottery/evidence/r182/` — `local_admin-docs_r182_sum5.png` · `local_admin-docs_r182_float5.png` · `local_admin-docs_r182_print5.png` · `local_admin-docs_r182_mobile.png` · `local_verify_r182.log`(→ `evidence/r182_local_verify.log`).
+  - 증적: `seosan-banner-lottery/evidence/r182/` — `local_admin-docs_r182_sum5.png` · `local_admin-docs_r182_float5.png` · `local_admin-docs_r182_print5.png` · `local_admin-docs_r182_mobile.png` · 로그 `evidence/r182_local_verify.log`.
+- **라이브 `verify_live_r182.py` — 20/20 PASS** (GitHub Pages · version 306 · audit 최신 218)
+  - 배포 app.js r182 함수·woData 규칙·r181 WORK_ORDER_SEQ 유지 · admin-docs.html `?v=20261226r182`·안내 문구 · style.css r182 규칙.
+  - 라이브 2026-12-28 — 철거 417 (월 168 · 화 156 · 수 93) · 이어 게시 9매 제외 (전주 426매) · oracle 일치 · 설치 424 (177·156·91) · 표 453줄 · 이어 게시 9행 · 옛 현수막 회수 칸 0.
+  - 라이브 분할표 12행 · 칩 4개 · 5등분 → 강조 5행 · 경계 15행(35·71·106·142·177 / 31·62·94·125·156 / 18·36·55·73·91) · 4등분 → 강조 4행 · 경계 12행(44·89·133·177 / 39·78·117·156 / 23·46·68·91) · 3등분 → 강조 3행 · 경계 9행(59·118·177 / 52·104·156 / 30·61·91) · 누적 일치 · 켜진 칩 다시 누르면 해제.
+  - 라이브 플로팅 — 맨 위 숨김 → 스크롤 시 fixed(머리말 아래 +6px · 폭 1180 · 5등분 표 5행 · 칩 4개) · 맨 위로 오면 숨김 · 인쇄 숨김 · 새로고침 후 유지.
+  - 라이브 인쇄 — 플로팅 숨김 · 분할표 12행 · 선택 등분 `rgb(255,246,204)` · 경계 15행 `rgb(255,247,230)` 점선 · 칩 숨김.
+  - 라이브 2026-12-21 — 철거 420 (월 156 · 화 155 · 수 109) · 이어 게시 14매 제외 (전주 434매) · 설치 426 (170·162·94).
+  - 읽기 전용 — 비GET 차단 4건(PATCH·POST) · 공용 DB version 306 · 해시 · audit 최신 218 그대로 · 콘솔 오류 0.
+  - 증적: `seosan-banner-lottery/evidence/r182/` — `live_admin-docs_r182_sum5.png` · `live_admin-docs_r182_float5.png` · `live_admin-docs_r182_print5.png` · 로그 `evidence/r182_live_verify.log`.

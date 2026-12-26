@@ -13,6 +13,7 @@
 """
 import datetime
 import functools
+import math
 import hashlib
 import json
 import os
@@ -265,7 +266,7 @@ def main():
             a_by = {'월': 177, '화': 156, '수': 91}
         EXPEC = {}
         for n in (5, 4, 3):
-            EXPEC[str(n)] = [round(a_by[d] * k / n) for d in ('월', '화', '수') for k in range(1, n + 1)]
+            EXPEC[str(n)] = [int(math.floor(a_by[d] * k / n + 0.5)) for d in ('월', '화', '수') for k in range(1, n + 1)]   # JS Math.round(양수) 와 같은 반올림
 
         s0 = pg.evaluate("""() => { const t = document.querySelector('#woSplitTbl');
           return t ? {rows: t.querySelectorAll('tbody tr').length, sel: t.querySelectorAll('tr.ws-sel').length,

@@ -715,4 +715,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - 라이브 `lottery_state` 는 읽기 전용으로만 확인했습니다 — 엑셀 12-28 주차와 줄 단위 차이 4면(저단 L23·L24 이어 게시 2 · 석지제사거리 양대B5·세무서사거리 수석B2 3303/이십일세기 2)이 있으나 합계·요일별 매수는 상쇄되어 일치합니다(`docs/releases-r182.md` 3절).
 5. **캐시 버스터** `20261226r182` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r182.py` 로컬 **41/41 PASS** · `python3 verify_live_r182.py` 라이브 **PASS** — `docs/releases-r182.md` 참고.
+검증: `python3 verify_r182.py` 로컬 **41/41 PASS** · `python3 verify_live_r182.py` 라이브 **20/20 PASS** — `docs/releases-r182.md` 참고.
