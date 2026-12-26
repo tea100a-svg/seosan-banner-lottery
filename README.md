@@ -502,4 +502,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - `renderLoc()` 의 순번(`1. 업체명`)과 건별 누적 매수·퍼센트(`누적 N매 (X%)`, `data-loccum`/`data-loccumpct`)는 `locApps()` 가 돌려준 이 표시 순서 그대로 위에서부터 누적합니다 — 마지막 건이 `누적 423매 (100.0%)`. 선택 기본값(`ui.locSel = list[0].id`)도 일반 광고건 첫 항목 그대로입니다.
 3. **캐시 버스터** `20261226r175` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r175.py` 로컬 __LOCAL__ PASS · `python3 verify_live_r175.py` 라이브 __LIVE__ PASS — `docs/releases-r175.md` 참고.
+검증: `python3 verify_r175.py` 로컬 **38/38 PASS** · `python3 verify_live_r175.py` 라이브 **23/23 PASS** — `docs/releases-r175.md` 참고.

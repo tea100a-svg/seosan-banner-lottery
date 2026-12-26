@@ -153,7 +153,7 @@ def main():
             and 'if (ui.locAppRev) { locNormal.reverse(); locOffs.reverse(); }' in js
             and 'return locNormal.concat(locOffs);' in js
             and 'if (ui.locAppRev) list = list.slice().reverse();' not in js
-            and "'<button type=\"button\" class=\"loc-item' + (a.locPrep ? ' is-prep' : '') + (a.id === ui.locSel ? ' on' : '')\"" in js
+            and "'<button type=\"button\" class=\"loc-item' + (a.locPrep ? ' is-prep' : '') + (a.id === ui.locSel ? ' on' : '')" in js
             and 'function locFloatSpaceSync()' in js and 'function locDefaultWeek()' in js, len(js))
         chk('배포 admin-loc.html · style.css — app.js?v=%s · .loc-item.is-prep(#eaf7ed · 4px #2e7d32) · .is-prep.on(파란 테두리 + #e1f2e6)' % VER,
             ('app.js?v=' + VER) in al and ('style.css?v=' + VER) in al and 'id="locFloatBar"' in al

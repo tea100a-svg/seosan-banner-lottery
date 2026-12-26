@@ -46,7 +46,22 @@
   - 콘솔 오류 0 · 검증 중 공용 DB 쓰기 요청 차단 4건(POST·PATCH) · 검증 중 version 206 · state 해시 그대로.
 - 증적: `seosan-banner-lottery/evidence/r175/` — `local_admin-loc_r175_list_fwd.png` · `local_admin-loc_r175_list_rev.png` · `local_admin-loc_r175_list.png` · `local_admin-loc_r175_mobile.png`.
 
-### 라이브 `verify_live_r175.py` — __LIVE_LINE__
-__LIVE_DETAIL__
+### 라이브 `verify_live_r175.py` — 23/23 PASS (GitHub Pages · version 206 · 감사 로그 최신 id 135 그대로)
+- 배포 `app.js` — `locApps()` `locNormal`/`locOffs` 분리 → `ui.locAppRev` 면 각각 reverse → `locNormal.concat(locOffs)` (옛 `list.slice().reverse()` 없음) · `renderLoc()` `class="loc-item' + (a.locPrep ? ' is-prep' : '') + (a.id === ui.locSel ? ' on' : '')` · r174 기능(locFloatSpaceSync · locDefaultWeek) 유지. 배포 `admin-loc.html` — `app.js?v=20261226r175` · `style.css?v=20261226r175` · `#locFloatBar`. 배포 `style.css` — `.loc-item.is-prep{border-color:#9ccf9f;border-left:4px solid #2e7d32;background:#eaf7ed}` · `.loc-item.is-prep:hover` · `.loc-item.is-prep.on{border-color:var(--blue);border-left-color:#2e7d32;background:#e1f2e6;box-shadow:0 0 0 2px rgba(28,111,184,.2)}`.
+- 라이브 2026-12-28 주차 — 목록 67건 = 일반 광고건 61건 + 공문 6건 · 사전준비 완료 16건 · 총 423매 (공용 상태 version 206 에서 독립 계산).
+  - **정순 순서** — DOM id 순서 = 일반 61건 + 공문 6건(맨 뒤) · 첫 공문 62번째 · 그 앞 공문 0건 · 순번 `1. … 67.` DOM 순서대로.
+  - **`.is-prep`** — 16건 = 상태 `locPrep` 16건 · `background-color` rgb(234, 247, 237) = #eaf7ed vs 일반 rgb(255, 255, 255) · 녹색 계열(g > r, g > b) · `border-left` 4px rgb(46, 125, 50) = #2e7d32 (일반 1px).
+  - **선택+사전준비(.is-prep.on)** — 초록 배경 rgb(225, 242, 230) = #e1f2e6 · 왼쪽 초록선 4px #2e7d32 유지 · 위/오른쪽/아래 파란 선택 테두리 rgb(29, 95, 214) = `--blue` · 그림자 `rgba(28,111,184,.2) 0 0 0 2px` — 선택 아님 `.is-prep`(#eaf7ed · 그림자 없음)와 구분. 일반 항목 선택(.on)은 rgb(243, 248, 255) = #f3f8ff · 파란 테두리 · `border-left` 1px 그대로.
+  - **누적 매수·퍼센트** — 정순: 단조 증가 · 마지막 `누적 423매 (100.0%)`. 역순: 새 순서(일반 역순 → 공문 역순)대로 누적 · 마지막 `누적 423매 (100.0%)`.
+  - **역순([광고건 ↕ 역순])** — 일반 61건 역순 · 공문 6건 역순이되 계속 맨 뒤(62번째부터) · `.is-prep` 16건 초록 강조 그대로 · 정순 복귀 시 원래 순서.
+  - **모바일 390px** — 정순/역순 순서 같음 · `.is-prep` 16건 초록 배경(#eaf7ed, 선택 `.on` 은 #e1f2e6) · 왼쪽 초록선 4px · `scrollWidth 390` 가로 넘침 0.
+  - 콘솔 오류 0 · 비GET 요청 차단 4건 · 공용 DB version 206 · state 해시 · 감사 로그 최신 id 135 그대로.
+- 증적: `seosan-banner-lottery/evidence/r175/` — `live_admin-loc_r175_list_fwd.png` · `live_admin-loc_r175_list_rev.png` · `live_admin-loc_r175_list.png` · `live_admin-loc_r175_mobile.png`.
+- 참고 — 검증 중 공용 DB `lottery_state` 는 version 206 그대로였고(로컬·라이브 모두 같은 상태: 12-28 주차 67건 · 게첨 완료 111/423매 26.2% · 16/67건), 우리 검증은 비GET 요청을 차단해 쓰기를 하지 않았습니다.
 
-__NOTE__
+## 5) 변경 파일
+
+- `multipage/assets/app.js` — `locApps()` 정렬 · `renderLoc()` `is-prep` 클래스
+- `multipage/assets/style.css` — `.loc-item.is-prep` · `:hover` · `.loc-item.is-prep.on`
+- `multipage/*.html` (33개) — 캐시 버스터 `20261226r175`
+- `multipage/README.md` · `multipage/docs/releases-r175.md` · `multipage/verify_r175.py` · `multipage/verify_live_r175.py` (+ `_deploy/` 동기화)
