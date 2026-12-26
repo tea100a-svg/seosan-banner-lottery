@@ -3324,10 +3324,11 @@ html.big-text .tabs{flex-wrap:wrap}
    · admin-loc.html 에서만: 스크롤해도 항상 화면에 fixed 로 떠 있다
    · 광고건/설치지역 정순·역순 · 진행 퍼센트(매수 기준) · 종료 예정시간
    · r174 — 화면 최상단(top:8px)으로 이동 (아래 r174 절 참고)
+   · r177 — 최대 폭 1120px → 1200px (종료 예정 문구에 날짜·요일·근무시간·휴게가 붙어도 데스크톱에서 한 줄 유지)
    · @media print 에서는 절대 나오지 않는다
    ══════════════════════════════════════════════════════════════════════ */
 .loc-float{position:fixed;left:50%;top:8px;bottom:auto;transform:translateX(-50%);z-index:65;
-  width:min(1120px,calc(100vw - 24px));max-width:calc(100vw - 24px);
+  width:min(1200px,calc(100vw - 24px));max-width:calc(100vw - 24px);
   border-radius:16px;border:1px solid rgba(148,186,255,.30);
   background:linear-gradient(135deg,rgba(9,26,52,.95),rgba(18,50,96,.95));
   color:#e8f1ff;box-shadow:0 10px 30px rgba(6,20,44,.38),inset 0 1px 0 rgba(255,255,255,.08);
@@ -3387,10 +3388,14 @@ body[data-page="admin-loc"] .site-header{position:relative;top:auto}
 }
 /* ══════════════════════════════════════════════════════════════════════
    r176 (2026-12-26) — 게시위치 설치코스 표(#locDetail · 인쇄 printLoc) 5줄마다 굵은 가로 구분선
-   · 데이터 행 5번째·10번째·15번째·20번째…(tr.loc-row-5) 아래쪽을 진하고 굵게(#475569 · 2.5px)
+   · 데이터 행 5번째·10번째·15번째·20번째…(tr.loc-row-5) 아래쪽을 진하고 굵게
    · 요일 배경(tr.d-mon/d-tue/d-wed) 위에서도 · 인쇄(body.print-loc)에서도 선명하게 유지
+   r177 (2026-12-26 김재봉 님 지시 #57031 "다섯장 마다 줄긋기 안 되 있어") — 흐린 #475569 2.5px → 거의 검정 #0f172a · 3px 로 강화
+   · border-collapse:collapse 경계에서 다른 행 테두리에 덮이지 않게 다음 행 tr.loc-row-5 + tr td 위쪽에도 같은 색 border-top
    ══════════════════════════════════════════════════════════════════════ */
-.loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.loc-table tr.loc-row-5 td{border-bottom:3px solid #0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.loc-table tr.loc-row-5 + tr td{border-top:2px solid #0f172a !important}
 @media print{
-  body.print-loc .loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-loc .loc-table tr.loc-row-5 td{border-bottom:3px solid #0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-loc .loc-table tr.loc-row-5 + tr td{border-top:2px solid #0f172a !important}
 }

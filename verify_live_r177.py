@@ -1,0 +1,721 @@
+# -*- coding: utf-8 -*-
+"""r177 라이브 검증 — GitHub Pages 배포 후 실제 페이지에서 확인 (읽기 전용).
+
+  · 배포 app.js — 근무시간 창(09~12 · 13~18) · locAddWorkMs · locWorkMsBetween · locMixPlan(80장마다 10분) ·
+    locClockOf M/D(요일) HH:MM · span/locAddWorkMs/needMs · '· 근무시간' · '섞기 N분'
+  · 배포 style.css — tr.loc-row-5 td 3px solid #0f172a !important · tr.loc-row-5 + tr td border-top 2px #0f172a · 인쇄 규칙 ·
+    .loc-float 최대 폭 1200px
+  · 라이브 admin-loc — 근무시간 기준 종료 예정(독립 계산 일치) · 시나리오(평일 일과 중/점심/17:50 · 금 17:50 · 토 16:05 · 주말 야간 · 일 10:00) ·
+    현수막 섞는 시간(80장마다 10분: 424매 0매→50분 · 162매→30분 · 405매→0분 · 320/321/340/341/360/361장) ·
+    #locFloatEta · #locProgEta 문구 · 플로팅 바 한 줄 · 5n 행 3px #0f172a · 인쇄 · PDF · 모바일 390px
+  · 콘솔 오류 0 · 공용 DB version·audit·state 해시 변화 없음
+
+    python3 seosan-banner-lottery/_deploy/verify_live_r177.py
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+
+os.environ['LD_LIBRARY_PATH'] = '/workspace/.preview-run/syslibs:/workspace/.preview-run/libs:/workspace/.preview-run:' + os.environ.get('LD_LIBRARY_PATH', '')
+from playwright.sync_api import sync_playwright
+
+BASE = 'https://tea100a-svg.github.io/seosan-banner-lottery/'
+CHROME = '/workspace/.preview-run/chrome-headless-shell'
+SB = 'https://bnkxjvetecaumnqotijw.supabase.co'
+KEY = 'sb_publishable_CLsMSWbAfXtSaaWTlprtTg_22oK0RkF'
+VER = '20261226r177'
+OUT = '/workspace/seosan-banner-lottery/evidence/r177'
+RES = []
+HDR = {'apikey': KEY, 'Authorization': 'Bearer ' + KEY}
+VOID = ['반려', '낙첨', '미입고취소', '미입금취소', '강제취소', '본인취소', '접수취소', '부족당첨취소']
+RID = '2026-W51'
+WK = '2026-12-28'
+SEP = '#0f172a'
+SEP_RGB = 'rgb(15, 23, 42)'
+LINE_RGB = 'rgb(226, 232, 242)'
+DAY_BG = {'mon': 'rgb(251, 233, 220)', 'tue': 'rgb(231, 242, 222)', 'wed': 'rgb(225, 238, 249)'}
+KST = datetime.timezone(datetime.timedelta(hours=9))
+WINDOWS = [(9 * 60, 12 * 60), (13 * 60, 18 * 60)]
+WEEK_KOR = '월화수목금토일'
+
+DOM_ROWS = """() => Array.from(document.querySelectorAll('#locDetail table.loc-table tbody tr')).map((tr, i) => {
+  const tds = Array.from(tr.children);
+  const cs = tds.map(td => getComputedStyle(td));
+  return { idx: i + 1, cls: tr.className, has5: tr.classList.contains('loc-row-5'), ntd: tds.length,
+    day: tr.classList.contains('d-mon') ? 'mon' : (tr.classList.contains('d-tue') ? 'tue' : (tr.classList.contains('d-wed') ? 'wed' : '')),
+    w: cs.map(c => parseFloat(c.borderBottomWidth)), c: cs.map(c => c.borderBottomColor), s: cs.map(c => c.borderBottomStyle),
+    tw: cs.map(c => parseFloat(c.borderTopWidth)), tc: cs.map(c => c.borderTopColor),
+    bg: cs.map(c => c.backgroundColor),
+    pca: cs.map(c => (c.getPropertyValue('print-color-adjust') || c.getPropertyValue('-webkit-print-color-adjust') || '').trim()),
+    fsz: cs.map(c => parseFloat(c.fontSize)) };
+})"""
+
+
+def chk(name, ok, det=''):
+    RES.append((name, bool(ok), det))
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  — ' + str(det)[:700]))
+
+
+def rest():
+    req = urllib.request.Request(SB + '/rest/v1/lottery_state?id=eq.main&select=id,version,updated_at,updated_by,state', headers=HDR)
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read().decode('utf-8'))[0]
+
+
+def rest_audit_top():
+    req = urllib.request.Request(SB + '/rest/v1/lottery_audit?select=id,created_at&order=id.desc&limit=1', headers=HDR)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        rows = json.loads(r.read().decode('utf-8') or 'null')
+    return rows[0]['id'] if rows else None
+
+
+def state_hash(state):
+    return hashlib.sha256(json.dumps(state, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+
+
+def rows_of(a):
+    ap = a.get('assignedPlaces') or []
+    if ap:
+        return [x.get('pid') for x in ap]
+    if a.get('assignedTo'):
+        return [a['assignedTo']]
+    out = []
+    keys = ['priority1'] if a.get('designatedOnly') else ['priority1', 'priority2', 'priority3']
+    for k in keys:
+        arr = a.get(k)
+        if not isinstance(arr, list):
+            arr = [a.get('p1'), a.get('p2'), a.get('p3')] if k == 'priority1' else []
+        for x in arr:
+            if x and x not in out:
+                out.append(x)
+    return out
+
+
+def week_apps(state):
+    return [a for a in state['apps']
+            if a.get('status') not in VOID and (a.get('round') == RID or (a.get('postStart') or '')[:10] == WK)]
+
+
+def parse_rgb(s):
+    m = re.match(r'rgba?\((\d+),\s*(\d+),\s*(\d+)', s or '')
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def row_ok(r):
+    return r['has5'] and all(w == 3 for w in r['w']) and all(c == SEP_RGB for c in r['c']) and all(s == 'solid' for s in r['s'])
+
+
+def row_normal(r):
+    return (not r['has5']) and all(w == 1 for w in r['w']) and all(c == LINE_RGB for c in r['c'])
+
+
+def row_last(r):
+    return (not r['has5']) and all(w == 0 for w in r['w'])
+
+
+# ---------------- 독립 계산(oracle) ----------------
+def kst(y, mo, d, h, mi, s=0):
+    return int(datetime.datetime(y, mo, d, h, mi, s, tzinfo=KST).timestamp() * 1000)
+
+
+def _dt(ms):
+    return datetime.datetime.fromtimestamp(ms / 1000.0, KST)
+
+
+def day_floor(ms):
+    d = _dt(ms)
+    return int(datetime.datetime(d.year, d.month, d.day, tzinfo=KST).timestamp() * 1000)
+
+
+def next_day(day):
+    d = _dt(day) + datetime.timedelta(days=1)
+    return int(datetime.datetime(d.year, d.month, d.day, tzinfo=KST).timestamp() * 1000)
+
+
+def is_weekend(ms):
+    return _dt(ms).weekday() >= 5
+
+
+def add_work(start, need):
+    if need <= 0:
+        return start
+    t, rem = start, need
+    day = day_floor(t)
+    for g in range(400):
+        if rem <= 0:
+            break
+        wknd = is_weekend(day)
+        active = (not wknd or t >= day + 9 * 3600000) if g == 0 else (not wknd)
+        if active:
+            for a, b in WINDOWS:
+                if rem <= 0:
+                    break
+                ws, we = day + a * 60000, day + b * 60000
+                if t >= we:
+                    continue
+                if t < ws:
+                    t = ws
+                avail = we - t
+                if avail >= rem:
+                    t += rem
+                    rem = 0
+                    break
+                rem -= avail
+                t = we
+        day = next_day(day)
+        if rem > 0:
+            t = day
+    return t
+
+
+def work_between(a, b, incl_weekend=True):
+    if not b > a:
+        return 0
+    total = 0
+    day = day_floor(a)
+    end = day_floor(b)
+    for _ in range(400):
+        if day > end:
+            break
+        if incl_weekend or not is_weekend(day):
+            for s, e in WINDOWS:
+                ws, we = day + s * 60000, day + e * 60000
+                lo, hi = max(a, ws), min(b, we)
+                if hi > lo:
+                    total += hi - lo
+        day = next_day(day)
+    return total
+
+
+def clock_of(ms, now):
+    d = _dt(ms)
+    n = _dt(now)
+    t = '%02d:%02d' % (d.hour, d.minute)
+    if d.date() == n.date():
+        return t
+    if d.date() == n.date() + datetime.timedelta(days=1):
+        return '익일 ' + t
+    return '%d/%d(%s) %s' % (d.month, d.day, WEEK_KOR[d.weekday()], t)
+
+
+def mix_plan(rows, done):
+    marks = list(range(80, rows, 80))
+    left = sum(1 for k in marks if done < k)
+    return {'every': 80, 'min': 10, 'marks': marks, 'left': left, 'remMixMin': left * 10}
+
+
+def clamp_sec(span_ms, done_rows):
+    return max(15.0, min(900.0, (span_ms / 1000.0) / done_rows))
+
+
+def wait_sync(pg, timeout=40000):
+    try:
+        pg.wait_for_function("() => { const s = window.SEOSAN_VERIFY && window.SEOSAN_VERIFY.syncState(); return s && s.ready && s.online && !s.saving; }", timeout=timeout)
+    except Exception:
+        pass
+
+
+def pick(pg, app_id, settle=400):
+    pg.evaluate("(id) => SEOSAN_VERIFY.locPick(id)", app_id)
+    pg.wait_for_timeout(settle)
+
+
+def main():
+    row0 = rest()
+    v0 = row0['version']
+    h0 = state_hash(row0['state'])
+    a0 = rest_audit_top()
+    print('server before: version %s · audit top id %s' % (v0, a0))
+
+    # 배포 정적 파일
+    try:
+        with urllib.request.urlopen(BASE + 'assets/app.js?v=' + VER, timeout=60) as r:
+            js = r.read().decode('utf-8', 'replace')
+        with urllib.request.urlopen(BASE + 'admin-loc.html?v=' + VER, timeout=60) as r:
+            al = r.read().decode('utf-8', 'replace')
+        with urllib.request.urlopen(BASE + 'assets/style.css?v=' + VER, timeout=60) as r:
+            css = r.read().decode('utf-8', 'replace')
+        base_rule = '.loc-table tr.loc-row-5 td{border-bottom:3px solid #0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+        next_rule = '.loc-table tr.loc-row-5 + tr td{border-top:2px solid #0f172a !important}'
+        print_rule = 'body.print-loc .loc-table tr.loc-row-5 td{border-bottom:3px solid #0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+        print_next = 'body.print-loc .loc-table tr.loc-row-5 + tr td{border-top:2px solid #0f172a !important}'
+        chk('배포 app.js — r177 근무시간 창 · locAddWorkMs · locWorkMsBetween · locMixPlan(80장마다 10분) · locClockOf(요일) · 섞기 문구 · r176 유지',
+            'var LOC_WORK_WINDOWS = [[9 * 60, 12 * 60], [13 * 60, 18 * 60]];' in js
+            and 'var LOC_MIX_EVERY = 80;' in js and 'var LOC_MIX_MIN = 10;' in js
+            and 'function locAddWorkMs(startMs, needMs)' in js and 'function locWorkMsBetween(a, b, inclWeekend)' in js
+            and 'function locMixPlan(rows, doneRows)' in js and 'LOC_BREAK' not in js and 'locBreakPlan' not in js
+            and "return (d.getMonth() + 1) + '/' + d.getDate() + '(' + locWeekKor(ms) + ') ' + t;" in js
+            and 'var span = ts.length >= 2 ? locWorkMsBetween(ts[0], ts[ts.length - 1], true) : 0;' in js
+            and "out.mixMs = Math.round(out.remMixMin * 60000);" in js and "out.needMs = out.workMs + out.mixMs;" in js
+            and "out.at = locAddWorkMs(now, out.needMs);" in js
+            and "+ '분 · 근무시간')" in js and ": '예상(매당 2분 · 근무시간)';" in js
+            and "(e.mode === 'done' || !e.remMixMin ? '' : ' · 섞기 ' + e.remMixMin + '분');" in js
+            and 'var row5 = ((i + 1) % 5 === 0);' in js and 'locEtaWith: function (pg, nowMs)' in js
+            and 'locMixPlan: function (rows, doneRows)' in js and 'locEtaText: function (pg, nowMs)' in js, len(js))
+        chk('배포 admin-loc.html · style.css — app.js?v=%s · 5줄 구분선 3px solid %s · 다음 행 border-top 2px %s · 인쇄 규칙 · 이전 2.5px #475569 없음 · .loc-float 1200px' % (VER, SEP, SEP),
+            ('app.js?v=' + VER) in al and ('style.css?v=' + VER) in al and 'id="locFloatBar"' in al
+            and base_rule in css and next_rule in css and print_rule in css and print_next in css
+            and 'border-bottom:2.5px solid #475569' not in css
+            and 'width:min(1200px,calc(100vw - 24px));max-width:calc(100vw - 24px);' in css
+            and '.loc-item.is-prep{border-color:#9ccf9f;border-left:4px solid #2e7d32;background:#eaf7ed}' in css, (len(al), len(css)))
+    except Exception as e:
+        chk('배포 파일 확인', False, e)
+
+    with sync_playwright() as p:
+        br = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        ctx = br.new_context(viewport={'width': 1440, 'height': 1000})
+        blocked = []
+
+        def guard(route):
+            if route.request.method == 'GET':
+                route.continue_()
+            else:
+                blocked.append(route.request.method + ' ' + route.request.url.split('?')[0])
+                route.fulfill(status=200, content_type='application/json', body='[]')
+        ctx.route(re.compile(r'/rest/v1/'), guard)
+        errs = []
+        pg = ctx.new_page()
+        pg.on('console', lambda m: errs.append(m.type + ': ' + m.text) if m.type == 'error' else None)
+        pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
+        os.makedirs(OUT, exist_ok=True)
+
+        pg.goto(BASE + 'admin-loc.html?v=' + VER, wait_until='domcontentloaded')
+        wait_sync(pg)
+        pg.wait_for_timeout(600)
+        src = pg.evaluate("() => { const s = document.querySelector('script[src*=\\\"assets/app.js\\\"]'); return s ? s.getAttribute('src') : ''; }")
+        sync = pg.evaluate("window.SEOSAN_VERIFY.syncState()")
+        # 페이지가 읽은 상태와 REST 가 같도록(사용자가 그새 저장했으면) 한 번 더 맞춘다
+        if sync.get('version') != v0:
+            row0 = rest()
+            v0 = row0['version']
+            h0 = state_hash(row0['state'])
+            a0 = rest_audit_top()
+            print('server re-read: version %s · audit top id %s' % (v0, a0))
+        chk('라이브 admin-loc — app.js?v=%s · 공용 서버 연결(v%s) · 저장 중 아님 · 기본 회차 2026-12-28' % (VER, sync.get('version')),
+            (VER in (src or '')) and sync.get('online') and not sync.get('saving') and sync.get('version') == v0
+            and pg.evaluate("SEOSAN_VERIFY.locWeek()") == WK, (src, sync.get('version'), v0, pg.evaluate("SEOSAN_VERIFY.locWeek()")))
+        pg.evaluate("SEOSAN_VERIFY.setRole('super')")
+        pg.wait_for_timeout(600)
+
+        st = row0['state']
+        wk = week_apps(st)
+        wk_sorted = sorted(wk, key=lambda a: (-len(rows_of(a)), str(a.get('id'))))
+        big = wk_sorted[0]
+        big_n = len(rows_of(big))
+        pg_rows = sum(len(rows_of(a)) for a in wk)
+        pg_prep = sum(len(rows_of(a)) for a in wk if a.get('locPrep'))
+        pg_rem = pg_rows - pg_prep
+        mx_exp = mix_plan(pg_rows, pg_prep)
+        ts = sorted(int(a['locPrepAt']) for a in wk if a.get('locPrep') and isinstance(a.get('locPrepAt'), (int, float)) and a['locPrepAt'] > 1e12)
+        done_ts = sum(len(rows_of(a)) for a in wk if a.get('locPrep') and isinstance(a.get('locPrepAt'), (int, float)) and a['locPrepAt'] > 1e12)
+        span_exp = work_between(ts[0], ts[-1], True) if len(ts) >= 2 else 0
+        if len(ts) >= 2 and span_exp >= 60000 and done_ts > 0:
+            mode_exp, sec_exp = 'measured', clamp_sec(span_exp, done_ts)
+        else:
+            mode_exp, sec_exp = 'base', 120.0
+        alt = next((a for a in wk_sorted if 5 <= len(rows_of(a)) and len(rows_of(a)) % 5 != 0), None)
+        alt_n = len(rows_of(alt)) if alt else 0
+        print('state: week apps %d · rows %d · prep %d · rem %d' % (len(wk), pg_rows, pg_prep, pg_rem))
+        print('mix plan: 80장마다 10분 · marks %s · done %d · left %d · remMixMin %d' % (mx_exp['marks'], pg_prep, mx_exp['left'], mx_exp['remMixMin']))
+        print('ts: %d건 · doneWithTs %d · 근무시간 span %d ms (%.1f분) → %s secPerRow %.3f' % (len(ts), done_ts, span_exp, span_exp / 60000.0, mode_exp, sec_exp))
+        print('target: %s %s %d행 · alt: %s' % (big['id'], big.get('company'), big_n, (alt.get('company') + ' %d행' % alt_n) if alt else '없음'))
+
+        # ---------- 라이브 종료 예정시간 (지금 · 독립 계산) ----------
+        dom = pg.evaluate("""() => {
+          const nowC = Date.now();
+          SEOSAN_VERIFY.locRefreshEta();
+          const e = SEOSAN_VERIFY.locEta(nowC);
+          const bar = document.querySelector('#locFloatBar'), eta = document.querySelector('#locFloatEta'), prog = document.querySelector('#locProgEta');
+          const br = bar.getBoundingClientRect(), rev = bar.querySelector('.lfb-rev').getBoundingClientRect(), eb = eta.getBoundingClientRect();
+          return { nowC: nowC, e: e, float: eta.innerText.trim(), prog: prog.innerText.trim(),
+            bar: { left: br.left, right: br.right, top: br.top, width: br.width, height: br.height, sw: bar.scrollWidth, cw: bar.clientWidth },
+            sameRow: Math.abs(eb.top - rev.top) < 14, padTop: parseFloat(getComputedStyle(document.body).paddingTop),
+            docW: document.documentElement.scrollWidth, vw: window.innerWidth };
+        }""")
+        e_now = dom['e']
+        need_now = e_now['workMs'] + e_now['mixMs']
+        sub_full = e_now['sub'] + ' · 남은 ' + str(e_now['rem']) + '매' + ((' · 섞기 %d분' % e_now['remMixMin']) if e_now['remMixMin'] else '')
+        chk('라이브 지금 — 근무시간 기준 ETA(독립 계산 일치) · %s · %s' % (e_now['main'], sub_full),
+            e_now['at'] == add_work(dom['nowC'], need_now) and e_now['hhmm'] == clock_of(e_now['at'], dom['nowC'])
+            and e_now['main'] == '⏱️ 종료 예정 ' + e_now['hhmm']
+            and e_now['rem'] == pg_rem and e_now['mode'] == mode_exp and abs(e_now['secPerRow'] - sec_exp) < 1e-6
+            and e_now['mixMarks'] == mx_exp['marks'] and e_now['remMixCnt'] == mx_exp['left'] and e_now['remMixMin'] == mx_exp['remMixMin']
+            and e_now['mixMs'] == mx_exp['remMixMin'] * 60000 and e_now['workMs'] == round(pg_rem * e_now['secPerRow'] * 1000)
+            and e_now['needMs'] == need_now and e_now['spanMs'] == span_exp and e_now['tsCount'] == len(ts)
+            and e_now['mixEvery'] == 80 and e_now['mixMin'] == 10,
+            (e_now['hhmm'], clock_of(e_now['at'], dom['nowC']), e_now['at'], add_work(dom['nowC'], need_now), e_now['mode'], e_now['secPerRow'], sec_exp, e_now['remMixMin']))
+        chk('라이브 플로팅 바 #locFloatEta — "%s" · #locProgEta 한 줄에 같은 문구 + 타임스탬프 %d건' % (sub_full, e_now['tsCount']),
+            dom['float'].replace('\n', ' ') == e_now['main'] + ' ' + sub_full
+            and dom['prog'].replace('\n', ' ').startswith(e_now['main']) and sub_full in dom['prog'].replace('\n', ' ')
+            and (('타임스탬프 %d건' % e_now['tsCount']) in dom['prog'] if e_now['mode'] == 'measured' else True)
+            and ('근무시간' in dom['float']) and ((('섞기 %d분' % e_now['remMixMin']) in dom['float']) if e_now['remMixMin'] else True),
+            (dom['float'], dom['prog']))
+        chk('라이브 플로팅 바 1440px — 최대 폭 1200px · 가운데 · 종료 예정 한 줄(높이 %.1fpx) · 본문 위 여백 %.0fpx · 가로 넘침 0' % (
+            dom['bar']['height'], dom['padTop']),
+            abs(dom['bar']['width'] - 1200) < 1 and abs((dom['bar']['left'] + dom['bar']['right']) / 2 - dom['vw'] / 2) < 2
+            and dom['bar']['height'] < 64 and dom['sameRow'] and dom['padTop'] >= dom['bar']['height']
+            and dom['bar']['sw'] <= dom['bar']['cw'] + 1 and dom['docW'] <= dom['vw'], dom['bar'])
+        try:
+            pg.screenshot(path=os.path.join(OUT, 'live_admin-loc_r177_full.png'))
+        except Exception:
+            pass
+
+        # ---------- 근무시간 단위 함수 · 시나리오 ----------
+        ADD_CASES = [
+            ('월 10:00 + 180분 = 14:00 (점심 건너뜀)', kst(2026, 12, 28, 10, 0), 180 * 60000, kst(2026, 12, 28, 14, 0)),
+            ('월 12:30(점심) + 30분 = 13:30', kst(2026, 12, 28, 12, 30), 30 * 60000, kst(2026, 12, 28, 13, 30)),
+            ('월 17:50 + 15분 = 익일 09:05', kst(2026, 12, 28, 17, 50), 15 * 60000, kst(2026, 12, 29, 9, 5)),
+            ('금 17:50 + 15분 = 월 09:05', kst(2026, 12, 25, 17, 50), 15 * 60000, kst(2026, 12, 28, 9, 5)),
+            ('토 16:05 + 115분 = 토 18:00', kst(2026, 12, 26, 16, 5), 115 * 60000, kst(2026, 12, 26, 18, 0)),
+            ('토 16:05 + 116분 = 월 09:01', kst(2026, 12, 26, 16, 5), 116 * 60000, kst(2026, 12, 28, 9, 1)),
+            ('토 20:00 + 30분 = 월 09:30', kst(2026, 12, 26, 20, 0), 30 * 60000, kst(2026, 12, 28, 9, 30)),
+            ('토 08:00 + 30분 = 월 09:30', kst(2026, 12, 26, 8, 0), 30 * 60000, kst(2026, 12, 28, 9, 30)),
+            ('일 10:00 + 8시간 = 월 10:00', kst(2026, 12, 27, 10, 0), 8 * 3600000, kst(2026, 12, 28, 10, 0)),
+        ]
+        bad = []
+        for label, s0, need, want in ADD_CASES:
+            got = pg.evaluate("([s, n]) => SEOSAN_VERIFY.locAddWork(s, n)", [s0, need])
+            if got != want:
+                bad.append((label, clock_of(got, s0), clock_of(want, s0)))
+        chk('라이브 근무시간 더하기(locAddWorkMs) %d건 — 점심·야간·주말(09~18시) · 금→월 · 일→월 이월' % len(ADD_CASES), not bad, bad)
+        wm = [
+            ([kst(2026, 12, 28, 17, 50), kst(2026, 12, 29, 9, 10), True], 20 * 60000),
+            ([kst(2026, 12, 26, 10, 0), kst(2026, 12, 26, 16, 0), True], 5 * 3600000),
+            ([kst(2026, 12, 25, 17, 50), kst(2026, 12, 26, 10, 10), True], 80 * 60000),
+            ([kst(2026, 12, 25, 17, 50), kst(2026, 12, 26, 10, 10), False], 10 * 60000),
+            ([kst(2026, 12, 28, 11, 0), kst(2026, 12, 28, 14, 0), False], 2 * 3600000),
+        ]
+        bad = []
+        for args, want in wm:
+            got = pg.evaluate("([a, b, w]) => SEOSAN_VERIFY.locWorkMs(a, b, w)", args)
+            if got != want:
+                bad.append((args, got, want))
+        chk('라이브 근무시간 경과(locWorkMsBetween) %d건 — 밤·점심 제외 · 토·일 09~18시 구간 포함(17:50→익일 09:10 = 20분)' % len(wm), not bad, bad)
+        clk = [
+            ([kst(2026, 12, 28, 15, 7), kst(2026, 12, 28, 10, 0)], '15:07'),
+            ([kst(2026, 12, 29, 9, 5), kst(2026, 12, 28, 17, 50)], '익일 09:05'),
+            ([kst(2026, 12, 28, 9, 7), kst(2026, 12, 26, 16, 5)], '12/28(월) 09:07'),
+            ([kst(2026, 12, 28, 9, 5), kst(2026, 12, 25, 17, 50)], '12/28(월) 09:05'),
+        ]
+        bad = []
+        for args, want in clk:
+            got = pg.evaluate("([m, n]) => SEOSAN_VERIFY.locClock(m, n)", args)
+            if got != want:
+                bad.append((got, want))
+        chk('라이브 날짜 표기(locClockOf) %d건 — 오늘 HH:MM · 내일 익일 HH:MM · M/D(요일) HH:MM' % len(clk), not bad, bad)
+
+        NOW = {
+            'mon_1000': kst(2026, 12, 28, 10, 0),
+            'mon_1230': kst(2026, 12, 28, 12, 30),
+            'mon_1750': kst(2026, 12, 28, 17, 50),
+            'fri_1750': kst(2026, 12, 25, 17, 50),
+            'sat_1605': kst(2026, 12, 26, 16, 5),
+            'sat_2000': kst(2026, 12, 26, 20, 0),
+            'sat_0800': kst(2026, 12, 26, 8, 0),
+            'sun_1000': kst(2026, 12, 27, 10, 0),
+        }
+        eta = {k: pg.evaluate("(n) => SEOSAN_VERIFY.locEta(n)", n) for k, n in NOW.items()}
+
+        def exp_for(e, now):
+            need = e['workMs'] + e['mixMs']
+            at = add_work(now, need)
+            return at, clock_of(at, now)
+
+        e = eta['mon_1000']
+        at, c1 = exp_for(e, NOW['mon_1000'])
+        chk('라이브 평일 일과 중(월 10:00) — 근무시간 기준(점심 12~13시 제외) · %s (독립 계산 %s) · 단순 ms 덧셈과 다름' % (e['hhmm'], c1),
+            e['at'] == at and e['hhmm'] == c1 and e['main'] == '⏱️ 종료 예정 ' + c1 and _dt(at).hour != 12
+            and NOW['mon_1000'] + (e['workMs'] + e['mixMs']) < at and e['remMixMin'] == mx_exp['remMixMin'], (e['hhmm'], c1, e['at'], at))
+        at_l, c_l = exp_for(eta['mon_1230'], NOW['mon_1230'])
+        chk('라이브 평일 점심(월 12:30) — 13:00부터(12:30 + 1분 = %s) · %s (독립 계산 %s)' % (
+            clock_of(add_work(NOW['mon_1230'], 60000), NOW['mon_1230']), eta['mon_1230']['hhmm'], c_l),
+            eta['mon_1230']['at'] == at_l and eta['mon_1230']['hhmm'] == c_l
+            and add_work(NOW['mon_1230'], 60000) == kst(2026, 12, 28, 13, 1), (eta['mon_1230']['hhmm'], c_l))
+
+        rem_small = max(1, int(round(25 * 60 / sec_exp)))
+        pg_small = {'rows': pg_rows, 'prep': {'rows': pg_rows - rem_small}, 'prepRowPct': round((pg_rows - rem_small) / pg_rows * 1000) / 10}
+        e1750 = pg.evaluate("([p, n]) => SEOSAN_VERIFY.locEtaWith(p, n)", [pg_small, NOW['mon_1750']])
+        at1, c2 = exp_for(e1750, NOW['mon_1750'])
+        efri = pg.evaluate("([p, n]) => SEOSAN_VERIFY.locEtaWith(p, n)", [pg_small, NOW['fri_1750']])
+        at2, c3 = exp_for(efri, NOW['fri_1750'])
+        chk('라이브 평일 17:50 → 익일 09:00대(%s) · 금요일 17:50 → 월요일 09:00대(%s) · 잔여 %d매 · 섞기 0분' % (e1750['hhmm'], efri['hhmm'], rem_small),
+            e1750['at'] == at1 and e1750['hhmm'] == c2 and e1750['hhmm'].startswith('익일 09:')
+            and efri['at'] == at2 and efri['hhmm'] == c3 and efri['hhmm'].startswith('12/28(월) 09:')
+            and efri['at'] == e1750['at'] - 86400000 and e1750['remMixMin'] == 0 and efri['remMixMin'] == 0,
+            (e1750['hhmm'], c2, efri['hhmm'], c3))
+
+        esat = eta['sat_1605']
+        at3, c4 = exp_for(esat, NOW['sat_1605'])
+        rem_after_sat = esat['needMs'] - 115 * 60000
+        esat_small = pg.evaluate("([p, n]) => SEOSAN_VERIFY.locEtaWith(p, n)", [pg_small, NOW['sat_1605']])
+        at4, c5 = exp_for(esat_small, NOW['sat_1605'])
+        chk('라이브 토요일 16:05 — 오늘 18:00까지 115분 쓰고 남은 %d분 월요일 09:00부터 → %s (독립 계산 %s) · 오늘 안에 끝나면 %s(날짜 없이)' % (
+            round(rem_after_sat / 60000), esat['hhmm'], clock_of(add_work(kst(2026, 12, 28, 9, 0), rem_after_sat), NOW['sat_1605']), esat_small['hhmm']),
+            esat['at'] == at3 and esat['hhmm'] == c4 and esat['needMs'] > 115 * 60000
+            and esat['at'] == add_work(kst(2026, 12, 28, 9, 0), rem_after_sat)
+            and add_work(NOW['sat_1605'], 115 * 60000) == kst(2026, 12, 26, 18, 0)
+            and add_work(NOW['sat_1605'], 116 * 60000) == kst(2026, 12, 28, 9, 1)
+            and esat_small['at'] == at4 and re.match(r'^\d\d:\d\d$', esat_small['hhmm']) and esat_small['hhmm'] == c5,
+            (esat['hhmm'], c4, esat_small['hhmm'], c5))
+        e2000 = eta['sat_2000']
+        e0800 = eta['sat_0800']
+        e_sun = eta['sun_1000']
+        at5, c6 = exp_for(e2000, NOW['sat_2000'])
+        at7, c7 = exp_for(e_sun, NOW['sun_1000'])
+        sun_rest = max(0, e_sun['needMs'] - 420 * 60000)
+        sun_exp = add_work(kst(2026, 12, 28, 9, 0), sun_rest) if sun_rest > 0 else NOW['sun_1000'] + e_sun['needMs']
+        chk('라이브 주말 야간(토 20:00)·새벽(토 08:00) → 월 09:00부터(%s · 두 시각 같음) · 일요일 10:00 → 일 18:00까지 인정 후 월 이월(%s)' % (
+            e2000['hhmm'], e_sun['hhmm']),
+            e2000['at'] == at5 and e2000['hhmm'] == c6 and e2000['at'] == e0800['at']
+            and e2000['at'] == add_work(kst(2026, 12, 28, 9, 0), e2000['needMs'])
+            and add_work(NOW['sat_2000'], 60000) == kst(2026, 12, 28, 9, 1)
+            and add_work(NOW['sat_0800'], 60000) == kst(2026, 12, 28, 9, 1)
+            and e_sun['at'] == at7 and e_sun['hhmm'] == c7 and e_sun['at'] == sun_exp
+            and add_work(NOW['sun_1000'], 420 * 60000) == kst(2026, 12, 27, 18, 0)
+            and add_work(NOW['sun_1000'], 421 * 60000) == kst(2026, 12, 28, 9, 1),
+            (e2000['hhmm'], c6, e_sun['hhmm'], c7))
+        chk('라이브 실측 페이스 — 타임스탬프 %d건 · 완료 %d매 · 근무시간 span %d ms(%.1f분) ÷ %d매 = 매당 %.3f분 · %s' % (
+            len(ts), done_ts, span_exp, span_exp / 60000.0, done_ts, sec_exp / 60.0, mode_exp),
+            len(ts) >= 2 and e['tsCount'] == len(ts) and e['doneWithTs'] == done_ts and e['spanMs'] == span_exp
+            and abs(e['secPerRow'] - sec_exp) < 1e-6 and e['mode'] == mode_exp and span_exp < (ts[-1] - ts[0])
+            and span_exp == work_between(ts[0], ts[-1], True), (e['tsCount'], e['spanMs'], span_exp, e['secPerRow'], sec_exp))
+
+        # ---------- 현수막 섞는 시간 80장마다 10분 ----------
+        mx_cases = [
+            (424, 0, [80, 160, 240, 320, 400], 5, 50),
+            (424, 162, [80, 160, 240, 320, 400], 3, 30),
+            (424, 405, [80, 160, 240, 320, 400], 0, 0),
+            (424, 80, [80, 160, 240, 320, 400], 4, 40),
+            (320, 0, [80, 160, 240], 3, 30),
+            (321, 0, [80, 160, 240, 320], 4, 40),
+            (340, 0, [80, 160, 240, 320], 4, 40),
+            (341, 0, [80, 160, 240, 320], 4, 40),
+            (360, 0, [80, 160, 240, 320], 4, 40),
+            (361, 0, [80, 160, 240, 320], 4, 40),
+            (80, 0, [], 0, 0),
+            (160, 0, [80], 1, 10),
+        ]
+        bad = []
+        for r, d, marks, left, mins in mx_cases:
+            got = pg.evaluate("([r, d]) => SEOSAN_VERIFY.locMixPlan(r, d)", [r, d])
+            exp = mix_plan(r, d)
+            if got['marks'] != marks or got['left'] != left or got['remMixMin'] != mins or got['every'] != 80 or got['min'] != 10 \
+                    or exp['marks'] != marks or exp['left'] != left or exp['remMixMin'] != mins:
+                bad.append((r, d, got, exp))
+        chk('라이브 현수막 섞는 시간(locMixPlan) %d건 — 80장마다 10분 · 424매 0매→50분 · 162매→30분 · 405매→0분 · 320매→[80,160,240] · 321/340/341/360/361→+320 · 80·160 완료 시점 제외' % len(mx_cases), not bad, bad)
+
+        pg162 = json.loads('{"rows":424,"prep":{"rows":162},"prepRowPct":38.2}')
+        pg0 = json.loads('{"rows":424,"prep":{"rows":0},"prepRowPct":0}')
+        pg405 = json.loads('{"rows":424,"prep":{"rows":405},"prepRowPct":95.5}')
+        e424 = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaWith(p, %d)" % NOW['mon_1000'], pg162)
+        e424_0 = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaWith(p, %d)" % NOW['mon_1000'], pg0)
+        e424_405 = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaWith(p, %d)" % NOW['mon_1000'], pg405)
+        e424_done = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaWith(p, %d)" % NOW['mon_1000'], json.loads('{"rows":424,"prep":{"rows":424},"prepRowPct":100}'))
+        t424 = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaText(p, %d)" % NOW['mon_1000'], pg162)
+        t405 = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaText(p, %d)" % NOW['mon_1000'], pg405)
+        tdone = pg.evaluate("(p) => SEOSAN_VERIFY.locEtaText(p, %d)" % NOW['mon_1000'], json.loads('{"rows":424,"prep":{"rows":424},"prepRowPct":100}'))
+        chk('라이브 424매 162매 → 남은 [240,320,400] 3회 = 섞기 30분(1,800,000 ms) · 0매→50분 · 405매→0분 · needMs = 작업 + 섞기 · ETA는 월 10:00 기준 %s' % e424['hhmm'],
+            e424['mixMarks'] == [80, 160, 240, 320, 400] and e424['remMixCnt'] == 3 and e424['remMixMin'] == 30
+            and e424['mixMs'] == 30 * 60000 and e424['needMs'] == e424['workMs'] + 30 * 60000
+            and e424['at'] == add_work(NOW['mon_1000'], e424['needMs']) and e424['rem'] == 262
+            and e424['hhmm'] == clock_of(e424['at'], NOW['mon_1000'])
+            and add_work(NOW['mon_1000'], e424['workMs']) < e424['at']
+            and e424_0['remMixCnt'] == 5 and e424_0['remMixMin'] == 50 and e424_0['mixMs'] == 50 * 60000
+            and e424_405['remMixCnt'] == 0 and e424_405['remMixMin'] == 0 and e424_405['mixMs'] == 0
+            and e424_405['needMs'] == e424_405['workMs'] and e424_0['at'] > e424_405['at']
+            and e424_done['mode'] == 'done' and e424_done['main'] == '⏱️ 완료!' and e424_done['sub'] == '100% 완료'
+            and e424_done['remMixMin'] == 0,
+            (e424['remMixCnt'], e424['remMixMin'], e424['needMs'], e424['at'], e424['hhmm'], e424_0['remMixMin'], e424_405['remMixMin']))
+        chk('라이브 표시 문구 — 162매: "남은 262매 · 섞기 30분"(근무시간 포함) · 405매: 섞기 생략("남은 19매") · 100%%: "100%% 완료"',
+            ('근무시간' in t424['subTxt']) and ('남은 262매' in t424['subTxt']) and ('섞기 30분' in t424['subTxt'])
+            and ('섞기 30분' in t424['floatHtml']) and ('섞기 30분' in t424['progHtml'])
+            and '섞기' not in t405['subTxt'] and ('남은 19매' in t405['subTxt'])
+            and tdone['subTxt'] == '100% 완료' and '섞기' not in tdone['subTxt'],
+            (t424['subTxt'], t405['subTxt'], tdone['subTxt']))
+
+        # ---------- 5줄 구분선 3px #0f172a ----------
+        pick(pg, big['id'], 550)
+        rs = pg.evaluate(DOM_ROWS)
+        want = [i for i in range(1, big_n + 1) if i % 5 == 0]
+        marks = [r['idx'] for r in rs if r['has5']]
+        chk('라이브 대상 광고건(%s · %d행) — DOM %d행 · 5·10·15·20…번째 행에만 loc-row-5 %s' % (big.get('company'), big_n, len(rs), marks),
+            big_n >= 20 and len(rs) == big_n and marks == want and all(r['has5'] == (r['idx'] % 5 == 0) for r in rs), (len(rs), marks, want))
+        seps = [r for r in rs if r['has5']]
+        normals = [r for r in rs if not r['has5']]
+        sep_c = [r for r in seps if r['idx'] in (5, 10, 15, 20)]
+        chk('라이브 화면 — 5n 행 모든 칸 border-bottom 3px · %s (#0f172a) solid vs 일반 행 1px · %s (#e2e8f2)' % (SEP_RGB, LINE_RGB),
+            len(sep_c) == 4 and all(row_ok(r) and r['ntd'] == 6 and len(set(r['w'])) == 1 and len(set(r['c'])) == 1 for r in seps)
+            and all(row_normal(r) and r['ntd'] == 6 for r in normals)
+            and all(parse_rgb(r['c'][0])[0] < 30 and parse_rgb(r['c'][0])[1] < 40 and parse_rgb(r['c'][0])[2] < 60 for r in sep_c),
+            ([(r['idx'], r['w'][0], r['c'][0]) for r in sep_c], (normals[0]['w'][0], normals[0]['c'][0])))
+        nexts = [rs[r['idx']] for r in seps if r['idx'] < len(rs)]
+        chk('라이브 5줄 구분선 다음 행 — border-top 2px · %s (#0f172a) · 일반 행 border-top 0(collapse 경계에서 덮이지 않음)' % SEP_RGB,
+            all(all(t == 2 for t in n['tw']) and all(c == SEP_RGB for c in n['tc']) for n in nexts)
+            and all(all(t == 0 for t in r['tw']) for r in normals if (r['idx'] - 1) not in marks),
+            ([(n['idx'], n['tw'][0], n['tc'][0]) for n in nexts[:4]],))
+        days_in_sep = {}
+        for r in seps:
+            days_in_sep.setdefault(r['day'], []).append(r['idx'])
+        chk('라이브 요일 배경(월·화·수) 위에서도 구분선 3px #0f172a · 행 배경 유지 — 5n 행 요일 %s' % days_in_sep,
+            len([d for d in days_in_sep if d]) >= 2
+            and all(row_ok(r) and all(bg == DAY_BG.get(r['day']) for bg in r['bg']) for r in seps if r['day']),
+            (days_in_sep, [(r['idx'], r['day'], r['bg'][0]) for r in seps[:4]]))
+        try:
+            pg.evaluate("document.querySelector('#locDetail table.loc-table').scrollIntoView({block:'start'})")
+            pg.wait_for_timeout(250)
+            el = pg.query_selector('#locDetail table.loc-table')
+            if el:
+                el.screenshot(path=os.path.join(OUT, 'live_admin-loc_r177_table.png'))
+                pg.screenshot(path=os.path.join(OUT, 'live_admin-loc_r177_full.png'))
+        except Exception:
+            pass
+        if alt:
+            pick(pg, alt['id'], 450)
+            ra = pg.evaluate(DOM_ROWS)
+            am = [r['idx'] for r in ra if r['has5']]
+            wa = [i for i in range(1, alt_n + 1) if i % 5 == 0]
+            chk('라이브 마지막 행이 5의 배수 아닌 광고건(%s · %d행) — 5n 행만 %s · 마지막 %d행은 0px' % (alt.get('company'), alt_n, am, alt_n),
+                len(ra) == alt_n and am == wa and all(row_ok(r) for r in ra if r['has5']) and row_last(ra[-1])
+                and all(row_normal(r) for r in ra[:-1] if not r['has5']), (len(ra), am, wa))
+        else:
+            chk('라이브 마지막 행이 5의 배수 아닌 광고건 없음 — 건너뜀', True)
+
+        # ---------- 인쇄 ----------
+        pick(pg, big['id'], 400)
+        pg.evaluate("(id) => SEOSAN_VERIFY.locPrint(id)", big['id'])
+        pg.wait_for_timeout(90)
+        rule = pg.evaluate("document.getElementById('printPageRule').textContent")
+        bcls = pg.evaluate("document.body.className")
+        pg.emulate_media(media='print')
+        pg.wait_for_timeout(120)
+        pr = pg.evaluate(DOM_ROWS)
+        pseps = [r for r in pr if r['has5']]
+        pnorm = [r for r in pr if not r['has5']]
+        pnexts = [pr[r['idx']] for r in pseps if r['idx'] < len(pr)]
+        chk('라이브 인쇄(printLoc) — @page A4 세로 · body.print-loc · 5n 행 %s · border-bottom 3px %s · exact · font 9.5px · 다음 행 top 2px' % (
+            [r['idx'] for r in pseps], SEP_RGB),
+            '@page{size:A4 portrait;margin:8mm}' in rule and 'print-loc' in bcls and len(pr) == big_n
+            and all(row_ok(r) and r['ntd'] == 6 and all(x == 'exact' for x in r['pca']) for r in pseps)
+            and all(row_normal(r) for r in pnorm) and abs(pseps[0]['fsz'][0] - 9.5) < 0.1
+            and all(all(t == 2 for t in n['tw']) and all(c == SEP_RGB for c in n['tc']) for n in pnexts)
+            and all(all(bg == DAY_BG.get(r['day']) for bg in r['bg']) for r in pseps if r['day']),
+            (rule, bcls, len(pr), pseps[0]['w'][0], pseps[0]['c'][0], pseps[0]['pca'][0], pseps[0]['fsz'][0]))
+        pg.evaluate("document.body.classList.add('print-loc')")
+        pdf = pg.pdf(format='A4', print_background=True, prefer_css_page_size=True)
+        pdfpath = os.path.join(OUT, 'live_admin-loc_r177_print.pdf')
+        open(pdfpath, 'wb').write(pdf)
+        npages, pdf_lines, page1_lines, pdf_eff, pdf_dups, pdf_txt = 0, [], 0, 0, 0, ''
+        try:
+            import fitz
+            d = fitz.open(pdfpath)
+            npages = d.page_count
+            pdf_txt = ''.join(pg_i.get_text() for pg_i in d)
+            tgt = (round(15 / 255, 3), round(23 / 255, 3), round(42 / 255, 3))
+            for pi, page in enumerate(d):
+                segs = {}
+                for dr in page.get_drawings():
+                    fl = dr.get('fill')
+                    if fl and tuple(round(v, 3) for v in fl) == tgt:
+                        rc = dr['rect']
+                        segs.setdefault(round(rc.y0, 1), []).append((round(rc.x0, 1), round(rc.x1, 1), round(rc.height, 2)))
+                for y in sorted(segs):
+                    arr = sorted(segs[y])
+                    pdf_lines.append({'page': pi + 1, 'y': y, 'segs': len(arr), 'w': sum(x[1] - x[0] for x in arr),
+                                      'h': arr[0][2], 'x0': arr[0][0], 'x1': arr[-1][1]})
+                    if pi == 0:
+                        page1_lines += 1
+                if pi == 0:
+                    page.get_pixmap(dpi=110).save(os.path.join(OUT, 'live_admin-loc_r177_print_p1.png'))
+            d.close()
+            for i in range(npages - 1):
+                a = [l for l in pdf_lines if l['page'] == i + 1]
+                b = [l for l in pdf_lines if l['page'] == i + 2]
+                if a and b and a[-1]['h'] < 1.5 and a[-1]['y'] > 740 and b[0]['y'] < 100 and b[0]['h'] >= 1.5:
+                    pdf_dups += 1
+            pdf_eff = len(pdf_lines) - pdf_dups
+        except Exception as e:
+            pdf_txt = 'ERR ' + str(e)
+        chk('라이브 인쇄 PDF — A4 %d쪽 · #0f172a 구분선 %d줄(경계 중복 %d 보정 후 %d = %d행의 5n 행 %d줄) · 6칸 이어짐(폭 ~500pt) · 두께 ~2.25pt · 1쪽 %d줄' % (
+            npages, len(pdf_lines), pdf_dups, pdf_eff, big_n, len(want), page1_lines),
+            npages >= 1 and pdf_eff == len(want) and page1_lines >= 2
+            and all(l['segs'] == 6 and l['w'] >= 450 for l in pdf_lines)
+            and all(1.5 <= l['h'] <= 2.6 for l in pdf_lines if l['h'] >= 1.0)
+            and all(l['h'] < 1.0 for l in pdf_lines if l['page'] < npages and l['y'] > 740)
+            and '~' in pdf_txt,
+            (npages, len(pdf_lines), pdf_dups, pdf_eff, page1_lines, pdf_lines[:4], pdf_txt[:80]))
+        pg.emulate_media(media='screen')
+        pg.wait_for_timeout(700)
+        chk('라이브 인쇄 해제 정리 — body.print-loc 제거 · @page 규칙 비움 · 화면 5n 행 3px #0f172a 유지',
+            'print-loc' not in pg.evaluate("document.body.className")
+            and pg.evaluate("document.getElementById('printPageRule').textContent") == ''
+            and all(row_ok(r) for r in pg.evaluate(DOM_ROWS) if r['has5']))
+        chk('라이브 데스크톱 콘솔 오류 0', len(errs) == 0, errs[:5])
+
+        # ---------- 모바일 390 ----------
+        ctx2 = br.new_context(viewport={'width': 390, 'height': 844})
+        blocked2 = []
+
+        def guard2(route):
+            if route.request.method == 'GET':
+                route.continue_()
+            else:
+                blocked2.append(route.request.method + ' ' + route.request.url.split('?')[0])
+                route.fulfill(status=200, content_type='application/json', body='[]')
+        ctx2.route(re.compile(r'/rest/v1/'), guard2)
+        errs2 = []
+        pg2 = ctx2.new_page()
+        pg2.on('console', lambda m: errs2.append(m.type + ': ' + m.text) if m.type == 'error' else None)
+        pg2.on('pageerror', lambda e: errs2.append('pageerror: ' + str(e)))
+        pg2.goto(BASE + 'admin-loc.html?v=' + VER, wait_until='domcontentloaded')
+        wait_sync(pg2)
+        pg2.evaluate("SEOSAN_VERIFY.setRole('super')")
+        pg2.wait_for_timeout(600)
+        pick(pg2, big['id'], 450)
+        rm = pg2.evaluate(DOM_ROWS)
+        sw = pg2.evaluate("document.documentElement.scrollWidth")
+        mmarks = [r['idx'] for r in rm if r['has5']]
+        chk('라이브 모바일 390px — %d행 · 5n 행 %s 구분선 3px #0f172a · 가로 넘침 %d' % (len(rm), mmarks[:6], sw),
+            len(rm) == big_n and mmarks == want and all(row_ok(r) for r in rm if r['has5'])
+            and all(row_normal(r) for r in rm[:-1] if not r['has5'])
+            and (row_ok(rm[-1]) if rm[-1]['has5'] else row_last(rm[-1])) and sw <= 390, (len(rm), mmarks[:6], sw))
+        bar2 = pg2.evaluate("""() => { const b = document.querySelector('#locFloatBar'), e = document.querySelector('#locFloatEta');
+          const br = b.getBoundingClientRect(), er = e.getBoundingClientRect();
+          return { sw: b.scrollWidth, cw: b.clientWidth, h: br.height, etaOk: er.width > 0 && er.height > 0, etaText: e.innerText.trim(),
+            etaIn: er.left >= br.left - 1 && er.right <= br.right + 1 }; }""")
+        chk('라이브 모바일 390px 플로팅 바 — 종료 예정 문구 보임(높이 %.0fpx) · 가로 넘침 없음 · 근무시간·섞기 표시' % bar2['h'],
+            bar2['etaOk'] and bar2['etaIn'] and bar2['sw'] <= bar2['cw'] + 1
+            and ('근무시간' in bar2['etaText']) and (('섞기 ' in bar2['etaText']) if e_now['remMixMin'] else True), bar2)
+        pg2.screenshot(path=os.path.join(OUT, 'live_admin-loc_r177_mobile.png'))
+        chk('라이브 모바일 390px 콘솔 오류 0', len(errs2) == 0, errs2[:3])
+        ctx2.close()
+        ctx.close()
+
+        nblock = len(blocked) + len(blocked2)
+        chk('라이브 읽기 전용 — 비GET 요청 차단(%d건)' % nblock,
+            nblock >= 1 and all(b.split(' ')[0] in ('POST', 'PATCH') for b in blocked)
+            and all(b.split(' ')[0] in ('POST', 'PATCH') for b in blocked2), (blocked[:4], blocked2[:4]))
+        br.close()
+
+    try:
+        row1 = rest()
+        a1 = rest_audit_top()
+        chk('라이브 읽기 전용 회귀 — 공용 DB version %s 그대로 · state 해시 그대로 · 감사 로그 최신 id %s 그대로' % (v0, a0),
+            row1['version'] == v0 and state_hash(row1['state']) == h0 and a1 == a0,
+            (row1['version'], v0, state_hash(row1['state'])[:12], h0[:12], a1, a0))
+    except Exception as e:
+        chk('라이브 읽기 전용 회귀', False, e)
+
+    ok = sum(1 for _, o, _ in RES if o)
+    print('\n=== r177 LIVE — %d/%d PASS ===' % (ok, len(RES)))
+    for n, o, d in RES:
+        if not o:
+            print('FAIL:', n, '—', str(d)[:400])
+    sys.exit(0 if ok == len(RES) else 1)
+
+
+if __name__ == '__main__':
+    main()

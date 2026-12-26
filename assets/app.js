@@ -21171,34 +21171,107 @@
      · 실측 페이스 — 이번 주 앱들 중 a.locPrep && 숫자 a.locPrepAt(Date.now() ms) 타임스탬프가 2건 이상,
        서로 다른 시점(최소 경과 ≥ 1분)이고 그 체크들의 매수 합(doneWithTs) > 0 이면
        secPerRow = 경과초 / doneWithTs (15초~15분/매로 클램프) → now + rem * secPerRow → HH:MM + "실측"
-     · 그 외(타임스탬프 2건 미만 · 옛 문자열 locPrepAt · locPrepAt 없음)는 기본 1매당 2분(120초) → "예상(매당 2분)" */
+     · 그 외(타임스탬프 2건 미만 · 옛 문자열 locPrepAt · locPrepAt 없음)는 기본 1매당 2분(120초) → "예상(매당 2분)"
+     · r177 (2026-12-26 김재봉 님 지시 #56977 "근무시간만 계산하자" · #57082 "휴게 시간이 아니라 내가 대략 80장 정도마다 현수막 섞는 타임 약 10분정도 소요")
+       — 모든 시간은 '근무시간'만 쌓아 계산하고, 아직 안 지난 '현수막 섞는 시간'(80장마다 10분)을 남은 작업시간에 더한다.
+       아래 locAddWorkMs · locWorkMsBetween · locMixPlan 참고 */
   var LOC_ETA_DEFAULT_SEC = 120;
   var LOC_ETA_MIN_SEC = 15;
   var LOC_ETA_MAX_SEC = 900;
   var LOC_ETA_MIN_SPAN_MS = 60000;
   var locEtaTimer = null;
   var locFloatResizeBound = false, locFloatResizeT = null;
+  /* r177 — 근무시간 창(분, 자정 기준): 오전 09:00~12:00 · 오후 13:00~18:00 (점심 12:00~13:00 제외, 하루 8시간) */
+  var LOC_WORK_WINDOWS = [[9 * 60, 12 * 60], [13 * 60, 18 * 60]];
+  var LOC_WORK_MAX_DAYS = 400;
+  /* r177 — 현수막 섞는 시간: 매수 기준 80장마다 10분 (마일스톤 80·160·240·320·400…, pg.rows 미만만 · 작업 완료 시점 제외) */
+  var LOC_MIX_EVERY = 80;
+  var LOC_MIX_MIN = 10;
   function locEtaTsOf(a) {
     if (!a || !a.locPrep) return 0;
     var v = a.locPrepAt;
     if (typeof v === 'number' && isFinite(v) && v > 1e12) return v;
     return 0;
   }
+  function locDayFloorMs(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function locNextDayMs(dayMs) { var d = new Date(dayMs); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
+  function locIsWeekendMs(ms) { var w = new Date(ms).getDay(); return w === 0 || w === 6; }
+  /* r177 — a ~ b 사이의 '근무시간' 밀리초 합.
+     · inclWeekend=true(실측 경과): 토·일에 찍힌 타임스탬프도 그날 09:00~12:00 · 13:00~18:00 창 안의 시간은 근무시간으로 합산
+     · inclWeekend=false(앞으로 더하기): 평일만. (앞날이 토·일이면 근무시간 0 → 다음 평일로 넘어감) */
+  function locWorkMsBetween(a, b, inclWeekend) {
+    if (!(b > a)) return 0;
+    var total = 0, day = locDayFloorMs(a), endDay = locDayFloorMs(b);
+    for (var g = 0; g < LOC_WORK_MAX_DAYS && day <= endDay; g++) {
+      if (inclWeekend || !locIsWeekendMs(day)) {
+        for (var i = 0; i < LOC_WORK_WINDOWS.length; i++) {
+          var ws = day + LOC_WORK_WINDOWS[i][0] * 60000, we = day + LOC_WORK_WINDOWS[i][1] * 60000;
+          var lo = Math.max(a, ws), hi = Math.min(b, we);
+          if (hi > lo) total += hi - lo;
+        }
+      }
+      day = locNextDayMs(day);
+    }
+    return total;
+  }
+  /* r177 — startMs 부터 '근무시간'만 needMs 를 쌓아 도달하는 시각(at).
+     · 평일 09:00~12:00 · 13:00~18:00 안에서만 센다. 점심(12:00~13:00)·18:00 이후·09:00 이전은 건너뛴다
+     · 주말(토·일)은 '계산 시점(첫날)'이 그날 09:00 이후(09:00~18:00 사이 작업 중)일 때만 그날 18:00까지 당일 근무로 인정.
+       주말 야간(예: 토 20:00) · 주말 09:00 이전이면 그날은 건너뛰고 다음 평일 09:00 부터. 주말 첫날에서 18:00을 넘는 잔여는 다음 평일(월) 09:00 로. */
+  function locAddWorkMs(startMs, needMs) {
+    var t = Number(startMs), rem = Number(needMs);
+    if (!(rem > 0)) return t;
+    var day = locDayFloorMs(t);
+    for (var g = 0; g < LOC_WORK_MAX_DAYS && rem > 0; g++) {
+      var wknd = locIsWeekendMs(day);
+      var active = (g === 0) ? (!wknd || t >= day + LOC_WORK_WINDOWS[0][0] * 60000) : !wknd;
+      if (active) {
+        for (var i = 0; i < LOC_WORK_WINDOWS.length && rem > 0; i++) {
+          var ws = day + LOC_WORK_WINDOWS[i][0] * 60000, we = day + LOC_WORK_WINDOWS[i][1] * 60000;
+          if (t >= we) continue;
+          if (t < ws) t = ws;
+          var avail = we - t;
+          if (avail >= rem) { t += rem; rem = 0; break; }
+          rem -= avail; t = we;
+        }
+      }
+      day = locNextDayMs(day);
+      if (rem > 0) t = day;
+    }
+    return t;
+  }
+  /* r177 — 현수막 섞는 시간 계획: 80장마다 10분. 마일스톤 marks = [80, 160, 240, …] 중 pg.rows 보다 작은 것만(k < rows — 완료 시점 제외).
+     완료 매수 doneRows 기준으로 아직 지나지 않은 횟수 remMixCnt = doneRows < k 인 개수 · remMixMin = remMixCnt × 10분
+     예: 424매 → [80,160,240,320,400] · done 162 → [240,320,400] 3회 = 30분 · done 405 → 0분 */
+  function locMixPlan(rows, doneRows) {
+    rows = Number(rows) || 0; doneRows = Number(doneRows) || 0;
+    var marks = [], passed = 0, left = 0;
+    for (var k = LOC_MIX_EVERY; k < rows; k += LOC_MIX_EVERY) {
+      marks.push(k);
+      if (doneRows < k) left++; else passed++;
+    }
+    return { every: LOC_MIX_EVERY, min: LOC_MIX_MIN, marks: marks, passed: passed, left: left, remMixMin: left * LOC_MIX_MIN };
+  }
+  function locWeekKor(ms) { return '일월화수목금토'.charAt(new Date(ms).getDay()); }
+  /* r177 — 날짜 표기: 오늘이면 HH:MM · 내일이면 '익일 HH:MM' · 그 이후는 'M/D(요일) HH:MM' (예: 12/28(월) 09:00) */
   function locClockOf(ms, nowMs) {
     var d = new Date(ms), n = new Date(nowMs === undefined ? Date.now() : nowMs);
     var t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return t;
     var nx = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
     if (d.getFullYear() === nx.getFullYear() && d.getMonth() === nx.getMonth() && d.getDate() === nx.getDate()) return '익일 ' + t;
-    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + t;
+    return (d.getMonth() + 1) + '/' + d.getDate() + '(' + locWeekKor(ms) + ') ' + t;
   }
   function locEtaInfo(pg, nowMs) {
     pg = pg || locProgress();
     var now = (nowMs === undefined) ? Date.now() : Number(nowMs);
     var rem = pg.rows - pg.prep.rows;
+    var mix = locMixPlan(pg.rows, pg.prep.rows);
     var out = { rem: rem > 0 ? rem : 0, rows: pg.rows, prepRows: pg.prep.rows, pct: pg.prepRowPct,
       done: rem <= 0, mode: 'base', secPerRow: LOC_ETA_DEFAULT_SEC,
-      tsCount: 0, doneWithTs: 0, spanMs: 0, at: 0, hhmm: '', main: '', sub: '' };
+      tsCount: 0, doneWithTs: 0, spanMs: 0, spanWork: true, at: 0, hhmm: '', main: '', sub: '',
+      mixEvery: mix.every, mixMin: mix.min, mixMarks: mix.marks, remMixCnt: mix.left, remMixMin: mix.remMixMin,
+      workMs: 0, mixMs: 0, needMs: 0 };
     if (rem <= 0) {
       out.mode = 'done'; out.secPerRow = 0;
       out.main = '⏱️ 완료!'; out.sub = '100% 완료';
@@ -21212,23 +21285,30 @@
       doneRows += locRowsOf(a).length;
     });
     ts.sort(function (x, y) { return x - y; });
-    var span = ts.length >= 2 ? (ts[ts.length - 1] - ts[0]) : 0;
+    /* r177 — 경과(span)는 두 타임스탬프 사이의 '근무시간'만 합산(밤·점심·주말 야간 제외 · 토·일 09~18시 구간은 포함) */
+    var span = ts.length >= 2 ? locWorkMsBetween(ts[0], ts[ts.length - 1], true) : 0;
     out.tsCount = ts.length; out.doneWithTs = doneRows; out.spanMs = span;
     if (ts.length >= 2 && span >= LOC_ETA_MIN_SPAN_MS && doneRows > 0) {
       var sec = (span / 1000) / doneRows;
       out.mode = 'measured';
       out.secPerRow = Math.max(LOC_ETA_MIN_SEC, Math.min(LOC_ETA_MAX_SEC, sec));
     }
-    out.at = now + Math.round(out.rem * out.secPerRow * 1000);
+    /* r177 — 남은 순수 작업시간 + 남은 현수막 섞는 시간(remMixMin) → 근무시간 달력으로 종료 예정 시각
+       (실측 span 은 두 체크 사이 실제로 흐른 근무시간이라 그 사이에 이미 있었던 섞는 시간이 그대로 들어가 있다 → 따로 빼지 않는다) */
+    out.workMs = Math.round(out.rem * out.secPerRow * 1000);
+    out.mixMs = Math.round(out.remMixMin * 60000);
+    out.needMs = out.workMs + out.mixMs;
+    out.at = locAddWorkMs(now, out.needMs);
     out.hhmm = locClockOf(out.at, now);
     out.main = '⏱️ 종료 예정 ' + out.hhmm;
     out.sub = out.mode === 'measured'
-      ? ('실측 매당 ' + (Math.round((out.secPerRow / 60) * 10) / 10) + '분')
-      : '예상(매당 2분)';
+      ? ('실측 매당 ' + (Math.round((out.secPerRow / 60) * 10) / 10) + '분 · 근무시간')
+      : '예상(매당 2분 · 근무시간)';
     return out;
   }
   function locEtaSubTxt(e) {
-    return e.sub + (e.mode === 'done' ? '' : ' · 남은 ' + e.rem + '매');
+    return e.sub + (e.mode === 'done' ? '' : ' · 남은 ' + e.rem + '매') +
+      (e.mode === 'done' || !e.remMixMin ? '' : ' · 섞기 ' + e.remMixMin + '분');
   }
   /* #locProgress 안 한 줄 */
   function locProgEtaHTML(e) {
@@ -28625,6 +28705,13 @@
     locRowRev: function (on) { if (on !== undefined) { ui.locRowRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locRowRev; },
     locProgress: function () { return locProgress(); },
     locEta: function (nowMs) { return locEtaInfo(null, nowMs); },
+    /* r177 검증 훅 — 근무시간 계산 단위 함수 */
+    locEtaWith: function (pg, nowMs) { return locEtaInfo(pg, nowMs); },
+    locWorkMs: function (a, b, inclWeekend) { return locWorkMsBetween(a, b, !!inclWeekend); },
+    locAddWork: function (startMs, needMs) { return locAddWorkMs(startMs, needMs); },
+    locMixPlan: function (rows, doneRows) { return locMixPlan(rows, doneRows); },
+    locClock: function (ms, nowMs) { return locClockOf(ms, nowMs); },
+    locEtaText: function (pg, nowMs) { var e = locEtaInfo(pg, nowMs); return { subTxt: locEtaSubTxt(e), progHtml: locProgEtaHTML(e), floatHtml: locFloatEtaHTML(e) }; },
     locRefreshEta: function () { refreshLocEta(); return true; },
     locFloatSpace: function () { locFloatSpaceSync(); return document.documentElement.style.getPropertyValue('--loc-float-space'); },
     locWeek: function (wk) { if (wk) { ui.locWeek = weekStartOf(wk); ui.locSel = ''; renderLoc(); } return locWeekStart(); },
