@@ -525,4 +525,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - 설치지역 역순(`ui.locRowRev`)에서도 뒤집힌 표시 순서 기준 5번째 행마다 같은 구분선이 그어집니다.
 2. **캐시 버스터** `20261226r176` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r176.py` 로컬 **N/N PASS** · `python3 verify_live_r176.py` 라이브 **M/M PASS** — `docs/releases-r176.md` 참고.
+검증: `python3 verify_r176.py` 로컬 **28/28 PASS** · `python3 verify_live_r176.py` 라이브 **17/17 PASS** — `docs/releases-r176.md` 참고.
