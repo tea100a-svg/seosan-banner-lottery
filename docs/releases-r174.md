@@ -58,4 +58,15 @@
   - 콘솔 오류 0 · 공용 DB 쓰기 요청 차단 6건(POST·PATCH) · 검증 중 version 203·state 해시 그대로.
 - 증적: `seosan-banner-lottery/evidence/r174/` — `local_admin-loc_r174_top.png` · `local_admin-loc_r174_scrolled.png` · `local_admin-loc_r174_print.png` · `local_admin-loc_r174_mobile.png`.
 
-### 라이브 `verify_live_r174.py` — (배포 후 기록)
+### 라이브 `verify_live_r174.py` — 28/28 PASS (GitHub Pages · version 206 · 감사 로그 최신 id 135 그대로)
+- 배포 `app.js` r174 내용(locFloatSpaceSync · resize 80ms · `locRevChips` 문자열 없음 · `td.loc-date > b` · 열 순서 · `locDefaultWeek()`) · `admin-loc.html` `#locFloatBar`·`#locRevChips` 없음·「기본 회차로」·`app.js?v=20261226r174` · `style.css` `.loc-float top:8px`·print 숨김·날짜 굵은 글씨.
+- **라이브 기본 회차** — 오늘(2026-12-26 토) `admin-loc.html` 진입만으로 2026-12-28 주차(12월 5주차) · `#btnLocWeekNow` 「기본 회차로」(◀ 이전 2026-12-21 → 버튼 표시 → 클릭 → 2026-12-28 복귀·숨김).
+- 라이브 요일 시나리오(`?demo=1` · `setNow`) — 토 12/26→12/28 · 일 12/27→12/28 · 월 12/28→01/04 · 일 01/03→01/04 · 월 01/04→01/11.
+- 라이브 스크롤 0px·1100px — `position: fixed` · `top 8px`(0~24) · `z-index 65` · 화면 가운데가 바 자체 · 머리말 top 59.0 ≥ 바 bottom 52.9 · `padding-top 59.0 = 44.9 + 14` · 스크롤 1100px 뒤에도 `top 8px` · 머리말 화면 밖(bottom −905.8) · 「맨 위로」와도 겹침 없음 · 버튼 4개 클릭 가능.
+- 라이브 `#locRevChips` 없음 · 토글은 바 안 4개뿐 · `[광고건 ↕ 역순]`/`[설치지역 ↕ 역순]`/`[정순]` 동작 · r173 하단 여백 원복(main 56px · to-top 92px · toast 26px).
+- 라이브 설치코스 표(BM-261224-138) — 열 순서 `순번 | 설치요일 | 게시장소 | 게시기간 | 게시주소 · 위치설명 | 입고확인` · 게시기간 `12/28~01/03` font-weight 800 · 게시장소 바로 다음이 게시기간 · 주소 칸 숨김 상태에서도 열 일치.
+- 라이브 인쇄(@media print · body.print-loc) — 바 `display:none` · `padding-top 0px` · 머리말 `static`·숨김 · 게시장소 다음 게시기간 `12/28~01/03` 800 · 주소 칸 `table-cell` · 해제 시 복귀.
+- 라이브 모바일 390px — 바 `top 8px` · viewport 안 · `scrollWidth 390` · 머리말 top 113.0 ≥ 바 bottom 107.1 · `padding-top 113.0 = 99.1 + 14` · 스크롤 1100px 뒤에도 `top 8px`.
+- 콘솔 오류 0 · 비GET 요청 차단 2건 · 공용 DB version 206·state 해시·감사 로그 최신 id 135 그대로.
+- 증적: `seosan-banner-lottery/evidence/r174/` — `live_admin-loc_r174_top.png` · `live_admin-loc_r174_scrolled.png` · `live_admin-loc_r174_mobile.png`.
+- 참고 — 작업 중 공용 DB 상태는 version 202 → 206 으로 늘어났습니다(12-28 주차 사전준비 체크 추가분 · 다른 화면/세션의 사용). 검증은 로컬에서 주입한 읽기 전용 상태(version 203 · 사전준비 96/423매 22.7%)와 라이브 실제 상태(version 206 · 111/423매 26.2%) 양쪽에서 기대값을 상태에서 계산해 통과했고, 우리 검증은 비GET 요청을 차단해 쓰기를 하지 않았습니다.

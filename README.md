@@ -476,4 +476,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **게시위치 기본 회차 — 다음 주 준비 페이지** — `app.js locDefaultWeek() = addDays(weekStartOf(getNowISO()), 7)`. `realignCalendar()` 의 `ui.locWeek` · `locWeekStart()` 폴백에 적용하고, 시연 기준일을 바꾸면(`setDemoNow`) `renderLoc()` 로 다시 그립니다. 이 앱의 `CUR.start` 은 오늘이 속한 월~일 주의 월요일이라 — **월~토: 다음 주**(예: 토 2026-12-26 → 2026-12-28 주차) · **일요일: 내일(월) 시작하는 주**(예: 일 2026-12-27 → 2026-12-28 주차) — 토·일 모두 2026-12-28 주차가 기본으로 열립니다. `#btnLocWeekNow` 는 「기본 회차로」 버튼(다른 회차를 볼 때만 표시 · 누르면 기본 회차로 복귀) — `syncWeekSelectEl(..., homeWk)`.
 5. **캐시 버스터** `20261226r174` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 203).
 
-검증: `python3 verify_r174.py` 로컬 **55/55 PASS** · `python3 verify_live_r174.py` 라이브 **PASS** — `docs/releases-r174.md` 참고.
+검증: `python3 verify_r174.py` 로컬 **55/55 PASS** · `python3 verify_live_r174.py` 라이브 **28/28 PASS** — `docs/releases-r174.md` 참고.
