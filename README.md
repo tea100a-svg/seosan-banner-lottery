@@ -649,4 +649,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - 인쇄(`body.print-loc`)도 같은 규칙 · 일반 행은 요일 배경 그대로 · r178 목록 배지·필터·진행률·입고 화면 표시 그대로.
 4. **캐시 버스터** `20261226r180` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: (아래 결과로 갱신) — `docs/releases-r180.md` 참고.
+검증: `python3 verify_r180.py` 로컬 **58/58 PASS** · `python3 verify_live_r180.py` 라이브 **32/32 PASS** — `docs/releases-r180.md` 참고.
