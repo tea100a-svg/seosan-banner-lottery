@@ -64,6 +64,7 @@
 
 ### 로컬 `verify_r178.py` — 52/52 PASS (Chromium · 로컬 서버 · 공용 DB 읽기 전용 주입 · 2026-12-28 주차 67건 424매 · 비GET 차단 메모리 상태 테스트)
 - 아래 수치는 **version 260**(입고 49/67건 · 304/424매 · 부분입고 0 · 미입고 18건) 기준 — 대상 **한도광고(BM-261224-229) 22행** · 완전 입고 건 서산광고기획 · 입고 전 건 명함천국. 기대값을 상태에서 계산하므로 사용자가 현장에서 입고확인을 계속 저장해 상태가 바뀌어도 그대로 통과합니다.
+- **재실행 — version 277**(이번 회차 67건 424매 모두 입고완료 · 입고 424/424매 · 미입고 0건)에서도 **52/52 PASS**: 대상 바우광고(BM-261224-198) 30행 · 완전 입고 건 한도광고 · 입고 전 건 없음(건너뜀) · 입고 424→423매 · 67→66건 · 부분입고 1건 1매 · 「미입고」 필터 1건 · 입고 화면 77→76건 + `부분입고 1건 (1매 미입고)` · **version 277 그대로 · state 해시 그대로**. (증적 `local_*.png`·`local_verify_r178.log` 는 이 재실행 기준)
 - 정적 14: 캐시 버스터 33개/97곳 `20261226r178` · 구버전 0 · app.js 헬퍼(`locSlotKeyOf`·`locMissingKeysOf`·`locMissingRowsOf`·`locMissingN`) · `toggleLocSlotMissing`(audit · `canSeePage('loc')` · 입고 전 가드) · `toggleLocDelivered`/`confirmDeliver` missingSlots 정리 · `data-locmissing`·`⚠️ 미입고`·`⚠️ 미입고(부족)`·`loc-row-missing` · `locProgress` partial 차감 · 목록 배지(`부분입고 · N매 미입고`)·「미입고」 필터(`data-locmissfilter`·`ui.locMissOnly`) · 진행률/플로팅 바/요약 문구 · `admin-deliver` 부분입고 · 검증 훅 · `style.css` r178 규칙(`#fff0e4` 경고 행 · `.loc-miss-btn(.on)` · `.btn.xs` · `.tag.partial` · `.loc-miss-mark` · `.lp-partial` · `.lfb-p-miss` · `.dlv-miss`)·입고확인 열 176px(모바일 112px)·인쇄 규칙·r177 5줄 구분선/요일 배경 유지 · README r178 절 · `docs/releases-r178.md`.
 - 동작 38:
   - **기준** — `locProgress` 독립 계산 일치(67건 · 424매 · 입고 304/424매 71.7% · 49/67건 · 부분입고 0/0 · 미입고 18건) · 「⚠️ 미입고 18」 필터 칩 · 목록 67건 · 완전 입고 건 「입고」 태그.
@@ -84,7 +85,25 @@
   - 콘솔 오류 0(데스크톱·다시 불러온 화면·입고 화면·모바일) · 비GET 요청 차단 32건(PATCH·POST) · **version 260 → 270 은 사용자 쪽 저장**(브라우저 비GET 전부 차단해 우리 쓰기 0 · state 해시 8cc2e95dbe10→ce929d0a8b8f).
 - 증적: `seosan-banner-lottery/evidence/r178/` — `local_admin-loc_r178_miss1.png` · `local_admin-loc_r178_reload.png` · `local_admin-deliver_r178_partial.png` · `local_admin-loc_r178_mobile.png` · `local_verify_r178.log`.
 
-### 라이브 `verify_live_r178.py` — __LIVE_RESULT__
+### 라이브 `verify_live_r178.py` — 39/39 PASS (GitHub Pages · version 277 그대로 · state 해시 그대로)
+- 실행 시점 상태: **version 277** — 이번 회차 67건 424매 모두 입고완료(입고 424/424매 · 67/67건 · 미입고 0건) · 대상 **바우광고(BM-261224-198) 30행** · 완전 입고 건 한도광고 · 입고 전 건 없음(모두 입고완료 → 그 항목은 '건너뜀'으로 통과, 입고 전 미입고 표시 가드는 입고 확인 해제 단계에서 확인).
+- 배포 `app.js` — r178 자리별 미입고 함수·토큰(`locSlotKeyOf` · `locMissingRowsOf` · `toggleLocSlotMissing` · `canSeePage('loc')` · audit · `data-locmissing` · `loc-row-missing` · `partial` 차감 · `data-locmissfilter` · admin-deliver 부분입고) · r177 기능 유지.
+- 배포 `admin-loc.html` · `admin-deliver.html` · `style.css` — `?v=20261226r178` · 안내 문구(⚠️ 미입고) · `tr.loc-row-missing` 경고 배경 `#fff0e4` · `.loc-miss-btn(.on)` · `.btn.xs` · `.tag.partial` · 입고확인 열 176px · 인쇄 규칙 · r177 5줄 구분선 유지.
+- 라이브 기준 진행률 독립 계산 일치(67건 · 424매 · 입고 424/424매 100.0% · 67/67건 · 부분 0) · 「⚠️ 미입고 0」 칩 · 목록 67건 · 완전 입고 건 한도광고 「입고」 태그.
+- 라이브 입고완료 건(바우광고 · 30행) — 모든 행 `입고완료` + `⚠️ 미입고` 토글(키 30개 모두 `pid:slot`) · 5번째 행 loc-row-5 3px `#0f172a` · 일반 행 1px `#e2e8f2` · 요일 배경 유지.
+- 클릭 — `missingSlots=[P01:C1]` · audit `BM-261224-198 바우광고 의료원사거리C1 자리 미입고 표시` · 1번 행 **loc-row-missing** 경고 배경 `rgb(255,240,228)` · 왼쪽 3px `#d97706` · `⚠️ 미입고(부족)` 배지 · **입고 424 → 423매(-1) · 67 → 66건(-1) · 부분입고 1건 1매** · 99.8% / 98.5%.
+- `#locProgress` `입고 423 / 424매 (99.8%)` · `66 / 67건 · ⚠️ 부분입고 1건 (1매 미입고)` · `#locFloatBar` `입고 99.8% (423/424매)` + `⚠️ 부분입고 1건` · `#locInfo` `미입고 1건 (부분입고 1건 · 1매 미입고)` · `#locCount` `미입고 현수막 1건 (부분입고 1건)` · 칩 `⚠️ 미입고 1` · 카드 `부분입고 · 1매 미입고` + `⚠️ 의료원사거리C1`.
+- 5번째 행 추가 미입고 — `loc-row-5 loc-row-missing` 공존 · 입고 422매(-2) · `부분입고 1건 (2매 미입고)` → 재클릭 해제 423매 · 1개 복귀.
+- 「미입고」 필터 켜기 — 목록 1건(부분입고 바우광고만) · 완전 입고 건 한도광고 제외 · 칩 active · `⚠️ 미입고만` → 끄면 67건 복귀.
+- 인쇄 상태 — 미입고 행 경고 배경 · `⚠️ 미입고(부족)` 배지 · ⚠️ 미입고 글자 유지 · 일반 행 토글 숨김(입고완료 배지 유지).
+- 다시 불러온 화면(메모리 상태 주입) — 상태의 `missingSlots` 로 부분입고 재현(입고 423매 · 부분입고 1건 1매 · 1번 행 경고·배지).
+- 입고 화면(`admin-deliver.html`) — `입고 대기 0건 · 입고 확인 76건 · 부분입고 1건 (1매 미입고) · 미입고 반려 0건`(기준 77건 → 76건) · 바우광고 행 `부분입고 (1매 미입고: 의료원사거리C1)` 빨간 배지 · 한도광고는 `입고 확인`.
+- 재클릭 해제 — `missingSlots` 삭제 · audit `… 의료원사거리C1 자리 미입고 해제` · 424매 · 67건 · 부분 0 원복 · 목록 배지 `입고`.
+- 입고 확인 해제 — delivered=false · `missingSlots` 정리 · 그 건 30매 통째로 빠짐(394매 · 66건) · 입고 전 미입고 표시 거부(null) → 다시 입고확인 시 424매 · 67건 복귀.
+- 권한 — 게시위치 권한 없는 협회직원은 미입고 표시 거부(null · 변경 없음) · 마스터 복귀 후 허용(True) → 원복.
+- 모바일 390px — 30행 · 미입고 1번 행 경고 배경 · `⚠️ 미입고(부족)` 배지 · 버튼 칸 안 · 가로 넘침 390.
+- 콘솔 오류 0(데스크톱 · 다시 불러온 화면 · 입고 화면 · 모바일) · 비GET 요청 차단 32건(PATCH·POST) · **공용 DB version 277 그대로 · state 해시 그대로** (우리 쓰기 0).
+- 증적: `seosan-banner-lottery/evidence/r178/` — `live_admin-loc_r178_miss1.png` · `live_admin-loc_r178_reload.png` · `live_admin-deliver_r178_partial.png` · `live_admin-loc_r178_mobile.png` · `live_verify_r178.log`.
 
 
 

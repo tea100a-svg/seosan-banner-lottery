@@ -589,4 +589,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **입고 화면(`admin-deliver.html` · `renderDeliver()`)** — `missingN > 0` 인 건은 **`부분입고 (N매 미입고: 자리명…)`** 빨간 배지 + 자리명, `#deliverInfo` 에 `부분입고 N건 (M매 미입고)`.
 5. **캐시 버스터** `20261226r178` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r178.py` 로컬 **52/52 PASS** · `python3 verify_live_r178.py` 라이브 **__LIVE_RESULT__** — `docs/releases-r178.md` 참고.
+검증: `python3 verify_r178.py` 로컬 **52/52 PASS** · `python3 verify_live_r178.py` 라이브 **39/39 PASS** — `docs/releases-r178.md` 참고.

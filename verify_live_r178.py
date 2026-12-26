@@ -267,8 +267,8 @@ def main():
         prog_exp['partial']['apps'], prog_exp['partial']['rows'], missed_exp))
     print('target: %s %s %d행 · full: %s · undelivered: %s' % (
         tgt['id'], tgt.get('company'), tgt_n, (full or {}).get('company'), (und or {}).get('company')))
-    chk('기대값 준비 — 입고완료 10행 이상(부분입고 없는) 광고건 있음(%s %d행) · 완전 입고 건 · 입고 전 건' % (
-        tgt.get('company'), tgt_n), tgt_n >= 10 and full is not None and und is not None)
+    chk('기대값 준비 — 입고완료 10행 이상(부분입고 없는) 광고건 있음(%s %d행) · 완전 입고 건 · 입고 전 건(%s)' % (
+        tgt.get('company'), tgt_n, (und or {}).get('company') or '없음(모두 입고완료)'), tgt_n >= 10 and full is not None)
 
     base = BASE
 
@@ -477,10 +477,10 @@ def main():
             chk('「미입고」 필터 켜기 — 목록 %d건(독립 계산 %d건) · 부분입고 건(%s) 포함 · 입고 전 건 포함 · 완전 입고 건(%s) 제외 · 칩 active' % (
                 len(ids_in), len(filt_exp2), tgt.get('company'), full.get('company')),
                 len(ids_in) == len(filt_exp2) and set(ids_in) == set(filt_exp2) and tgt['id'] in ids_in
-                and full['id'] not in ids_in and und['id'] in ids_in
+                and full['id'] not in ids_in and (und is None or und['id'] in ids_in)
                 and txF['chip']['active'] and txF['chip']['pressed'] == 'true'
                 and ('미입고만' in txF['count']) and (set(filt_exp2) == (set(filt_exp) | {tgt['id']})),
-                (len(ids_in), len(filt_exp2), tgt['id'] in ids_in, full['id'] in ids_in, und['id'] in ids_in, txF['chip'], txF['count']))
+                (len(ids_in), len(filt_exp2), tgt['id'] in ids_in, full['id'] in ids_in, (und or {}).get('id') in ids_in, txF['chip'], txF['count']))
             pg.click('[data-locmissfilter]')
             pg.wait_for_timeout(400)
             txF2 = texts_of(pg)
@@ -648,13 +648,16 @@ def main():
             chk('데스크톱 콘솔 오류 0', len(errs) == 0 and len(errsD0) == 0, (errs[:3], errsD0[:3]))
 
             # ---------- 14) 입고 전 건 — 자리별 미입고 버튼 없음 ----------
-            pick(pg2, und['id'], 400)
-            rUnd = dom_rows(pg2)
-            txUnd = texts_of(pg2)
-            chk('입고 전 건(%s · %d행) — 📦 입고확인 버튼만 · ⚠️ 미입고 토글·경고 행 없음 · 머리말 미입고 없음' % (und.get('company'), len(rUnd)),
-                len(rUnd) >= 1 and all(r['btn'] is None and r['badge'] is not None and r['badge']['text'] == '📦 입고확인' and not r['miss'] for r in rUnd)
-                and ('⚠️ 미입고' not in txUnd['head']),
-                ([r['lastText'] for r in rUnd[:3]], txUnd['head']))
+            if und is not None:
+                pick(pg2, und['id'], 400)
+                rUnd = dom_rows(pg2)
+                txUnd = texts_of(pg2)
+                chk('입고 전 건(%s · %d행) — 📦 입고확인 버튼만 · ⚠️ 미입고 토글·경고 행 없음 · 머리말 미입고 없음' % (und.get('company'), len(rUnd)),
+                    len(rUnd) >= 1 and all(r['btn'] is None and r['badge'] is not None and r['badge']['text'] == '📦 입고확인' and not r['miss'] for r in rUnd)
+                    and ('⚠️ 미입고' not in txUnd['head']),
+                    ([r['lastText'] for r in rUnd[:3]], txUnd['head']))
+            else:
+                chk('입고 전 건 — 이번 회차에 입고 전 건이 없음(모두 입고완료) · 입고 전 건 화면은 위 입고 확인 해제 단계에서 확인 → 건너뜀', True)
 
             ctx.close()
             browser.close()
