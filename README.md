@@ -677,4 +677,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - 게시위치 설치코스: `BM-261224-164` = `석지제사거리E4`(담장) → `서령건축사사무소삼거리2단` · `BM-261224-132` = `서령건축사사무소삼거리3단` → `석지제사거리A2`(양대) · 한 건에 4개 게시대가 모두 있으면 `석지제사거리E4` → `서령건축사사무소삼거리3단` → `성우가든앞2단` → `석지제사거리B2` 순.
 3. **캐시 버스터** `20261226r181` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r181.py` 로컬 **29/29 PASS** · `python3 verify_live_r181.py` 라이브 **__LIVE__ PASS** — `docs/releases-r181.md` 참고.
+검증: `python3 verify_r181.py` 로컬 **29/29 PASS** · `python3 verify_live_r181.py` 라이브 **22/22 PASS** — `docs/releases-r181.md` 참고.

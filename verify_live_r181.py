@@ -119,11 +119,12 @@ def eff_idx(nm):
 
 
 def guard_route(route):
-    if route.request.method == 'GET':
+    rq = route.request
+    if rq.method == 'GET':
         route.continue_()
     else:
-        BLOCKED.append(route.request.method + ' ' + route.request.url.split('?')[0])
-        route.abort()
+        BLOCKED.append(rq.method + ' ' + rq.url.split('?')[0])
+        route.fulfill(status=200, content_type='application/json', body='[]')
 
 
 def syn_route(rowbox):
