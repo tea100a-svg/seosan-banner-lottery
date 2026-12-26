@@ -414,4 +414,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 3. **필터와 무관** — `locProgress()` 는 `locBaseApps()`·`locRowsOf(a)` 로 그 주 전체를 셉니다. `locRowsOf(a)` 는 `ui.locDay`·`ui.locq` 를 보지 않고 해당 건의 전체 배정 게시대(1개소 1매)를 돌려줍니다(2026-12-28: 합계 423매 = `awardedQty` 423).
 4. **캐시 버스터** `20261226r172` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r172.py` 로컬 **N/N PASS** · `python3 verify_live_r172.py` 라이브 **N/N PASS** — `docs/releases-r172.md` 참고.
+검증: `python3 verify_r172.py` 로컬 **32/32 PASS** · `python3 verify_live_r172.py` 라이브 **14/14 PASS** — `docs/releases-r172.md` 참고.
