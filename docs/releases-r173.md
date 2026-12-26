@@ -53,7 +53,7 @@
 
 ## 7) 검증
 
-### 로컬 `verify_r173.py` — 57/57 PASS (Chromium · 로컬 서버 · 공용 DB는 읽기 전용 주입 · version 200)
+### 로컬 `verify_r173.py` — 57/57 PASS (Chromium · 로컬 서버 · 공용 DB는 읽기 전용 주입 · version 200 기준 · version 201 재실행도 57/57)
 - 정적 15: 캐시 버스터 33개/97곳 `20261226r173` · 구버전 0 · 종료 예정 상수(기본 120초 · 클램프 15~900초 · 최소 경과 1분) · 문구(`⏱️ 종료 예정`·`실측 매당 N분`·`예상(매당 2분)`·`⏱️ 완료!`/`100% 완료`) · `setLocPrep`(Date.now/delete) · `renderLocFloat`/`#locFloatBar`/`data-locapprev`/`data-locrowrev` · 30초 타이머·`#locProgEta` · `#locInfo`·`#locCount` 매수 기준(`locPrepSummary`, 건수 퍼센트 없음) · 왼쪽 누적(`li-cum`·`locListRows`·`locCum`) · `locPlaceTxt`/`locDongTxt`·`게시장소`·게시동/게시열 제거 · `admin-loc.html` 에만 `#locFloatBar` · `.loc-float{position:fixed}`·print 숨김·`.li-cum`·`.loc-place`·`lp-eta` · 요일 행 배경(`#fbe9dc`/`#e7f2de`/`#e1eef9`)·`print-color-adjust:exact` · `WORK_ORDER_SEQ 108`·`EXCEL_SEED_REV 9` 유지 · README/릴리스 문서.
 - 동작 42:
   - **플로팅 바** — `position: fixed` · `z-index 65` · viewport 하단 안(1000px 화면에서 bottom 986) · 스크롤 1100 뒤에도 같은 자리·viewport 안 · 화면 가운데가 바 자체 · 머리말(`.site-header`)·「맨 위로」(`#btnTop`)와 안 겹침.
@@ -70,9 +70,23 @@
   - 갱신 함수 `refreshLocEta` 호출 시 종료 예정 칸을 지금 기준으로 다시 그림.
   - 콘솔 오류 0 · 공용 DB 쓰기 요청 차단 7건(POST·PATCH) · 검증 중 version 200·state 해시 그대로.
 - 증적: `seosan-banner-lottery/evidence/r173/` — `local_admin-loc_r173_w51_table.png` · `local_admin-loc_r173_prep.png`.
+- 위 수치는 version 200(사전준비 10건 90매) 기준. 이후 유박사 `BM-261224-138` 사전준비가 추가된 version 201(11건 95매 · 22.5% · rem 328매) 기준으로 다시 돌려도 57/57 PASS — 기대값을 상태에서 계산하므로 상태가 바뀌어도 그대로 통과합니다.
 
-__LIVE_SECTION__
+### 라이브 `verify_live_r173.py` — 23/23 PASS (GitHub Pages · version 201 · 감사 로그 최신 id 130 그대로)
+- 배포 `app.js` r173 내용(locEtaInfo·renderLocFloat·setLocPrep Date.now/delete·li-cum·locPlaceTxt) · `admin-loc.html` `#locFloatBar`·`app.js?v=20261226r173` · `style.css` `.loc-float{position:fixed}`·print 숨김·요일 행 배경.
+- 라이브 `admin-loc.html?v=20261226r173` — app.js r173 · 공용 서버 연결(v201) · 저장 중 아님.
+- 라이브 플로팅 바 — `position: fixed` · `z-index 65` · viewport 하단 안 · 스크롤 1117 뒤에도 같은 자리 · 화면 가운데가 바 자체.
+- 라이브 2026-12-28 주차(version 201: 유박사 `BM-261224-138` 사전준비 추가 → 11건 95매) — `사전준비 22.5% (95/423매)` · `입고 38.5% (163/423매)` · `⏱️ 종료 예정 23:23` + `예상(매당 2분) · 남은 328매` (rem 328매 × 120초, 독립 계산 KST HH:MM 일치) · `#locProgEta` 한 줄.
+- 라이브 `#locInfo`·`#locCount` — `게첨 완료 95/423매 (22.5%) · 11/67건`.
+- 라이브 왼쪽 목록 누적 — 67건 · 423매 · 마지막 건 `누적 423매 (100.0%)` · 플로팅 바 `[광고건 ↕ 역순]` → 목록 역순·`#locRevChips`·플로팅 바 활성·역순 누적 100.0% · `[설치지역 ↕ 역순]` → 상세 표 행 역순 · `#locRevChips` 정순 → 플로팅 바 정순 활성·원복.
+- 라이브 표(BM-261224-138) — `잠홍삼거리B3` · `코아루삼거리(후문)B2` · `세무서사거리D1` · `캐슬아파트 입구B3` · `예천사거리B3` · `d-mon` `rgb(251, 233, 220)` 2행 · `d-tue` `rgb(231, 242, 222)` 3행 · 괄호 부연은 주소 칸에만 · BM-261224-132 `국립농산물품질관리원5단` · `음암교차로5단`.
+- 라이브 인쇄(@media print) — 플로팅 바 `display:none` · 요일 행 배경 유지 · 모바일 390px — 플로팅 바 viewport 안·가로 넘침 없음.
+- 콘솔 오류 0 · 비GET 요청 차단 2건 · 공용 DB version 201·state 해시·감사 로그 최신 id 130 그대로.
+- 증적: `seosan-banner-lottery/evidence/r173/` — `live_admin-loc_r173_w51.png` · `live_admin-loc_r173_table.png` · `live_admin-loc_r173_mobile.png`.
 
-### 참고
-- 검증 중 공용 DB `lottery_state` 는 **version 200**(2026-12-26 11:25 KST, 석남디자인(가상) 저장)으로 읽기 전용 확인만 했고 수정하지 않았습니다.
-- 라이브 `lottery_state` 의 기존 사전준비 10건은 r172 이전 형식(`locPrepAt = "2026-12-26 11:22"` 문자열)이라 타임스탬프 2건 조건에 들지 않습니다 → 2026-12-28 주차는 기본 매당 2분(`예상(매당 2분)`)으로 표시됩니다. r173 이후 체크한 건부터 숫자 ms 타임스탬프가 쌓여 2건(1분 이상 경과)이 되면 실측 페이스로 바뀝니다.
+### 참고 — 검증 중 공용 DB 상태 변화(외부 편집)
+- 첫 라이브 검증 시작 시점 공용 DB `lottery_state` 는 **version 200**(2026-12-26 11:25 KST).
+- 첫 라이브 검증 말미(12:26:40 KST)에 **유박사 `BM-261224-138` 게첨 사전준비 완료 체크**가 감사 로그 id 130 · version 201 로 저장되었습니다. 그 `locPrepAt` 값이 옛 형식 문자열 `"2026-12-26 12:26"` 인 것은 **r172 이전 화면(캐시된 옛 app.js)에서 누른 체크**라는 뜻입니다 — r173 화면은 숫자 ms(`Date.now()`)를 남깁니다.
+- 우리 검증 브라우저는 모든 비GET 요청을 차단(2건)하고 state 해시가 그대로였으므로 이 편집은 검증이 한 것이 아닙니다(다른 화면/세션의 사용). 그래서 version 201 기준으로 라이브 검증을 다시 돌려 **23/23 PASS** 를 확인했습니다. 검증 중 공용 DB 는 읽기 전용으로만 확인했고 수정하지 않았습니다.
+- 라이브 기존 사전준비 11건은 모두 옛 문자열 `locPrepAt` 이라 타임스탬프 2건 조건에 들지 않습니다 → 2026-12-28 주차는 지금 기본 매당 2분(`예상(매당 2분)`)으로 표시됩니다. r173 화면에서 사전준비를 체크한 건부터 숫자 ms 타임스탬프가 쌓여 2건(1분 이상 경과)이 되면 실측 페이스(`실측 매당 N분`)로 바뀝니다.
+- 배포 직후 GitHub Pages CDN 이 잠시 r172 `app.js` 를 내려보내는 시간이 있어, r173 내용이 내려올 때까지 폴링한 뒤 라이브 검증을 돌렸습니다.

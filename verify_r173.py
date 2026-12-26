@@ -585,7 +585,7 @@ def behavior(browser, base):
         a_reset = pg.evaluate("""(id) => { const a = SEOSAN_VERIFY.state().apps.filter(x => x.id === id)[0];
           return { locPrep: !!a.locPrep, has: ('locPrepAt' in a), ts: a.locPrepAt }; }""", cand)
         f_back3 = dom_float(pg)
-        chk('사전준비 해제 — locPrep=false · locPrepAt 삭제(키 없음) · 플로팅 바 21.3%% (90/423매) · 원래 종료 예정시각 복귀',
+        chk('사전준비 해제 — locPrep=false · locPrepAt 삭제(키 없음) · 플로팅 바 %.1f%% (%d/%d매) · 원래 종료 예정시각 복귀' % (e51['prepPct'], e51['prepRows'], e51['rows']),
             a_reset['locPrep'] is False and a_reset['has'] is False
             and ('사전준비 %.1f%% (%d/%d매)' % (e51['prepPct'], e51['prepRows'], e51['rows'])) in f_back3['txt']
             and ('남은 %d매' % (e51['rows'] - e51['prepRows'])) in f_back3['eta'], (a_reset, f_back3['eta']))
@@ -648,7 +648,7 @@ def behavior(browser, base):
           [a1, a2].forEach(function (id) { const a = st.apps.filter(x => x.id === id)[0]; a.locPrep = false; delete a.locPrepAt; });
           V.locHtml(); return true; }""", [a1, a2])
         pg.wait_for_timeout(300)
-        chk('실측 테스트 원복 — 사전준비 90/423매 (21.3%) · 기본(예상) 모드로 복귀',
+        chk('실측 테스트 원복 — 사전준비 %d/%d매 (%.1f%%) · 기본(예상) 모드로 복귀' % (e51['prepRows'], e51['rows'], e51['prepPct']),
             pg.evaluate("SEOSAN_VERIFY.locProgress().prep.rows") == e51['prepRows']
             and pg.evaluate("SEOSAN_VERIFY.locEta().mode") == 'base')
     else:
@@ -673,9 +673,10 @@ def behavior(browser, base):
         if (o[0]) { a.locPrep = true; a.locPrepAt = o[1]; } else { a.locPrep = false; delete a.locPrepAt; } });
       delete window.__locOrig; V.locHtml(); return true; }""")
     pg.wait_for_timeout(300)
-    chk('완료 테스트 원복 — 사전준비 90/423매 (21.3%) · 예상(매당 2분)으로 복귀',
+    chk('완료 테스트 원복 — 사전준비 %d/%d매 (%.1f%%) · 예상(매당 2분)으로 복귀' % (e51['prepRows'], e51['rows'], e51['prepPct']),
         pg.evaluate("SEOSAN_VERIFY.locProgress().prep.rows") == e51['prepRows']
-        and '사전준비 21.3% (90/423매)' in dom_float(pg)['txt'])
+        and ('사전준비 %.1f%% (%d/%d매)' % (e51['prepPct'], e51['prepRows'], e51['rows'])) in dom_float(pg)['txt']
+        and '예상(매당 2분)' in dom_float(pg)['eta'])
 
     # ---------- 11) 인쇄 ----------
     pg.evaluate("window.scrollTo(0, 300)")

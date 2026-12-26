@@ -448,4 +448,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - 월·화·수 요일별 은은한 행 배경 — 월 `#fbe9dc` · 화 `#e7f2de` · 수 `#e1eef9` (`tr.d-mon/d-tue/d-wed td`) · `print-color-adjust: exact` 로 인쇄에도 유지.
 6. **캐시 버스터** `20261226r173` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 200).
 
-검증: `python3 verify_r173.py` 로컬 **57/57 PASS** · `python3 verify_live_r173.py` 라이브 **__LIVE__ PASS** — `docs/releases-r173.md` 참고.
+검증: `python3 verify_r173.py` 로컬 **57/57 PASS** · `python3 verify_live_r173.py` 라이브 **23/23 PASS** — `docs/releases-r173.md` 참고.
