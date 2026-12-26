@@ -21458,7 +21458,9 @@
       '<th class="loc-date-th" style="width:150px">게시기간</th><th class="loc-addr">게시주소 · 위치설명</th><th class="loc-deliver-th" style="width:122px">입고확인</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (r, i) {
         var rowOn = !!ui.locAddrRows[i];
-        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + '">' +
+        /* r176 — 설치코스 표 5줄마다 굵은 가로 구분선(tr.loc-row-5) — 화면·인쇄 공용 */
+        var row5 = ((i + 1) % 5 === 0);
+        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + '">' +
           '<td class="mono"><button type="button" class="loc-rowtoggle" data-locaddrrow="' + i + '" title="이 행의 주소·위치설명 보기/숨기기" aria-label="주소 보기">' +
             (rowOn ? '▾' : '▸') + '</button> ' + (i + 1) + '</td>' +
           '<td><span class="loc-day-tag">' + esc(r.day) + '</span></td>' +

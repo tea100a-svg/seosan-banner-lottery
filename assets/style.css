@@ -3385,3 +3385,12 @@ body[data-page="admin-loc"] .site-header{position:relative;top:auto}
   body[data-page="admin-loc"]{padding-top:0 !important}
   body[data-page="admin-loc"] .site-header{position:static !important}
 }
+/* ══════════════════════════════════════════════════════════════════════
+   r176 (2026-12-26) — 게시위치 설치코스 표(#locDetail · 인쇄 printLoc) 5줄마다 굵은 가로 구분선
+   · 데이터 행 5번째·10번째·15번째·20번째…(tr.loc-row-5) 아래쪽을 진하고 굵게(#475569 · 2.5px)
+   · 요일 배경(tr.d-mon/d-tue/d-wed) 위에서도 · 인쇄(body.print-loc)에서도 선명하게 유지
+   ══════════════════════════════════════════════════════════════════════ */
+.loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{
+  body.print-loc .loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

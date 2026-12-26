@@ -118,6 +118,13 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **공문 건 뒤쪽 정렬** — `locApps()` 가 일반 광고건을 먼저, 공문(`isOfficialApp(a)`) 건을 맨 뒤에 놓습니다. 광고건 역순(`ui.locAppRev`)이면 일반끼리·공문끼리 각각 역순으로 뒤집히고 공문은 계속 맨 뒤입니다. 누적 매수·퍼센트도 이 표시 순서 그대로 누적됩니다.
 - 자세한 내용은 맨 아래 `r175 개정` 절과 `docs/releases-r175.md` 를 보세요.
 
+## 게시위치 설치코스 표 5줄마다 굵은 구분선 (r176, 2026-12-26)
+
+- 2026-12-26 김재봉 님 지시(`#56893` "게시위치 5줄마다 줄긋기")로 게시위치(`admin-loc.html`) 오른쪽 설치코스 표와 인쇄 표의 5번째·10번째·15번째·20번째… 행 아래에 진하고 굵은 가로 구분선을 넣었습니다.
+- `renderLocDetail()` 이 데이터 행 `(i + 1) % 5 === 0` 인 `tr` 에 `loc-row-5` 클래스를 붙이고, `.loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important}` 로 일반 행(`1px solid #e2e8f2`)보다 굵고 진하게 끊어 보이게 합니다.
+- 요일별 행 배경(월·화·수) 위에서도 같은 선명한 색으로 보이며, 인쇄(`@media print` · `body.print-loc`)에서도 그대로 유지됩니다(인쇄 색 보정 exact).
+- 자세한 내용은 맨 아래 `r176 개정` 절과 `docs/releases-r176.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -503,3 +510,19 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 3. **캐시 버스터** `20261226r175` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r175.py` 로컬 **38/38 PASS** · `python3 verify_live_r175.py` 라이브 **23/23 PASS** — `docs/releases-r175.md` 참고.
+
+---
+
+## r176 개정 (2026-12-26) — 게시위치 설치코스 표 5줄마다 굵은 가로 구분선
+
+김재봉 님 지시(`#56893` "게시위치 5줄마다 줄긋기").
+
+1. **5줄마다 굵은 가로 구분선** (`app.js renderLocDetail()` · `style.css`)
+   - 오른쪽 설치코스 표(`#locDetail` 안 `.loc-table`)의 데이터 행(`tbody tr`) 중 **5번째·10번째·15번째·20번째…(`(i + 1) % 5 === 0`)** 행에 `loc-row-5` 클래스를 붙입니다. 화면과 인쇄(`printLoc`)가 같은 `renderLocDetail()` 을 쓰므로 인쇄 표에도 그대로 적용됩니다.
+   - `.loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}` — 일반 행의 `1px solid #e2e8f2` 보다 굵고 진한 회색선으로, 표 폭 전체에 한눈에 끊어 보이는 구분선을 그립니다.
+   - 요일별 행 배경(`tr.d-mon` #fbe9dc · `tr.d-tue` #e7f2de · `tr.d-wed` #e1eef9) 위에서도 구분선 색·두께는 그대로이며(배경은 유지), 인쇄(`@media print` · `body.print-loc`)에서도 `body.print-loc .loc-table tr.loc-row-5 td{border-bottom:2.5px solid #475569 !important;…}` 로 선명하게 유지됩니다.
+   - 마지막 행이 5의 배수(예: 20행)인 건은 그 마지막 행에도 구분선이 그어지고, 5의 배수가 아닌 건(예: 21·22행)은 마지막 행 다음에 선이 없습니다. 5행 미만 건에는 구분선이 없습니다.
+   - 설치지역 역순(`ui.locRowRev`)에서도 뒤집힌 표시 순서 기준 5번째 행마다 같은 구분선이 그어집니다.
+2. **캐시 버스터** `20261226r176` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+
+검증: `python3 verify_r176.py` 로컬 **N/N PASS** · `python3 verify_live_r176.py` 라이브 **M/M PASS** — `docs/releases-r176.md` 참고.
