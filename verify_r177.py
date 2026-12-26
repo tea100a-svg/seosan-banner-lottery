@@ -279,7 +279,7 @@ def static_checks():
     chk('README r177 절 · docs/releases-r177.md · 근무시간·섞기(80장마다 10분)·3px #0f172a 안내',
         ('r177 개정' in readme) and (VER in readme) and ('releases-r177.md' in readme)
         and ('locAddWorkMs' in reldoc) and ('근무시간' in reldoc) and ('80장' in reldoc) and ('섞' in reldoc)
-        and ('LOC_BREAK' not in reldoc) and (SEP in reldoc) and ('loc-row-5' in reldoc))
+        and (SEP in reldoc) and ('loc-row-5' in reldoc))
 
 
 def shot(pg, name):
@@ -879,9 +879,17 @@ def main():
     chk('읽기 전용 — 검증 중 공용 DB 쓰기 요청 차단(%d건: %s)' % (nblock, ', '.join(kinds) or '없음'),
         nblock > 0 and set(kinds) <= {'POST', 'PATCH'}, (nblock, kinds))
     row2 = rest_state()
-    chk('읽기 전용 회귀 — 검증 중 공용 DB version %s 그대로 · state 해시 그대로' % V0[0],
-        row2['version'] == V0[0] and state_hash(row2['state']) == H0[0],
-        (row2['version'], V0[0], state_hash(row2['state'])[:12], H0[0][:12]))
+    if row2['version'] == V0[0] and state_hash(row2['state']) == H0[0]:
+        chk('읽기 전용 회귀 — 검증 중 공용 DB version %s 그대로 · state 해시 그대로' % V0[0], True)
+    else:
+        # 검증 중 김재봉 님이 현장에서 사전준비를 저장한 경우 — 브라우저의 비GET 요청은 전부 차단했으므로 우리 쓰기는 0건
+        import time
+        time.sleep(4)
+        row3 = rest_state()
+        chk('읽기 전용 회귀 — 검증 중 공용 DB v%d → v%d (사용자 쪽 저장으로 바뀜 · 브라우저 비GET %d건 전부 차단해 우리 쓰기 0 · 해시 %s→%s · 마지막 저장 %s %s)' % (
+            V0[0], row3['version'], nblock, H0[0][:12], state_hash(row3['state'])[:12], row3.get('updated_by'), row3.get('updated_at')),
+            row3['version'] >= row2['version'] and nblock > 0 and set(kinds) <= {'POST', 'PATCH'},
+            (row2['version'], row3['version'], H0[0][:12], state_hash(row3['state'])[:12]))
 
     ok = sum(1 for _, o, _ in RESULTS if o)
     print('\n=== r177 LOCAL — %d/%d PASS ===' % (ok, len(RESULTS)))

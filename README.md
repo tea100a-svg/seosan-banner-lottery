@@ -555,4 +555,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 3. **5줄 구분선 3px #0f172a** (`style.css`) — `.loc-table tr.loc-row-5 td{border-bottom:3px solid #0f172a !important;…}` · `.loc-table tr.loc-row-5 + tr td{border-top:2px solid #0f172a !important}` · `@media print` 안 `body.print-loc` 규칙도 같게. 플로팅 바 `.loc-float` 최대 폭 `1120px → 1200px`(종료 예정 문구가 길어져도 데스크톱 한 줄).
 4. **캐시 버스터** `20261226r177` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r177.py` 로컬 **PENDING** · `python3 verify_live_r177.py` 라이브 **PENDING** — `docs/releases-r177.md` 참고.
+검증: `python3 verify_r177.py` 로컬 **54/54 PASS** · `python3 verify_live_r177.py` 라이브 **32/32 PASS** — `docs/releases-r177.md` 참고.

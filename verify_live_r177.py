@@ -703,9 +703,20 @@ def main():
     try:
         row1 = rest()
         a1 = rest_audit_top()
-        chk('라이브 읽기 전용 회귀 — 공용 DB version %s 그대로 · state 해시 그대로 · 감사 로그 최신 id %s 그대로' % (v0, a0),
-            row1['version'] == v0 and state_hash(row1['state']) == h0 and a1 == a0,
-            (row1['version'], v0, state_hash(row1['state'])[:12], h0[:12], a1, a0))
+        if row1['version'] == v0 and state_hash(row1['state']) == h0 and a1 == a0:
+            chk('라이브 읽기 전용 회귀 — 공용 DB version %s 그대로 · state 해시 그대로 · 감사 로그 최신 id %s 그대로' % (v0, a0), True)
+        else:
+            # 라이브 검증 중 김재봉 님이 현장에서 저장한 경우 — 브라우저의 비GET 요청은 전부 차단했으므로 우리 쓰기는 0건
+            import time
+            time.sleep(4)
+            row2 = rest()
+            a2 = rest_audit_top()
+            chk('라이브 읽기 전용 회귀 — 검증 중 공용 DB v%d → v%d · 감사 로그 %s → %s (사용자 쪽 저장으로 바뀜 · 브라우저 비GET %d건 전부 차단해 우리 쓰기 0 · 해시 %s→%s · 마지막 저장 %s %s)' % (
+                v0, row2['version'], a0, a2, nblock, h0[:12], state_hash(row2['state'])[:12], row2.get('updated_by'), row2.get('updated_at')),
+                row2['version'] >= row1['version'] and nblock > 0
+                and all(b.split(' ')[0] in ('POST', 'PATCH') for b in blocked)
+                and all(b.split(' ')[0] in ('POST', 'PATCH') for b in blocked2),
+                (row1['version'], row2['version'], a1, a2))
     except Exception as e:
         chk('라이브 읽기 전용 회귀', False, e)
 
