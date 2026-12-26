@@ -3399,3 +3399,41 @@ body[data-page="admin-loc"] .site-header{position:relative;top:auto}
   body.print-loc .loc-table tr.loc-row-5 td{border-bottom:3px solid #0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.print-loc .loc-table tr.loc-row-5 + tr td{border-top:2px solid #0f172a !important}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r178 (2026-12-26) — 게시위치 자리별 미입고(부족) 체크
+   · 김재봉 님 지시 #57136 "현수막 입고 확인 했는데 실수로 한장 덜가지고 온건 어뜨케할까?"
+     · #57141 "내가 체크해줘야 나 없을때 사무실 직원들이 챙겨주잖아"
+   · 오른쪽 설치코스 표: 입고완료 행마다 「⚠️ 미입고」 토글 버튼 · 미입고 행은 연한 빨강/주황 경고 배경 + 「⚠️ 미입고(부족)」 배지
+   · 왼쪽 목록: 「부분입고 · N매 미입고」 배지 · 「⚠️ 미입고 N」 필터 칩 · 입고 화면(admin-deliver): 「부분입고 (N매 미입고: 자리명…)」
+   ══════════════════════════════════════════════════════════════════════ */
+.btn.xs{padding:3px 7px;font-size:10.5px;border-radius:7px;line-height:1.25;gap:3px;box-shadow:none}
+.btn.xs:hover{border-color:#b9cdf0;background:#fbfdff}
+.loc-table .loc-deliver-th{width:176px}
+.loc-table td.loc-deliver-td{white-space:nowrap}
+.loc-miss-btn{border:1px solid #f0b27a;background:#fff7ee;color:#b3420a;font-weight:800}
+.loc-miss-btn:hover{border-color:#d97706;background:#ffefdd;color:#8a3200}
+.loc-miss-btn.on{border-color:#e59a9a;background:#fdeaea;color:#b3261e;font-weight:900}
+.loc-miss-btn.on:hover{border-color:#c94a4a;background:#fbdede;color:#8f1d17}
+.loc-miss-mark{display:inline-block;font-size:10px;font-weight:900;color:#b3261e;background:#fdeaea;border:1px solid #f3c9c9;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:middle;white-space:nowrap}
+.loc-miss-head{color:#b3261e;font-weight:900}
+/* 자리별 미입고 행 — 요일 배경 위에 연한 빨강/주황 경고 배경 (인쇄도 유지) */
+.loc-table tr.loc-row-missing td{background:#fff0e4 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.loc-table tr.loc-row-missing td:first-child{border-left:3px solid #d97706}
+/* 왼쪽 목록 — 부분입고 배지 · 자리명 */
+.tag.partial{background:#ffefe2;color:#b3420a;border:1px solid #f2c79e;font-weight:900}
+.loc-item.is-partial:not(.is-prep){border-left:4px solid #d97706}
+.loc-item .li-sub b.li-miss{color:#b3420a;font-weight:900}
+.lp-sub .lp-partial{color:#b3420a;font-weight:900}
+.loc-float .lfb-p-miss{color:#ffd9a8;font-weight:900}
+#deliverTable .dlv-miss{display:inline-block;color:#b3261e;font-weight:800;font-size:11px;line-height:1.35;white-space:normal}
+@media (max-width:600px){
+  .loc-table .loc-deliver-th{width:112px !important}
+  .loc-table td.loc-deliver-td{white-space:normal}
+  .loc-miss-btn{padding:2px 5px;font-size:9.5px}
+}
+@media print{
+  body.print-loc .loc-miss-btn:not(.on){display:none !important}
+  body.print-loc .loc-table tr.loc-row-missing td{background:#fff0e4 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-loc .loc-table td.loc-deliver-td{white-space:nowrap}
+}

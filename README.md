@@ -133,6 +133,16 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **5줄 구분선 강화** — `tr.loc-row-5 td` 아래선을 `3px solid #0f172a !important`(거의 검정)로, 다음 행에도 `border-top: 2px solid #0f172a !important` 를 줘 화면·인쇄 모두에서 선명하게. 플로팅 바 최대 폭은 `1200px`.
 - 자세한 내용은 맨 아래 `r177 개정` 절과 `docs/releases-r177.md` 를 보세요.
 
+## 게시위치 자리별 미입고(부족) 체크 · 부분입고 표시 (r178, 2026-12-26)
+
+- 2026-12-26 김재봉 님 지시(`#57136` "현수막 입고 확인 했는데 실수로 한장 덜가지고 온건 어뜨케할까?" · `#57141` "내가 체크해줘야 나 없을때 사무실 직원들이 챙겨주잖아")로 **자리별 미입고(부족) 체크** 기능을 넣었습니다.
+- **자리별 「⚠️ 미입고」 토글** — 게시위치(`admin-loc.html`) 오른쪽 설치코스 표에서 입고완료된 건의 각 행(자리)마다 `입고완료` 배지 옆에 `⚠️ 미입고` 버튼이 생깁니다. 누르면 그 자리를 `a.missingSlots`(키 `pid:단수`, 예: `P06:5` · `P41:D5`)에 넣고, 행 배경이 연한 주황빛 경고색(`#fff0e4`)으로 바뀌며 `⚠️ 미입고(부족)` 빨간 배지가 됩니다. 다시 누르면 해제됩니다. (`toggleLocSlotMissing`)
+- **입고 매수 차감** — `locProgress()` 가 미입고 자리 매수를 입고 매수에서 빼고(`입고 확인 247 / 424매`), 완전히 입고된 건만 입고 건수에 셉니다. 부분입고는 `부분입고 1건 (1매 미입고)`로 따로 표시됩니다(`#locProgress` · 플로팅 바 `#locFloatBar` · `#locInfo` · `#locCount`).
+- **왼쪽 목록 · 「미입고」 필터** — 부분입고 건은 왼쪽 목록 배지가 `부분입고 · 1매 미입고`(주황)로 바뀌고 자리명이 붙습니다. `전체 · 월요일 · 화요일 · 수요일` 옆에 `⚠️ 미입고 N` 필터 칩을 추가해 입고 전 건과 부분입고 건을 한 번에 찾아볼 수 있습니다.
+- **입고 화면(`admin-deliver.html`)** — 부분입고 건은 `부분입고 (1매 미입고: 국립농산물품질관리원5단)`처럼 자리명까지 보여 주고, 안내 줄에 `부분입고 1건 (1매 미입고)`가 붙습니다.
+- **정리 · 권한** — 입고 확인을 해제하면 `missingSlots`도 지워집니다. 게시위치 화면 권한(`canSeePage('loc')` · 마스터)이 있으면 현장 · 사무실 누구나 체크할 수 있습니다. 공용 DB는 읽기 전용으로만 확인했습니다.
+- 자세한 내용은 맨 아래 `r178 개정` 절과 `docs/releases-r178.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -556,3 +566,27 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **캐시 버스터** `20261226r177` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r177.py` 로컬 **54/54 PASS** · `python3 verify_live_r177.py` 라이브 **32/32 PASS** — `docs/releases-r177.md` 참고.
+
+---
+
+## r178 개정 (2026-12-26) — 게시위치 자리별 미입고(부족) 체크 · 부분입고 표시
+
+김재봉 님 지시(`#57136` "현수막 입고 확인 했는데 실수로 한장 덜가지고 온건 어뜨케할까?" · `#57141` "내가 체크해줘야 나 없을때 사무실 직원들이 챙겨주잖아").
+
+1. **데이터 모델 `a.missingSlots`** (`app.js locSlotKeyOf · locMissingKeysOf · locMissingRowsOf · locMissingN · locMissingPlaceTxt`)
+   - 각 신청 건에 선택 배열 `a.missingSlots` — 입고확인(`delivered=true`) 뒤 실제로 덜 들어온 자리의 키 `pid + ':' + slot(단수)` (예: `['P03:1', 'P41:D5']`).
+   - `toggleLocSlotMissing(appId, slotKey)` — 있으면 제거 · 없으면 추가. 마지막 미입고가 사라지면 `delete a.missingSlots`. `audit('입고', a.id + ' ' + a.company + ' ' + slotLabel + ' 자리 미입고 ' + (on ? '표시' : '해제'))` 후 `save(); renderLoc();`.
+   - 권한: `canSeePage('loc')`(게시위치 화면 권한 · 마스터는 항상) — 현장 · 사무실 누구나 체크 가능. 입고 전 건은 표시 불가 안내.
+   - `toggleLocDelivered(id)` 해제(`a.delivered=false`) 시 `delete a.missingSlots` · `confirmDeliver()` 새 입고확인 때도 `delete a.missingSlots`.
+2. **게시위치 오른쪽 설치코스 표(`#locDetail`)**
+   - `a.delivered === true` 인 건의 각 행 마지막 칸(`입고확인`, 폭 176px · 모바일 112px)에 `입고완료` 배지 옆 **`⚠️ 미입고`** 토글 버튼(`data-locmissing="appId|pid:slot"` · `.btn.xs.loc-miss-btn`).
+   - 미입고 자리: 행 전체 연한 주황 경고 배경 `.loc-row-missing td{background:#fff0e4}` + 왼쪽 3px `#d97706` · 게시장소 옆 `⚠️ 미입고` 글자(.loc-miss-mark) · 마지막 칸 **`⚠️ 미입고(부족)`** 빨간 배지 버튼(재클릭 해제) · 머리말 `⚠️ 미입고 N매`.
+   - 인쇄(`body.print-loc`): 미입고 행 경고 배경 · `⚠️ 미입고(부족)` 배지 · 글자 유지, 일반 행의 `⚠️ 미입고` 토글만 숨김. r177 5줄 구분선(3px `#0f172a`)은 미입고 행에서도 그대로.
+3. **왼쪽 목록 · 「미입고」 필터 · 진행률**
+   - `#locList` 카드: 부분입고 건은 초록 `입고` 대신 **`부분입고 · N매 미입고`** 주황 배지(`.tag.partial` · `.is-partial` · `data-locmissingn`) + `⚠️ 자리명`.
+   - `⚠️ 미입고 N` 필터 칩(`data-locmissfilter` · `ui.locMissOnly`): 아직 입고 전인 건 + 부분입고(`missingN > 0`) 건을 함께 노출. `locMissedCount()` 도 부분입고 건을 미입고로 함께 셉니다.
+   - `locProgress()`: 입고 건은 `rows.length - 미입고 매수` 만큼만 `deliv.rows` 에 세고(완전 입고된 건만 `deliv.apps`), 부분입고는 `partial.apps · partial.rows` 로 따로 집계. `#locProgress` · `#locFloatBar` · `#locInfo` · `#locCount` 에 `⚠️ 부분입고 N건 (M매 미입고)` 표시.
+4. **입고 화면(`admin-deliver.html` · `renderDeliver()`)** — `missingN > 0` 인 건은 **`부분입고 (N매 미입고: 자리명…)`** 빨간 배지 + 자리명, `#deliverInfo` 에 `부분입고 N건 (M매 미입고)`.
+5. **캐시 버스터** `20261226r178` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+
+검증: `python3 verify_r178.py` 로컬 **52/52 PASS** · `python3 verify_live_r178.py` 라이브 **__LIVE_RESULT__** — `docs/releases-r178.md` 참고.
