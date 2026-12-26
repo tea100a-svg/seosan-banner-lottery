@@ -21156,9 +21156,13 @@
       if (q && String(a.company + ' ' + (a.text || '')).indexOf(q) < 0) return false;
       return true;
     });
-    /* r171 — 광고건 역순(ui.locAppRev): 목록 순서만 뒤집는다 (설치지역 역순 ui.locRowRev와 독립) */
-    if (ui.locAppRev) list = list.slice().reverse();
-    return list;
+    /* r171 — 광고건 역순(ui.locAppRev): 목록 순서만 뒤집는다 (설치지역 역순 ui.locRowRev와 독립)
+       r175 — 공문(isOfficialApp) 건은 현수막 입고가 늦어 항상 뒤쪽으로: 일반 광고건 먼저, 공문 건 나중.
+       역순이면 일반끼리·공문끼리 각각 역순으로 뒤집되 공문은 계속 뒤쪽에 둔다. */
+    var locNormal = [], locOffs = [];
+    list.forEach(function (a) { (isOfficialApp(a) ? locOffs : locNormal).push(a); });
+    if (ui.locAppRev) { locNormal.reverse(); locOffs.reverse(); }
+    return locNormal.concat(locOffs);
   }
   function locPct(n, d) { return d ? Math.round((n / d) * 1000) / 10 : 0; }
   /* r173 — 작업 종료 예정시간(E.T.A.)
@@ -21420,7 +21424,7 @@
       var cumPct = locPct(locCum, locListRows);
       var deliv = a.delivered ? '입고' : (rows.length ? '미입고' : '—');
       var prep = a.locPrep ? ' · <b style="color:#2f6b3d">사전준비 완료</b>' : '';
-      return '<button type="button" class="loc-item' + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '">' +
+      return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '">' +
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="tag' + (a.delivered ? '' : ' broken') + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +

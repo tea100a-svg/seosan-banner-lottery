@@ -111,6 +111,13 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **게시위치 기본 회차** — `admin-loc.html` 을 열면 별도 조작 없이 다음 주 준비 회차가 기본으로 열립니다(월~토: 다음 주, 일요일: 내일 시작하는 주 — 예: 토 12/26·일 12/27 모두 **2026-12-28 주차**). `#btnLocWeekNow` 는 「기본 회차로」 버튼(기본 회차일 때는 숨김).
 - 자세한 내용은 맨 아래 `r174 개정` 절과 `docs/releases-r174.md` 를 보세요.
 
+## 게시위치 사전준비 색상 강조 · 공문 건 뒤쪽 정렬 (r175, 2026-12-26)
+
+- 2026-12-26 김재봉 님 지시(`#56783` "사전 준비완료는 광고건에서 색을 넣어주면 보기 편할꺼 같어 / 글고 공문은 현수막입고가 늦어.. 뒤쪽으로 보내줘")로 게시위치(`admin-loc.html`) 왼쪽 광고건 목록을 두 가지 손봤습니다.
+- **사전준비 완료 색상 강조** — `a.locPrep === true` 인 광고건에 `.loc-item.is-prep` 클래스를 붙여 연초록 배경(`#eaf7ed`) + 왼쪽 초록 강조선(`4px solid #2e7d32`). 선택된 항목(`.on`)이면서 사전준비 완료일 때는 파란 선택 테두리·그림자를 유지하면서 초록 배경(`#e1f2e6`)·왼쪽 초록선을 함께 보여 줍니다.
+- **공문 건 뒤쪽 정렬** — `locApps()` 가 일반 광고건을 먼저, 공문(`isOfficialApp(a)`) 건을 맨 뒤에 놓습니다. 광고건 역순(`ui.locAppRev`)이면 일반끼리·공문끼리 각각 역순으로 뒤집히고 공문은 계속 맨 뒤입니다. 누적 매수·퍼센트도 이 표시 순서 그대로 누적됩니다.
+- 자세한 내용은 맨 아래 `r175 개정` 절과 `docs/releases-r175.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -477,3 +484,22 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261226r174` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 203).
 
 검증: `python3 verify_r174.py` 로컬 **55/55 PASS** · `python3 verify_live_r174.py` 라이브 **28/28 PASS** — `docs/releases-r174.md` 참고.
+
+---
+
+## r175 개정 (2026-12-26) — 게시위치 사전준비 완료 색상 강조 · 공문 건 뒤쪽 정렬
+
+김재봉 님 지시(`#56783` "사전 준비완료는 광고건에서 색을 넣어주면 보기 편할꺼 같어 / 글고 공문은 현수막입고가 늦어.. 뒤쪽으로 보내줘").
+
+1. **사전준비 완료(`a.locPrep === true`) 광고건 색상 강조** (`app.js renderLoc()` · `style.css`)
+   - 왼쪽 광고건 목록(`#locList`)의 각 항목 `<button class="loc-item">` 에 `a.locPrep` 이면 `is-prep` 클래스를 붙입니다 — `class="loc-item is-prep"`, 선택 중이면 `class="loc-item is-prep on"`.
+   - `.loc-item.is-prep{border-color:#9ccf9f;border-left:4px solid #2e7d32;background:#eaf7ed}` — 연초록 배경 + 왼쪽 초록 강조선 4px + 초록 테두리로 미완료 항목(흰 배경)과 한눈에 구분. `:hover` 는 `border-color:#66a86b` · 왼쪽 초록선 유지.
+   - 선택 상태와 겹칠 때 — `.loc-item.is-prep.on{border-color:var(--blue);border-left-color:#2e7d32;background:#e1f2e6;box-shadow:0 0 0 2px rgba(28,111,184,.2)}`. 파란 선택 테두리·그림자는 그대로 보이면서 초록 배경과 왼쪽 초록선이 함께 남습니다(일반 선택 항목은 r174 그대로 `#f3f8ff`).
+   - 목록 아래 `사전준비 완료` 초록 글씨 표시는 그대로 유지합니다.
+2. **공문(`isOfficialApp(a)` = `a.official === true`) 건 뒤쪽 정렬** (`app.js locApps()`)
+   - 요일·검색 필터를 거친 목록을 `locNormal`(일반 광고건)·`locOffs`(공문 건)로 나눠 `locNormal.concat(locOffs)` 로 돌려줍니다 — 일반 광고건이 앞, 공문 건은 현수막 입고가 늦어 항상 맨 뒤.
+   - 광고건 역순(`ui.locAppRev` · 최상단 플로팅 바 `광고건 [↕ 역순]`)이면 `locNormal.reverse()` 와 `locOffs.reverse()` 를 각각 한 뒤 이어 붙입니다 — 일반끼리 역순, 공문끼리도 역순이되 공문은 계속 맨 뒤.
+   - `renderLoc()` 의 순번(`1. 업체명`)과 건별 누적 매수·퍼센트(`누적 N매 (X%)`, `data-loccum`/`data-loccumpct`)는 `locApps()` 가 돌려준 이 표시 순서 그대로 위에서부터 누적합니다 — 마지막 건이 `누적 423매 (100.0%)`. 선택 기본값(`ui.locSel = list[0].id`)도 일반 광고건 첫 항목 그대로입니다.
+3. **캐시 버스터** `20261226r175` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+
+검증: `python3 verify_r175.py` 로컬 __LOCAL__ PASS · `python3 verify_live_r175.py` 라이브 __LIVE__ PASS — `docs/releases-r175.md` 참고.
