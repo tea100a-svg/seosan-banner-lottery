@@ -3998,7 +3998,7 @@
     syncRoundCalendar();
     var openW = applyOpenWeek();
     ui.statusWeek = CUR.start;
-    ui.locWeek = CUR.start;
+    ui.locWeek = locDefaultWeek();   /* r174 — 게시위치 기본 회차: 다음 주 준비(일요일은 내일 시작하는 주) */
     if (weekStartOf(ui.applyWeek || ROUND.postStart) < openW) ui.applyWeek = openW;
     if (weekStartOf(ui.offWeek || ROUND.postStart) < weekStartOf(ROUND.postStart)) ui.offWeek = ROUND.postStart;
     ui.drawWeek = pendingDrawWeek();
@@ -4308,6 +4308,7 @@
     try { if (PAGE === 'home') renderHomeHero(); } catch (e) { }
     try { if (PAGE === 'apply' || PAGE === 'apply-event') { renderApply(); } } catch (e) { }
     try { if (PAGE === 'board-schedule') renderBoardSchedulePage(); } catch (e) { }
+    try { if (PAGE === 'admin-loc') renderLoc(); } catch (e) { }
     return getNowISO();
   }
   /* 🗓️ 이번 주 목요일 공휴일 토글 — 시연 즉시 일정(금요일 이동·14:00 입고)이 바뀐다 */
@@ -8907,10 +8908,12 @@
     if (isNaN(d.getTime())) return '이번 주';
     return shortRound(roundLabelForStart(s));
   }
-  function syncWeekSelectEl(selEl, badgeEl, nowBtnEl, curWk) {
+  function syncWeekSelectEl(selEl, badgeEl, nowBtnEl, curWk, homeWk) {
     if (!selEl) return;
     var wk = weekStartOf(curWk || ROUND.postStart);
     var live = livePostingWeek();
+    /* r174 — homeWk(기본 회차)를 넘기면 「기본 회차로」 버튼은 기본 회차일 때 숨긴다 (게시위치: 다음 주 준비 회차) */
+    var home = homeWk ? weekStartOf(homeWk) : live;
     var list = (typeof WEEKS !== 'undefined' ? WEEKS : []).slice().reverse();
     var hasWk = list.some(function (w) { return w.start === wk; });
     if (!hasWk) {
@@ -8928,7 +8931,7 @@
       return '<option value="' + esc(w.start) + '"' + (w.start === wk ? ' selected' : '') + '>' +
         esc(w.label) + ' (' + dstr(w.start) + '~' + dstr(w.end) + ')' + tag + '</option>';
     }).join('');
-    if (nowBtnEl) nowBtnEl.style.display = (wk === live) ? 'none' : '';
+    if (nowBtnEl) nowBtnEl.style.display = (wk === home) ? 'none' : '';
     if (badgeEl) {
       if (wk < live) {
         badgeEl.innerHTML = '<span class="badge b-amber" style="font-size:11px"><i></i>지난 회차 조회 중</span>';
@@ -21112,7 +21115,17 @@
     if (ui.locRowRev) out.reverse();
     return out;
   }
-  function locWeekStart() { return weekStartOf(ui.locWeek || ROUND.postStart); }
+  function locWeekStart() { return weekStartOf(ui.locWeek || locDefaultWeek()); }
+  /* r174 (2026-12-26 김재봉 님 지시 — "게시위치는 다음주 준비하는 페이지야. 다음주가 기본위치 / 일요일은 이번주가 기본위치")
+     · 게시위치(admin-loc)를 열면 기본으로 여는 회차 = 내일이면 게사를 시작하는 다음 게첨 주(월요일 시작 주차 기준 +7일)
+       — 월~토: 다음 주(예: 2026-12-26 토 → 2026-12-28 주차) / 일요일: 내일(월) 시작하는 주
+       (이 앱의 CUR.start 은 오늘이 속한 월~일 주의 월요일이라 일요일에도 CUR.start + 7 = 내일 시작하는 주.
+        예: 2026-12-27 일 → 2026-12-28 주차 — 토·일 모두 2026-12-28 주차가 기본으로 열린다)
+     · 시연 기준일(getNow)을 바꾸면 realignCalendar() 가 다시 잡고, #btnLocWeekNow 도 이 기본 회차로 돌아간다. */
+  function locDefaultWeek() {
+    /* getNowISO() — 실제 오늘(또는 시연 기준일)의 YYYY-MM-DD. weekStartOf 는 ISO 문자열을 받는다 */
+    return addDays(weekStartOf(getNowISO()), 7);
+  }
   function locRoundId() {
     var wk = locWeekStart();
     var wm = weekMeta(wk);
@@ -21372,7 +21385,7 @@
     if (!has('locList')) return;
     if (!$('#locList')) return;
     var wk = locWeekStart();
-    syncWeekSelectEl($('#locWeekSelect'), $('#locWeekBadge'), $('#btnLocWeekNow'), wk);
+    syncWeekSelectEl($('#locWeekSelect'), $('#locWeekBadge'), $('#btnLocWeekNow'), wk, locDefaultWeek());
     var wm = weekMeta(wk);
     var wkLabel = wm ? wm.label : weekKpiLabel(wk);
     var list = locApps();
@@ -21434,9 +21447,11 @@
       '</div></div>';
     /* r173 — 설치코스 표: 게시대·동·단을 공백 없이 붙인 '게시장소'(잠홍삼거리B3 · 세무서사거리D1 · 국립농산물품질관리원5단) 한 칸으로.
        괄호 부연(예: 세무서사거리 (세무서사거리 석남) D동)은 주소·위치설명 펼치기 칸에 작게 두고, 행 배경은 월/화/수(tr.d-mon/d-tue/d-wed)로 구분한다. */
+    /* r174 — 설치코스 표 열 순서: 순번 | 설치요일 | 게시장소 | 게시기간 | 게시주소·위치설명 | 입고확인
+       ("날짜도 게시대동단 옆으로 옮겨줘" — 게시장소 바로 뒤에 굵은 게시기간 날짜 · 엑셀 원본과 같은 흐름) */
     var table = '<div class="table-wrap"><table class="loc-table' + (ui.locAddrOpen ? '' : ' addr-off') + '"><thead><tr>' +
       '<th style="width:44px">순번</th><th style="width:52px">설치요일</th><th class="loc-place-th">게시장소</th>' +
-      '<th class="loc-addr">게시주소 · 위치설명</th><th style="width:150px">게시기간</th><th class="loc-deliver-th" style="width:122px">입고확인</th></tr></thead><tbody>' +
+      '<th class="loc-date-th" style="width:150px">게시기간</th><th class="loc-addr">게시주소 · 위치설명</th><th class="loc-deliver-th" style="width:122px">입고확인</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (r, i) {
         var rowOn = !!ui.locAddrRows[i];
         return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + '">' +
@@ -21444,9 +21459,9 @@
             (rowOn ? '▾' : '▸') + '</button> ' + (i + 1) + '</td>' +
           '<td><span class="loc-day-tag">' + esc(r.day) + '</span></td>' +
           '<td class="loc-place"><b>' + esc(locPlaceTxt(r)) + '</b>' + (assigned ? '' : ' <span class="sm">(신청)</span>') + '</td>' +
+          '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td class="loc-addr"><span class="loc-addr-dong">' + esc(locDongTxt(r)) + '</span><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
-          '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td style="text-align:center">' + (a.delivered
             ? '<span class="badge b-green" data-locdeliver="' + esc(a.id) + '"><i></i>입고완료</span>'
             : '<button class="btn sm primary" type="button" data-locdeliver="' + esc(a.id) + '">📦 입고확인</button>') + '</td></tr>';
@@ -27169,7 +27184,7 @@
       renderLoc();
     });
     onEl('#btnLocWeekNow', 'click', function () {
-      ui.locWeek = CUR.start;
+      ui.locWeek = locDefaultWeek();   /* r174 — 게시위치 기본 회차(다음 주 준비 · 일요일은 내일 시작하는 주)로 */
       ui.locSel = '';
       renderLoc();
     });

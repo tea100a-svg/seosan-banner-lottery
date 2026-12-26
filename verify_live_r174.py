@@ -158,19 +158,23 @@ def main():
     try:
         with urllib.request.urlopen(BASE + 'assets/app.js?v=' + VER, timeout=60) as r:
             js = r.read().decode('utf-8', 'replace')
-        chk('배포 app.js — r174 locFloatSpaceSync(--loc-float-space = h+14) · resize 80ms · locRevChips 없음 · <td class="mono loc-date"><b>',
+        chk('배포 app.js — r174 locFloatSpaceSync(--loc-float-space = h+14) · resize 80ms · locRevChips 없음 · td.loc-date > b · 열 순서(게시장소 다음 게시기간) · locDefaultWeek()',
             'function locFloatSpaceSync()' in js
             and "document.documentElement.style.setProperty('--loc-float-space', h ? (h + 14) + 'px' : '0px');" in js
             and 'locFloatResizeT = setTimeout(locFloatSpaceSync, 80);' in js
             and 'locRevChips' not in js
             and 'mono loc-date' in js and "<b>' + esc(r.period) + '</b></td>'" in js
-            and "locFloatRevBtns('data-locapprev', ui.locAppRev)" in js and "locFloatRevBtns('data-locrowrev', ui.locRowRev)" in js, len(js))
+            and 'class="loc-date-th" style="width:150px">게시기간</th><th class="loc-addr">게시주소 · 위치설명</th>' in js
+            and js.find('class="loc-place"><b>') < js.find('class="mono loc-date"') < js.find('class="loc-addr"><span class="loc-addr-dong"')
+            and "locFloatRevBtns('data-locapprev', ui.locAppRev)" in js and "locFloatRevBtns('data-locrowrev', ui.locRowRev)" in js
+            and 'function locDefaultWeek()' in js and 'return addDays(weekStartOf(getNowISO()), 7);' in js
+            and 'ui.locWeek = locDefaultWeek();' in js and "onEl('#btnLocWeekNow', 'click', function () {\n      ui.locWeek = locDefaultWeek();" in js, len(js))
         with urllib.request.urlopen(BASE + 'admin-loc.html?v=' + VER, timeout=60) as r:
             al = r.read().decode('utf-8', 'replace')
         with urllib.request.urlopen(BASE + 'assets/style.css?v=' + VER, timeout=60) as r:
             css = r.read().decode('utf-8', 'replace')
-        chk('배포 admin-loc.html·style.css — #locFloatBar · #locRevChips 없음 · app.js?v=%s · .loc-float top:8px · print 숨김 · 날짜 굵은 글씨' % VER,
-            'id="locFloatBar"' in al and 'locRevChips' not in al and ('app.js?v=' + VER) in al
+        chk('배포 admin-loc.html·style.css — #locFloatBar · #locRevChips 없음 · 「기본 회차로」 · app.js?v=%s · .loc-float top:8px · print 숨김 · 날짜 굵은 글씨' % VER,
+            'id="locFloatBar"' in al and 'locRevChips' not in al and ('app.js?v=' + VER) in al and '기본 회차로</button>' in al
             and '.loc-float{position:fixed;left:50%;top:8px;bottom:auto;' in css
             and 'body[data-page="admin-loc"]{padding-top:var(--loc-float-space,0px)}' in css
             and 'body[data-page="admin-loc"] .site-header{position:relative;top:auto}' in css
@@ -209,9 +213,23 @@ def main():
         chk('라이브 admin-loc — app.js?v=%s · 공용 서버 연결(v%s) · 저장 중 아님' % (VER, sync.get('version')),
             (VER in (src or '')) and sync.get('online') and not sync.get('saving') and sync.get('version') == v0, (src, sync.get('version')))
         pg.evaluate("SEOSAN_VERIFY.setRole('super')")
-        pg.wait_for_timeout(600)
-        pg.evaluate("(wk) => SEOSAN_VERIFY.locWeek(wk)", '2026-12-28')
         pg.wait_for_timeout(700)
+        dflt = pg.evaluate("""() => { const s = document.querySelector('#locWeekSelect'); const sel = s ? s.options[s.selectedIndex] : null;
+          const nb = document.querySelector('#btnLocWeekNow');
+          return { locWeek: SEOSAN_VERIFY.locWeek(), select: s ? s.value : null, selText: sel ? sel.textContent : '',
+            nowDisplay: nb ? getComputedStyle(nb).display : null, info: (document.querySelector('#locInfo') || {}).textContent || '', cur: SEOSAN_VERIFY.round().CUR.start }; }""")
+        chk('라이브 기본 회차 — 오늘(2026-12-26 토) admin-loc 진입만으로 2026-12-28 주차(12월 5주차)가 기본으로 열림 (CUR %s + 7)' % dflt['cur'],
+            dflt['cur'] == '2026-12-21' and dflt['locWeek'] == '2026-12-28' and dflt['select'] == '2026-12-28'
+            and '2026년 12월 5주차' in dflt['selText'] and dflt['nowDisplay'] == 'none' and ('%d건' % e51['apps']) in dflt['info'], dflt)
+        pg.click('#btnLocWeekPrev')
+        pg.wait_for_timeout(400)
+        prev = pg.evaluate("() => { const nb = document.querySelector('#btnLocWeekNow'); return { wk: SEOSAN_VERIFY.locWeek(), nowDisplay: nb ? getComputedStyle(nb).display : null, label: nb ? nb.textContent.trim() : '' }; }")
+        pg.click('#btnLocWeekNow')
+        pg.wait_for_timeout(400)
+        back = pg.evaluate("() => { const nb = document.querySelector('#btnLocWeekNow'); return { wk: SEOSAN_VERIFY.locWeek(), select: document.querySelector('#locWeekSelect').value, nowDisplay: nb ? getComputedStyle(nb).display : null }; }")
+        chk('#btnLocWeekNow 「%s」 — ◀ 이전 → %s 주차 보임·버튼 나타남 → 누르면 기본 회차 2026-12-28 복귀·버튼 숨김' % (prev['label'], prev['wk']),
+            prev['wk'] == '2026-12-21' and prev['nowDisplay'] != 'none' and prev['label'] == '기본 회차로'
+            and back['wk'] == '2026-12-28' and back['select'] == '2026-12-28' and back['nowDisplay'] == 'none', (prev, back))
         pg.evaluate("(id) => SEOSAN_VERIFY.locPick(id)", 'BM-261224-138')
         pg.wait_for_timeout(400)
 
@@ -298,6 +316,16 @@ def main():
         chk('라이브 설치코스 표 게시기간 날짜 굵은 글씨 — BM-261224-138 %d행 모두 <b> · font-weight ≥ 700 (800) · 12/28~01/03 …' % len(dates),
             len(dates) >= 5 and all(x['hasB'] and x['fw'] >= 700 and re.match(r'^\d{2}/\d{2}~\d{2}/\d{2}$', x['txt']) and x['cell'] == x['txt'] for x in dates)
             and dates[0]['txt'] == '12/28~01/03' and dates[0]['fw'] == 800, [x for x in dates if x['fw'] < 700][:3] or dates)
+        cols = pg.evaluate("""() => ({
+          heads: Array.from(document.querySelectorAll('#locDetail table thead th')).map(th => th.textContent.trim()),
+          rows: Array.from(document.querySelectorAll('#locDetail table tbody tr')).slice(0, 6).map(tr => Array.from(tr.children).map(td => ({ cls: td.className, txt: td.textContent.replace(/\\s+/g, ' ').trim(),
+            bold: td.querySelector('b') ? Number(getComputedStyle(td.querySelector('b')).fontWeight) : Number(getComputedStyle(td).fontWeight) }))) })""")
+        rows_ok = len(cols['rows']) >= 5 and all(
+            len(r) == 6 and ('loc-date' in r[3]['cls']) and r[3]['bold'] >= 700 and re.match(r'^\d{2}/\d{2}~\d{2}/\d{2}$', r[3]['txt'])
+            and ('loc-addr' in r[4]['cls']) and ('입고' in r[5]['txt']) and re.search(r'\d+$', r[0]['txt']) for r in cols['rows'])
+        chk('라이브 설치코스 표 열 순서 — 헤더 %s · 모든 행에서 게시장소(3칸) 바로 다음 4칸이 게시기간(굵은 날짜) · 그 뒤 주소·입고확인' % ' | '.join(cols['heads']),
+            cols['heads'] == ['순번', '설치요일', '게시장소', '게시기간', '게시주소 · 위치설명', '입고확인'] and rows_ok
+            and cols['rows'][0][2]['txt'] == '잠홍삼거리B3' and cols['rows'][0][3]['txt'] == '12/28~01/03', (cols['heads'], cols['rows'][:2]))
 
         # ---------- 인쇄 ----------
         pg.emulate_media(media='print')
@@ -307,12 +335,16 @@ def main():
           pad: parseFloat(getComputedStyle(document.body).paddingTop) || 0,
           hdr: getComputedStyle(document.querySelector('header.site-header')).display,
           hdrPos: getComputedStyle(document.querySelector('header.site-header')).position,
-          dateFw: (() => { const b = document.querySelector('#locDetail td.loc-date b'); return b ? Number(getComputedStyle(b).fontWeight) : 0; })(),
-          dateTxt: (() => { const b = document.querySelector('#locDetail td.loc-date b'); return b ? b.textContent.trim() : ''; })() })""")
+          heads: Array.from(document.querySelectorAll('#locDetail table thead th')).map(th => th.textContent.trim()),
+          addrShown: getComputedStyle(document.querySelector('#locDetail table thead th.loc-addr')).display,
+          row3: (() => { const tr = document.querySelector('#locDetail table tbody tr'); if (!tr) return null; const td = tr.children[3]; const b = td ? td.querySelector('b') : null;
+            return td ? { cls: td.className, txt: td.textContent.trim(), fw: b ? Number(getComputedStyle(b).fontWeight) : 0 } : null; })() })""")
         chk('라이브 인쇄(@media print · body.print-loc) — 플로팅 바 display:none · 본문 위 여백 0px · 머리말 숨김(static)',
             pr['float'] == 'none' and pr['pad'] == 0 and pr['hdr'] == 'none' and pr['hdrPos'] == 'static', pr)
-        chk('라이브 인쇄 표 — 게시기간 날짜(%s) 굵은 글씨 유지 font-weight %s' % (pr['dateTxt'], pr['dateFw']),
-            pr['dateFw'] >= 700 and re.match(r'^\d{2}/\d{2}~\d{2}/\d{2}$', pr['dateTxt']), pr)
+        chk('라이브 인쇄 표 — 게시장소 다음 게시기간(굵은 %s · font-weight %s) · 주소 칸 표시' % (pr['row3']['txt'] if pr['row3'] else '', pr['row3']['fw'] if pr['row3'] else 0),
+            pr['heads'] == ['순번', '설치요일', '게시장소', '게시기간', '게시주소 · 위치설명', '입고확인'] and pr['addrShown'] == 'table-cell'
+            and pr['row3'] and 'loc-date' in pr['row3']['cls'] and pr['row3']['fw'] >= 700 and re.match(r'^\d{2}/\d{2}~\d{2}/\d{2}$', pr['row3']['txt']),
+            (pr['heads'], pr['addrShown'], pr['row3']))
         pg.emulate_media(media='screen')
         pg.evaluate("document.body.classList.remove('print-loc')")
         pg.wait_for_timeout(250)
@@ -345,6 +377,38 @@ def main():
         chk('라이브 읽기 전용 — 비GET 요청 차단(%d건)' % len(blocked),
             len(blocked) >= 1 and all(b.split(' ')[0] in ('POST', 'PATCH') for b in blocked), blocked[:5])
         ctx.close()
+
+        # ---------- 요일별 기본 회차 시나리오 (라이브 · ?demo=1 · setNow) ----------
+        ctx2 = br.new_context(viewport={'width': 1440, 'height': 900})
+        blocked2 = []
+
+        def guard2(route):
+            if route.request.method == 'GET':
+                route.continue_()
+            else:
+                blocked2.append(route.request.method)
+                route.fulfill(status=200, content_type='application/json', body='[]')
+        ctx2.route(re.compile(r'/rest/v1/'), guard2)
+        errs2 = []
+        pg2 = ctx2.new_page()
+        pg2.on('console', lambda m: errs2.append(m.type + ': ' + m.text) if m.type == 'error' else None)
+        pg2.on('pageerror', lambda e: errs2.append('pageerror: ' + str(e)))
+        pg2.goto(BASE + 'admin-loc.html?demo=1&v=' + VER, wait_until='domcontentloaded')
+        wait_sync(pg2)
+        pg2.evaluate("SEOSAN_VERIFY.setRole('super')")
+        pg2.wait_for_timeout(500)
+        scen, scen_ok = [], True
+        for iso, dow, want in [('2026-12-26', 6, '2026-12-28'), ('2026-12-27', 0, '2026-12-28'), ('2026-12-28', 1, '2027-01-04'),
+                               ('2027-01-03', 0, '2027-01-04'), ('2027-01-04', 1, '2027-01-11')]:
+            pg2.evaluate("(iso) => SEOSAN_VERIFY.setNow(iso)", iso)
+            pg2.wait_for_timeout(350)
+            got = pg2.evaluate("() => ({ wk: SEOSAN_VERIFY.locWeek(), dow: SEOSAN_VERIFY.nowDow(), select: document.querySelector('#locWeekSelect').value, nowDisplay: getComputedStyle(document.querySelector('#btnLocWeekNow')).display })")
+            scen.append((iso, want, got))
+            if got['wk'] != want or got['dow'] != dow or got['select'] != want or got['nowDisplay'] != 'none':
+                scen_ok = False
+        chk('라이브 요일 시나리오 — 토 12/26→12/28 · 일 12/27→12/28 · 월 12/28→01/04 · 일 01/03→01/04 · 월 01/04→01/11 (월~토 다음 주 · 일요일 내일 시작하는 주)',
+            scen_ok and len(errs2) == 0, ([x for x in scen if x[2]['wk'] != x[1]] or scen, errs2[:3]))
+        ctx2.close()
         br.close()
 
     try:

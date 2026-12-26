@@ -104,10 +104,11 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 
 ## 게시위치 플로팅 바 최상단 이동 · 중복 정순/역순 버튼 삭제 · 게시기간 날짜 굵은 글씨 (r174, 2026-12-26)
 
-- 2026-12-26 김재봉 님 지시(`#56691` "플로팅 위치를 홈페이지 최상단으로", `#56703` "광고 건 위에 정순 역순 버튼 삭제", `#56715` "날짜 굵은 글씨")로 게시위치(`admin-loc.html`)를 세 가지 손봤습니다.
+- 2026-12-26 김재봉 님 지시(`#56691` "플로팅 위치를 홈페이지 최상단으로", `#56703` "광고 건 위에 정순 역순 버튼 삭제", `#56715` "날짜 굵은 글씨", `#56737` "게시위치는 다음주 준비하는 페이지야. 다음주가 기본위치 / 일요일은 이번주가 기본위치", `#56756` "날짜도 게시대동단 옆으로 옮겨줘")로 게시위치(`admin-loc.html`)를 다섯 가지 손봤습니다.
 - **플로팅 바 `#locFloatBar` 최상단 고정** — `position: fixed; top: 8px; bottom: auto; left: 50%; transform: translateX(-50%); z-index: 65`. admin-loc 에서만 머리말(`.site-header`)의 `sticky` 를 풀어 스크롤해도 바가 로고·탭을 덮지 않게 했고, 맨 위에서도 가리지 않도록 `body padding-top = --loc-float-space`(바 높이 + 14px · `app.js locFloatSpaceSync()` 가 실제 높이를 재서 설정 · 모바일 줄바꿈도 반영). r173 의 하단 여백(`main` 128px · `.to-top` 110px · `.toast` 96px · 모바일)은 원래대로 되돌렸습니다. 인쇄(`@media print` · `body.print-loc`)에서는 바 숨김 + 위 여백 0.
 - **왼쪽 광고건 목록 위 중복 정순/역순 버튼 삭제** — `#locRevChips`(`admin-loc.html` · `app.js` · `style.css`). 정순/역순 토글은 최상단 플로팅 바의 `광고건 [↕ 정순][↕ 역순]` · `설치지역 [↕ 정순][↕ 역순]` 4개뿐입니다.
-- **게시기간 날짜 굵은 글씨** — 설치코스 표(`#locDetail`)·인쇄 표의 게시기간 칸 `12/28~01/03` 을 `<td class="mono loc-date"><b>` · `font-weight: 800` 으로.
+- **게시기간 날짜 굵은 글씨 · 게시장소 옆으로 이동** — 설치코스 표(`#locDetail`)·인쇄 표의 열 순서를 `순번 | 설치요일 | 게시장소 | 게시기간 | 게시주소·위치설명 | 입고확인` 으로 바꾸고, `12/28~01/03` 날짜는 `<b>` · `font-weight: 800`.
+- **게시위치 기본 회차** — `admin-loc.html` 을 열면 별도 조작 없이 다음 주 준비 회차가 기본으로 열립니다(월~토: 다음 주, 일요일: 내일 시작하는 주 — 예: 토 12/26·일 12/27 모두 **2026-12-28 주차**). `#btnLocWeekNow` 는 「기본 회차로」 버튼(기본 회차일 때는 숨김).
 - 자세한 내용은 맨 아래 `r174 개정` 절과 `docs/releases-r174.md` 를 보세요.
 
 ## 참고
@@ -462,7 +463,7 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 
 ## r174 개정 (2026-12-26) — 게시위치 플로팅 바 최상단 이동 · 왼쪽 목록 위 중복 정순/역순 버튼 삭제 · 게시기간 날짜 굵은 글씨
 
-김재봉 님 지시(`#56691` "플로팅 위치를 홈페이지 최상단으로" · `#56703` "광고 건 위에 정순 역순 버튼 삭제" · `#56715` "날짜 굵은 글씨").
+김재봉 님 지시(`#56691` "플로팅 위치를 홈페이지 최상단으로" · `#56703` "광고 건 위에 정순 역순 버튼 삭제" · `#56715` "날짜 굵은 글씨" · `#56737` "게시위치는 다음주 준비하는 페이지야. 다음주가 기본위치 / 일요일은 이번주가 기본위치" · `#56756` "날짜도 게시대동단 옆으로 옮겨줘").
 
 1. **플로팅 바 `#locFloatBar` 화면 최상단 고정** (`style.css` `.loc-float` · `app.js locFloatSpaceSync()`)
    - `.loc-float{position:fixed;left:50%;top:8px;bottom:auto;transform:translateX(-50%);z-index:65}` — r173 의 `bottom:14px` 하단 중앙에서 **화면 최상단**으로. 크기·모양·안쪽 요소(정순/역순 · 사전준비/입고 퍼센트 · 종료 예정시간)는 그대로.
@@ -471,7 +472,8 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
    - r173 하단 여백 원복 — `main.main` padding-bottom 56px · `.to-top` bottom 92px · `.toast` bottom 26px(128/110/96 · 200/212/180/190/152px 규칙 삭제).
    - `@media print` · `body.print-loc` — 바 `display:none !important` 유지 + `body[data-page="admin-loc"]{padding-top:0 !important}` · 머리말 `static`.
 2. **왼쪽 광고건 목록 위 중복 정순/역순 버튼 삭제** — `admin-loc.html` 의 `#locRevChips`, `app.js` `renderLoc()` 의 `#locRevChips` 렌더링 블록, `style.css` 의 `.loc-rev-chips`/`.loc-rev-grp`/`.loc-rev-lbl` 삭제. 정순/역순 토글은 최상단 `#locFloatBar` 안 `광고건 [↕ 정순][↕ 역순]` · `설치지역 [↕ 정순][↕ 역순]` 4개뿐(같은 `ui.locAppRev`·`ui.locRowRev`).
-3. **게시기간 날짜 굵은 글씨** — `renderLocDetail()` 의 게시기간 칸을 `<td class="mono loc-date" title="…"><b>12/28~01/03</b></td>` 로, `style.css` `.loc-table td.loc-date b{font-weight:800;letter-spacing:-.01em;color:var(--ink,#0f1b2d)}`. 화면 표(`#locDetail`)와 인쇄(`printLoc()` → `body.print-loc`)에 함께 적용.
-4. **캐시 버스터** `20261226r174` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 202).
+3. **게시기간 날짜 굵은 글씨 · 게시장소 바로 옆으로 이동** — `renderLocDetail()` 의 열 순서를 `순번 | 설치요일 | 게시장소 | 게시기간 | 게시주소·위치설명 | 입고확인` 으로(엑셀 원본과 같은 흐름) 바꾸고 게시기간 칸을 `<td class="mono loc-date" title="…"><b>12/28~01/03</b></td>` 로, `style.css` `.loc-table td.loc-date b{font-weight:800;letter-spacing:-.01em;color:var(--ink,#0f1b2d)}`. 화면 표(`#locDetail`)와 인쇄(`printLoc()` → `body.print-loc`)에 함께 적용.
+4. **게시위치 기본 회차 — 다음 주 준비 페이지** — `app.js locDefaultWeek() = addDays(weekStartOf(getNowISO()), 7)`. `realignCalendar()` 의 `ui.locWeek` · `locWeekStart()` 폴백에 적용하고, 시연 기준일을 바꾸면(`setDemoNow`) `renderLoc()` 로 다시 그립니다. 이 앱의 `CUR.start` 은 오늘이 속한 월~일 주의 월요일이라 — **월~토: 다음 주**(예: 토 2026-12-26 → 2026-12-28 주차) · **일요일: 내일(월) 시작하는 주**(예: 일 2026-12-27 → 2026-12-28 주차) — 토·일 모두 2026-12-28 주차가 기본으로 열립니다. `#btnLocWeekNow` 는 「기본 회차로」 버튼(다른 회차를 볼 때만 표시 · 누르면 기본 회차로 복귀) — `syncWeekSelectEl(..., homeWk)`.
+5. **캐시 버스터** `20261226r174` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 203).
 
-검증: `python3 verify_r174.py` 로컬 **45/45 PASS** · `python3 verify_live_r174.py` 라이브 **PASS** — `docs/releases-r174.md` 참고.
+검증: `python3 verify_r174.py` 로컬 **55/55 PASS** · `python3 verify_live_r174.py` 라이브 **PASS** — `docs/releases-r174.md` 참고.

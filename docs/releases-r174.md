@@ -1,6 +1,6 @@
-# r174 — 게시위치 플로팅 바 최상단 이동 · 왼쪽 목록 위 중복 정순/역순 버튼 삭제 · 설치코스 표 게시기간 날짜 굵은 글씨
+# r174 — 게시위치 플로팅 바 최상단 이동 · 왼쪽 목록 위 중복 정순/역순 버튼 삭제 · 게시기간 굵은 날짜를 게시장소 옆으로 · 게시위치 기본 회차(다음 주 준비)
 
-2026-12-26. 김재봉 님 지시 — `#56691` "플로팅 위치를 홈페이지 최상단으로" · `#56703` "광고 건 위에 정순 역순 버튼 삭제" · `#56715` "날짜 굵은 글씨".
+2026-12-26. 김재봉 님 지시 — `#56691` "플로팅 위치를 홈페이지 최상단으로" · `#56703` "광고 건 위에 정순 역순 버튼 삭제" · `#56715` "날짜 굵은 글씨" · `#56737` "게시위치는 다음주 준비하는 페이지야. 다음주가 기본위치 / 일요일은 이번주가 기본위치" · `#56756` "날짜도 게시대동단 옆으로 옮겨줘".
 
 ## 1) 게시위치 플로팅 바 `#locFloatBar` — 화면 최상단 고정 (`assets/style.css` · `assets/app.js`)
 
@@ -20,30 +20,42 @@
 - `app.js` `renderLoc()` 의 `#locRevChips` 렌더링 블록(`locRevChipsHTML` 포함) 삭제. `style.css` 의 `.loc-rev-chips` · `.loc-rev-grp` · `.loc-rev-lbl` 규칙도 삭제.
 - 최상단 플로팅 바 `#locFloatBar` 안의 `광고건 [↕ 정순][↕ 역순]` · `설치지역 [↕ 정순][↕ 역순]`(`data-locapprev` · `data-locrowrev`) 토글은 그대로이며, 이제 이 페이지의 정순/역순 버튼은 이 4개뿐입니다(`ui.locAppRev`·`ui.locRowRev` → `renderLoc()` 이 목록·상세·바를 다시 그림).
 
-## 3) 설치코스 표 게시기간 날짜 굵은 글씨 (`assets/app.js` · `assets/style.css`) — `#56715`
+## 3) 설치코스 표 게시기간 날짜 굵은 글씨 · 게시장소 바로 옆으로 (`assets/app.js` · `assets/style.css`) — `#56715` · `#56756`
 
-- `renderLocDetail()` 의 게시기간 칸 — `<td class="mono loc-date" title="…"><b>12/28~01/03</b></td>`. 화면 표(`#locDetail`)와 인쇄(`printLoc()` → `body.print-loc`, 같은 표)에 함께 적용됩니다.
-- `style.css` — `.loc-table td.loc-date b{font-weight:800;letter-spacing:-.01em;color:var(--ink,#0f1b2d)}` (인쇄 CSS 의 `9.5px` 글자에도 굵기 유지).
+- 열 순서 — `순번 | 설치요일 | 게시장소 | 게시기간 | 게시주소·위치설명 | 입고확인` (엑셀 원본과 같은 흐름). 헤더 `<th class="loc-date-th" style="width:150px">게시기간</th>` 가 `게시장소` 바로 다음, 그 뒤에 `게시주소 · 위치설명`·`입고확인`. 각 행도 `<td class="loc-place">` → `<td class="mono loc-date"><b>12/28~01/03</b></td>` → `<td class="loc-addr">` → 입고확인 순서.
+- `style.css` — `.loc-table td.loc-date b{font-weight:800;letter-spacing:-.01em;color:var(--ink,#0f1b2d)}` (인쇄 CSS 의 `9.5px` 글자에도 굵기 유지). 화면 표(`#locDetail`)와 인쇄(`printLoc()` → `body.print-loc`, 같은 표)에 함께 적용.
 
-## 4) 캐시 버스터
+## 4) 게시위치 기본 회차 — 다음 주 준비 페이지 (`assets/app.js` · `admin-loc.html`) — `#56737`
+
+- `locDefaultWeek()` = `addDays(weekStartOf(getNowISO()), 7)` — 지금(실제 오늘 또는 시연 기준일 `getNowISO`)이 속한 월~일 주의 월요일 + 7일, 즉 **다음 게첨 주**.
+  - **월~토**: 다음 주가 기본. 예) 2026-12-26(토) → **2026-12-28 주차**(12월 5주차, 다음 주 게시).
+  - **일요일**: 내일(월) 시작하는 주가 기본. 이 앱의 `CUR.start` 은 오늘이 속한 월~일 주의 월요일이라(2026-12-27 일 → `CUR.start` 2026-12-21) `CUR.start + 7` = **2026-12-28 주차**. 즉 토 12/26·일 12/27 모두 2026-12-28 주차가 기본으로 열립니다.
+  - 다른 날: 월 2026-12-28 → 2027-01-04 · 수 2026-12-30 → 2027-01-04 · 토 2027-01-02 → 2027-01-04 · 일 2027-01-03 → 2027-01-04 · 월 2027-01-04 → 2027-01-11.
+- `realignCalendar()` — `ui.locWeek = locDefaultWeek()` (기존 `CUR.start`), `locWeekStart()` 폴백도 `locDefaultWeek()`. 시연 기준일을 바꾸면(`setDemoNow`) `if (PAGE === 'admin-loc') renderLoc()` 로 화면도 새 기본 회차로 다시 그립니다.
+- `#btnLocWeekNow` — 문구 「이번 회차로」 → **「기본 회차로」**(title `게시위치 기본 회차(다음 주 준비)로`), 누르면 `ui.locWeek = locDefaultWeek()`. `syncWeekSelectEl(selEl, badgeEl, nowBtnEl, curWk, homeWk)` 에 `homeWk` 인자를 더해 게시위치 페이지에서는 기본 회차를 보고 있을 때 버튼을 숨깁니다(다른 회차를 볼 때만 표시).
+
+## 5) 캐시 버스터
 
 전 HTML 33개 · `?v=` 97곳 `20261226r173` → **`20261226r174`**.
 
-## 5) 검증
+## 6) 검증
 
-### 로컬 `verify_r174.py` — 45/45 PASS (Chromium · 로컬 서버 · 공용 DB는 읽기 전용 주입 · version 202)
-- 정적 15: 캐시 버스터 33개/97곳 `20261226r174` · 구버전 0 · `.loc-float{position:fixed;left:50%;top:8px;bottom:auto;…;z-index:65}` · admin-loc 에서만 머리말 `relative` · `body[data-page="admin-loc"]{padding-top:var(--loc-float-space,0px)}` · r173 하단 여백(128/110/96/200/212/180/190/152) 제거 · 인쇄 숨김 + `padding-top:0 !important` + 머리말 static · `.loc-table td.loc-date b{font-weight:800}` · `#locRevChips` CSS 제거 · `locFloatSpaceSync()`(h+14 · 0px · resize 80ms) · `app.js` 에 `locRevChips` 문자열 없음 · 플로팅 바 `locFloatRevBtns` 유지 · `<td class="mono loc-date"><b>기간</b></td>` · `WORK_ORDER_SEQ 108` · `EXCEL_SEED_REV 9` · `admin-loc.html` 에만 `#locFloatBar` · 전 페이지 `#locRevChips` 없음 · README/릴리스 문서.
-- 동작 30 (데스크톱 1440 · 모바일 390):
+### 로컬 `verify_r174.py` — 55/55 PASS (Chromium · 로컬 서버 · 공용 DB는 읽기 전용 주입 · version 203)
+- 정적 19: 캐시 버스터 33개/97곳 `20261226r174` · 구버전 0 · `.loc-float{position:fixed;left:50%;top:8px;bottom:auto;…;z-index:65}` · admin-loc 에서만 머리말 `relative` · `body[data-page="admin-loc"]{padding-top:var(--loc-float-space,0px)}` · r173 하단 여백(128/110/96/200/212/180/190/152) 제거 · 인쇄 숨김 + `padding-top:0 !important` + 머리말 static · `.loc-table td.loc-date b{font-weight:800}` · `#locRevChips` CSS 제거 · `locFloatSpaceSync()`(h+14 · 0px · resize 80ms) · `app.js` 에 `locRevChips` 문자열 없음 · 플로팅 바 `locFloatRevBtns` 유지 · `<td class="mono loc-date"><b>기간</b></td>` + 헤더·행 열 순서(게시장소 다음 게시기간) · `locDefaultWeek()`(`addDays(weekStartOf(getNowISO()), 7)` · `realignCalendar` · `locWeekStart` 폴백 · `#btnLocWeekNow` · `syncWeekSelectEl homeWk` · `setDemoNow` renderLoc) · `admin-loc.html` 「기본 회차로」 · `WORK_ORDER_SEQ 108` · `EXCEL_SEED_REV 9` · `admin-loc.html` 에만 `#locFloatBar` · 전 페이지 `#locRevChips` 없음 · README/릴리스 문서.
+- 동작 36 (데스크톱 1440 · 모바일 390 · 시연 기준일 7종):
+  - **기본 회차** — 오늘(2026-12-26 토) `admin-loc` 진입만으로 2026-12-28 주차(12월 5주차 · 다음 주 게시)가 기본으로 열림(CUR 2026-12-21 + 7). `#locInfo` 67건 · 게첨 완료 96/423매 (22.7%). 「기본 회차로」 버튼은 기본 회차일 때 숨김 → ◀ 이전(2026-12-21) → 버튼 표시 → 클릭 → 2026-12-28 복귀·버튼 숨김. 모바일 390px 도 별도 조작 없이 2026-12-28 주차.
+  - **요일 시나리오(시연 기준일)** — 토 12/26→12/28 · 일 12/27→12/28 · 월 12/28→01/04 · 수 12/30→01/04 · 토 01/02→01/04 · 일 01/03→01/04 · 월 01/04→01/11. (일요일은 내일 시작하는 주, 월~토는 다음 주.)
   - **스크롤 0px** — `position: fixed` · `top 8px`(0~24) · `z-index 65` · 가운데 정렬 · viewport 안 · 화면 가운데 `elementFromPoint` = 바 자체. 머리말 top 59.0 ≥ 바 bottom 52.9 · 탭 top ≥ 바 bottom → 겹침 없음. `body padding-top 59.0 = 바 높이 44.9 + 14` · `--loc-float-space 59px` · 머리말 top = padding-top. 바 버튼 4개 모두 `elementFromPoint` 로 닿음. 문구 `사전준비 22.7% (96/423매)` · `입고 38.5% (163/423매)` · `⏱️ 종료 예정`.
   - **스크롤 1100px** (1440×600) — 바는 그대로 `top 8px` · `fixed` · 화면 가운데 = 바 자체. 머리말은 스크롤되어 화면 밖(bottom −905.8) → 겹침 없음. 「맨 위로」(`#btnTop`)와도 겹치지 않음. 바 버튼 4개 클릭 가능.
   - **r173 하단 여백 원복** — `main.main padding-bottom 56px` · `.to-top bottom 92px` · `.toast bottom 26px`.
   - **중복 버튼 제거** — `#locRevChips` DOM 없음 · `[data-locapprev]`/`[data-locrowrev]` 는 `#locFloatBar` 안 4개뿐(밖 0개) · `.loc-tools` 글자에 정순/역순 없음.
   - **최상단 바 토글** — `[광고건 ↕ 역순]` → 목록 역순 · `lfb-btn on`·`aria-pressed=true` · `[설치지역 ↕ 역순]` → 상세 표 행 역순(광고건과 독립) · `[광고건 ↕ 정순]` → 목록 원복 · `[설치지역 ↕ 정순]` → 표 원복.
   - **게시기간 굵은 글씨** — `BM-261224-138` 5행 모두 `<b>` · `font-weight 800` · `12/28~01/03`, `12/29~01/04` … · `BM-261224-198` 30행 모두 굵게.
-  - **인쇄(@media print + body.print-loc)** — 바 `display:none` · `body padding-top 0px` · 머리말 `display:none`·`static` · 인쇄 표 게시기간 날짜 `font-weight 800` 유지 · 해제 시 바 `fixed top 8px`·여백 복귀.
+  - **열 순서** — 헤더 `순번 | 설치요일 | 게시장소 | 게시기간 | 게시주소 · 위치설명 | 입고확인` · 모든 행에서 3칸(게시장소 `잠홍삼거리B3`) 바로 다음 4칸이 게시기간(`loc-date` · `12/28~01/03` · 800) · 5칸 주소 · 6칸 입고확인.
+  - **인쇄(@media print + body.print-loc)** — 바 `display:none` · `body padding-top 0px` · 머리말 `display:none`·`static` · 인쇄 표 열 순서 같고 주소 칸 `table-cell` · 게시기간 날짜 `12/28~01/03` `font-weight 800` 유지 · 해제 시 바 `fixed top 8px`·여백 복귀.
   - **다른 페이지** — `status.html` 머리말 `sticky` 유지 · `body padding-top 0`.
   - **모바일 390×844** — 바 `top 8px` · 좌우 viewport 안 · `scrollWidth 390`(가로 넘침 0) · 머리말 top 113.0 ≥ 바 bottom 107.1 · `padding-top 113.0 = 99.1 + 14` · 바 높이 12% · 버튼 4개 클릭 가능 · `#locRevChips` 없음 · 스크롤 1100px 뒤에도 `top 8px` · `[광고건 ↕ 역순]`·`[설치지역 ↕ 역순]` 클릭 동작.
-  - 콘솔 오류 0 · 공용 DB 쓰기 요청 차단 4건(POST·PATCH) · 검증 중 version 202·state 해시 그대로.
+  - 콘솔 오류 0 · 공용 DB 쓰기 요청 차단 6건(POST·PATCH) · 검증 중 version 203·state 해시 그대로.
 - 증적: `seosan-banner-lottery/evidence/r174/` — `local_admin-loc_r174_top.png` · `local_admin-loc_r174_scrolled.png` · `local_admin-loc_r174_print.png` · `local_admin-loc_r174_mobile.png`.
 
 ### 라이브 `verify_live_r174.py` — (배포 후 기록)
