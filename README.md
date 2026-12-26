@@ -85,6 +85,13 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - 게시위치(`admin-loc.html`) 역순을 **광고건 [↕ 정순][↕ 역순]** 과 **설치지역 [↕ 정순][↕ 역순]** 두 개의 독립 토글로 분리했습니다.
 - 자세한 내용은 맨 아래 `r171 개정` 절과 `docs/releases-r171.md` 를 보세요.
 
+## 게시위치 작업진행도 — 설치현수막 수량(매수) 기준 (r172, 2026-12-26)
+
+- 2026-12-26 김재봉 님 지시(`#56541` "홈페이지 게시위치 작업진행도는 건수대비 아니고 설치현수막 수량임")로 `admin-loc.html` 작업진행도(`#locProgress`)를 건수 대비에서 **설치현수막 수량(매수) 대비**로 바꿨습니다.
+- 진행 바 막대와 굵은 주 숫자(`.lp-num`)가 **매수 비율**(`prepRowPct`·`delivRowPct`) — 예: `90 / 423매 (21.3%)` · `163 / 423매 (38.5%)`. 건수(`10 / 67건` · `23 / 67건`)는 보조(`.lp-sub`) 참고로 표시합니다.
+- 상단 설명문에 "진행률은 설치현수막 수량(매수) 기준"을 명시. 요일 필터·검색어와 무관하게 그 주 전체 매수 기준입니다.
+- 자세한 내용은 맨 아래 `r172 개정` 절과 `docs/releases-r172.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -392,3 +399,19 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **캐시 버스터** `20261225r171` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · version 191).
 
 검증: `python3 verify_r171.py` 로컬 **56/56 PASS** · `python3 verify_live_r171.py` 라이브 **29/29 PASS** — `docs/releases-r171.md` 참고.
+
+---
+
+## r172 개정 (2026-12-26) — 게시위치 작업진행도: 건수 대비 → 설치현수막 수량(매수) 대비
+
+김재봉 님 지시(`#56541` "홈페이지 게시위치 작업진행도는 건수대비 아니고 설치현수막 수량임").
+
+1. **막대·주 숫자를 매수 기준으로** — `renderLocProgress()` (`assets/app.js`):
+   - ✓ 게첨 사전준비 — 막대 `width: pg.prepRowPct%` · `.lp-num` `pg.prep.rows / pg.rows매 (pg.prepRowPct%)` · `.lp-sub` `pg.prep.apps / pg.apps건`
+   - 📦 입고 확인 — 막대 `width: pg.delivRowPct%` · `.lp-num` `pg.deliv.rows / pg.rows매 (pg.delivRowPct%)` · `.lp-sub` `pg.deliv.apps / pg.apps건`
+   - 예) 2026-12-28 주차 — 사전준비 `90 / 423매 (21.3%)` (건수 `10 / 67건`, 14.9% 아님) · 입고 `163 / 423매 (38.5%)` (건수 `23 / 67건`, 34.3% 아님).
+2. **상단 설명문** `.lp-head .sm` — "대상 N건 · M매 — 진행률은 설치현수막 수량(매수) 기준 · ✓ 게첨 사전준비 완료 체크 · 📦 입고확인".
+3. **필터와 무관** — `locProgress()` 는 `locBaseApps()`·`locRowsOf(a)` 로 그 주 전체를 셉니다. `locRowsOf(a)` 는 `ui.locDay`·`ui.locq` 를 보지 않고 해당 건의 전체 배정 게시대(1개소 1매)를 돌려줍니다(2026-12-28: 합계 423매 = `awardedQty` 423).
+4. **캐시 버스터** `20261226r172` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+
+검증: `python3 verify_r172.py` 로컬 **N/N PASS** · `python3 verify_live_r172.py` 라이브 **N/N PASS** — `docs/releases-r172.md` 참고.

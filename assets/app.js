@@ -21129,7 +21129,9 @@
   }
   function locPct(n, d) { return d ? Math.round((n / d) * 1000) / 10 : 0; }
   /* r170 — 해당 주 게시위치 설치 진행률
-     · 게첨 사전준비(locPrep 체크) · 입고확인(delivered) 두 상태를 건수·매수(게시대 수)와 요일별(월/화/수)로 센다. */
+     · 게첨 사전준비(locPrep 체크) · 입고확인(delivered) 두 상태를 건수·매수(게시대 수)와 요일별(월/화/수)로 센다.
+     · r172 — 진행률 표시(막대·주 숫자)는 건수가 아니라 설치현수막 수량(매수 = locRowsOf(a) 행 수) 기준. 건수는 참고(.lp-sub).
+     · locBaseApps()·locRowsOf(a) 는 요일 필터(ui.locDay)·검색어와 무관한 그 주 전체 기준이다. */
   function locProgress() {
     var list = locBaseApps();
     var out = { apps: list.length, rows: 0,
@@ -21179,17 +21181,18 @@
         d + '요일 — 게첨 사전준비 ' + x.prep + '/' + x.rows + '매 (' + x.pct.toFixed(1) + '%) · ' + x.prepApps + '/' + x.apps + '건 (' + x.appsPct.toFixed(1) + '%) · 이 요일만 보기">' +
         d + '요일 <span class="tc">' + x.prep + '/' + x.rows + '매 (' + x.pct.toFixed(1) + '%)</span></button>';
     }).join('');
+    /* r172 — 진행률(막대·굵은 숫자)은 설치현수막 수량(매수) 기준, 건수는 보조(.lp-sub) 참고. */
     $('#locProgress').innerHTML =
       '<div class="lp-head"><b>📊 ' + esc(wkLabel) + ' 설치 진행률</b>' +
-        '<span class="sm">대상 ' + pg.apps + '건 · ' + pg.rows + '매 — ✓ 게첨 사전준비 완료 체크 · 📦 입고확인 기준</span></div>' +
+        '<span class="sm">대상 ' + pg.apps + '건 · ' + pg.rows + '매 — 진행률은 설치현수막 수량(매수) 기준 · ✓ 게첨 사전준비 완료 체크 · 📦 입고확인</span></div>' +
       '<div class="lp-row"><span class="lp-lab">✓ 게첨 사전준비</span>' +
-        '<div class="lp-bar lp-prep"><i style="width:' + pg.prepPct + '%"></i></div>' +
-        '<span class="lp-num">' + pg.prep.apps + ' / ' + pg.apps + '건 (' + pg.prepPct.toFixed(1) + '%)</span>' +
-        '<span class="lp-sub">' + pg.prep.rows + ' / ' + pg.rows + '매 (' + pg.prepRowPct.toFixed(1) + '%)</span></div>' +
+        '<div class="lp-bar lp-prep"><i style="width:' + pg.prepRowPct + '%"></i></div>' +
+        '<span class="lp-num">' + pg.prep.rows + ' / ' + pg.rows + '매 (' + pg.prepRowPct.toFixed(1) + '%)</span>' +
+        '<span class="lp-sub">' + pg.prep.apps + ' / ' + pg.apps + '건</span></div>' +
       '<div class="lp-row"><span class="lp-lab">📦 입고 확인</span>' +
-        '<div class="lp-bar lp-deliv"><i style="width:' + pg.delivPct + '%"></i></div>' +
-        '<span class="lp-num">' + pg.deliv.apps + ' / ' + pg.apps + '건 (' + pg.delivPct.toFixed(1) + '%)</span>' +
-        '<span class="lp-sub">' + pg.deliv.rows + ' / ' + pg.rows + '매 (' + pg.delivRowPct.toFixed(1) + '%)</span></div>' +
+        '<div class="lp-bar lp-deliv"><i style="width:' + pg.delivRowPct + '%"></i></div>' +
+        '<span class="lp-num">' + pg.deliv.rows + ' / ' + pg.rows + '매 (' + pg.delivRowPct.toFixed(1) + '%)</span>' +
+        '<span class="lp-sub">' + pg.deliv.apps + ' / ' + pg.apps + '건</span></div>' +
       '<div class="lp-days" id="locProgDays"><span class="lp-days-t">요일별 게첨</span>' + days + '</div>';
   }
   function locMissedCount() {
