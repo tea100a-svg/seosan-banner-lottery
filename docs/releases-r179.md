@@ -48,14 +48,28 @@
 
 ## 6) 검증
 
-### 로컬 `verify_r179.py` — __LOCAL__ PASS (Chromium · 로컬 서버 · 공용 DB 읽기 전용 주입 · 비GET 차단)
-- 정적: 캐시 버스터 33개/97곳 `20261226r179` · 구버전 0 · app.js 모드 상수/함수(`locWorkModeNorm` · `locWorkModeLabel` · `locWorkModeRead/Save` · `LOC_WORK_WINDOWS_OT` · `locWorkMsBetween(...,mode)` · `locAddWorkMs(...,mode)` · `locEtaInfo` 의 `wm` · `locFloatModeBtns` · `toggleLocWorkMode` · `data-locworkmode` · `refreshLocEta` 버튼 `.on` · 검증 훅) · style.css r179 규칙 · r177/r178 유지 · admin-loc aria-label · README · `docs/releases-r179.md`.
-- 동작: 초기 기본(`''`) · 버튼 3개(라벨·data·aria-pressed·title) · 클릭 전환 `야근 → 특근 → 특야` · 재클릭 해제 · 다른 모드 바로 전환 · localStorage 저장/삭제 · **새로고침 유지(특야)** · `locAddWorkMs` 모드별 35건(기본 8 · 야근 13 · 특근 9 · 특야 5) · `locWorkMsBetween` 모드별 16건 · **토요일 17:00**(기본 월요일 · 야근 월요일 · 특근 일요일 · 특야 토요일 저녁) · **평일 17:50**(기본 익일 09시대 · 야근 오늘 밤 · 특근 익일 09시대 · 특야 오늘 밤) · `#locFloatEta`·`#locProgEta` 문구 · 레이아웃 1440px 한 줄/1280px 두 줄 이하/390px 넘침 0 · 콘솔 오류 0 · 공용 DB version·state 해시 그대로.
+### 로컬 `verify_r179.py` — 34/34 PASS (Chromium · 로컬 서버 · 공용 DB 읽기 전용 주입 · 비GET 차단 · 2026-12-26 version 279 · 이번 회차 67건 424매 · 사전준비 233매 · 남은 191매 · 실측 매당 1.8분)
+- 정적 9: 캐시 버스터 33개/97곳 `20261226r179` · 구버전 0 · app.js 모드 상수/함수(`locWorkModeNorm` · `locWorkModeLabel` · `locWorkModeRead/Save` · `LOC_WORK_WINDOWS_OT` · `locWorkMsBetween(...,mode)` · `locAddWorkMs(...,mode)` · `locEtaInfo` 의 `wm` · `locFloatModeBtns` · `toggleLocWorkMode` · `data-locworkmode` · `refreshLocEta` 버튼 `.on` · 검증 훅) · style.css r179 규칙 · r177/r178 유지 · admin-loc aria-label · README · `docs/releases-r179.md`.
+- 동작 25:
+  - 초기 기본(`''`) — 3버튼 `['ot','hol','hol_ot']` · 라벨 `['🌙 야근','🛠️ 특근','🔥 특야']` · 모두 aria-pressed=false · title(18:00 이후 · 12~13 · 토요일·일요일 09:00~18:00 · 24시간 연속 · 다시 누르면 기본) · 서브 문구 `근무시간`.
+  - 클릭 전환 — 🌙 야근(야근모드) → 🛠️ 특근(특근모드) → 🔥 특야(특야모드): 한 개만 `.on`/aria-pressed=true · `#locFloatEta`·`#locProgEta` 서브 문구 · localStorage `seosan.locWorkMode` 저장.
+  - 🔥 특야 재클릭 → `''` 기본 해제 · 버튼 모두 꺼짐 · localStorage 삭제 · 야근 → 특근 바로 전환.
+  - **새로고침 유지** — 특야로 두고 reload → `ui.locWorkMode "hol_ot"` · 🔥 특야 `.on` · `#locFloatEta` 「특야모드」.
+  - `locAddWorkMs` 모드별 **35건** — 기본 8 · 야근 13(월 17:50+15분=18:05 · +6시간10분=화 00:00 · +6시간11분=화 09:01 · 금 17:50+8시간=월 10:50 · 토 20:00+1시간=월 10:00 등) · 특근 9(토 17:00+2시간=일 10:00 · 토 17:50+15분=일 09:05 · 일 17:00+2시간=월 10:00 등) · 특야 5(토 17:00+2시간=토 19:00 · 토 17:00+10시간=일 03:00 · 월 12:30+30분=13:00 등) — 독립 계산 일치.
+  - `locWorkMsBetween` 모드별 **16건** — 기본(월 17:50→화 09:10=20분) · 야근(월 17:50→화 09:10=380분 · 금 17:50→토 10:10=440분 · 토 19:00→23:00=0) · 특근(금 17:50→토 10:10(주말 미포함)=80분 · 토 16:00→일 11:00=4시간) · 특야(월 17:50→화 09:10=920분 그대로) — 독립 계산 일치.
+  - **토요일 17:00** (잔여 146매 · 약 4.8시간 분량) — 기본 `12/28(월) 13:49` · 야근 `12/28(월) 13:49`(주말은 휴무라 기본과 같음) · 특근 `12/27(일) 13:49`(익일) · 특야 `22:17`(토요일 저녁).
+  - **평일(월) 17:50** (잔여 8매 · 약 15분 분량) — 기본 `익일 09:04` · 야근 `18:04`(오늘 밤) · 특근 `익일 09:04` · 특야 `18:06`(오늘 밤).
+  - `#locFloatEta` · `#locProgEta` 실제 문구 — 모드별 `근무시간 · 야근모드 · 특근모드 · 특야모드` 표시 · 종료 예정 문구와 같은 행.
+  - 레이아웃 — **데스크톱 1440px 한 줄(높이 45px · 폭 1416px)** · 모드 버튼 높이 20px·글자 11px 컴팩트 · 본문 위 여백 59px · **1280px 두 줄(높이 75px · 폭 1256px)** · **모바일 390px 가로 넘침 390 · 플로팅 바 366px 안에서 줄바꿈** · 390px에서 🔥 특야 클릭 → 특야모드 · 가로 넘침 0.
+  - 콘솔 오류 0(1440 · 1280 · 390) · 비GET 요청 차단 8건(PATCH·POST) · **공용 DB version 279 그대로 · state 해시 그대로**.
 - 증적: `seosan-banner-lottery/evidence/r179/` — `local_admin-loc_r179_bar.png` · `local_admin-loc_r179_bar_mobile.png` · `local_admin-loc_r179_full.png` · `local_admin-loc_r179_mobile.png` · `local_verify_r179.log`.
 
-### 라이브 `verify_live_r179.py` — __LIVE__ PASS (GitHub Pages · version __V__ 그대로 · state 해시 그대로)
-- 배포 `app.js` — r179 모드 함수·토큰 · r177/r178 기능 유지. 배포 `style.css` — r179 규칙. 배포 `admin-loc.html` — `?v=20261226r179` · `aria-label`.
-- 라이브에서 기본 → 야근 → 특근 → 특야 → 재클릭 해제 → 새로고침 유지 · 모드별 문구 · 시나리오(토 17:00 · 평일 17:50) · 레이아웃(1440·1280·390) · 콘솔 오류 0 · 공용 DB 무변경.
+### 라이브 `verify_live_r179.py` — 25/25 PASS (GitHub Pages · version 279 그대로 · state 해시 그대로 · audit 최신 191 그대로)
+- 배포 `app.js` — r179 모드 함수·토큰 · r177/r178 기능 유지. 배포 `style.css` — r179 규칙. 배포 `admin-loc.html` — `?v=20261226r179` · `aria-label(근무 모드)`.
+- 라이브에서 기본 → 야근 → 특근 → 특야(`야근모드`·`특근모드`·`특야모드` 서브 문구 · 한 개만 `.on` · localStorage) → 🔥 특야 재클릭 해제 → 야근→특근 전환 → **새로고침 유지(특야)**.
+- 라이브 `locAddWorkMs` 모드별 20건 · `locWorkMsBetween` 모드별 8건 — 독립 계산 일치.
+- 라이브 시나리오(version 279 · 실측 매당 1.8분 · 잔여 191매): **토요일 17:00** 기본 `12/28(월) 13:49` · 야근 `12/28(월) 13:49` · 특근 `12/27(일) 13:49` · 특야 `22:17` / **평일 17:50**(잔여 8매) 기본 `익일 09:04` · 야근 `18:04` · 특근 `익일 09:04` · 특야 `18:06`.
+- 라이브 레이아웃 — 1440px 한 줄(45px · 1416px · 여백 59px) · 1280px 두 줄(75px · 1256px) · 모바일 390px 넘침 390(플로팅 바 366px) · 🔥 특야 클릭 · 콘솔 오류 0 · 비GET 차단 8건 · **공용 DB 무변경**.
 - 증적: `seosan-banner-lottery/evidence/r179/` — `live_admin-loc_r179_bar.png` · `live_admin-loc_r179_bar_mobile.png` · `live_admin-loc_r179_full.png` · `live_admin-loc_r179_mobile.png` · `live_verify_r179.log`.
 
 ## 7) 변경 파일

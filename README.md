@@ -619,4 +619,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **플로팅 바 UI·레이아웃** — `span.lfb-grp.lfb-modes` 그룹 `근무 [🌙 야근][🛠️ 특근][🔥 특야]`(`.lfb-btn.lfb-mode` · `data-locworkmode="ot|hol|hol_ot"` · `aria-pressed` · 규칙 설명 title · 켜짐 `.on`). 바 최대 폭 `1200px → 1420px`, 안쪽 간격·버튼 패딩·종료 예정 글씨를 조금씩 조여 데스크톱 1440px 한 줄(높이 약 45px) · 1280px 두 줄 이하 · 모바일 390px 가로 넘침 0.
 5. **캐시 버스터** `20261226r179` (전 페이지 33개 · `?v=` 97곳). 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r179.py` 로컬 **__LOCAL__ PASS** · `python3 verify_live_r179.py` 라이브 **__LIVE__ PASS** — `docs/releases-r179.md` 참고.
+검증: `python3 verify_r179.py` 로컬 **34/34 PASS** · `python3 verify_live_r179.py` 라이브 **25/25 PASS** — `docs/releases-r179.md` 참고.
