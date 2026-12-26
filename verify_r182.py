@@ -509,7 +509,8 @@ def behavior(browser, base, row):
         pgs.evaluate("(w) => window.SEOSAN_VERIFY.woSetWeek(w)", WEEK)
         pgs.wait_for_timeout(600)
         o3 = pgs.evaluate("""() => { const sm = SEOSAN_VERIFY.woSummary(); return {sm: sm, sumtxt: document.querySelector('#woSumLine').innerText}; }""")
-        chk('합성(메모리 복사본 — 공용 DB 무변경) — BM-261224-162 20매 directInstall → 협회설치 404매 (월 157 · 화 150 · 수 91?) · 직접설치 20매',
+        chk('합성(메모리 복사본 — 공용 DB 무변경) — BM-261224-162 20매 directInstall → 협회설치 404매 (월 165 · 화 152 · 수 87) · 직접설치 20매 (월 12 · 화 4 · 수 4)',
+            o3['sm']['assoc']['byDay'] == {'월': 165, '화': 152, '수': 87} and o3['sm']['direct']['byDay'] == {'월': 12, '화': 4, '수': 4} and
             o3['sm']['direct']['total'] == 20 and o3['sm']['assoc']['total'] == 404 and o3['sm']['total'] == 424,
             (o3['sm'], o3['sumtxt']))
         pgs.click('#woSum [data-wosplitn="5"]')
