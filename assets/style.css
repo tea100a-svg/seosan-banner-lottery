@@ -3552,3 +3552,79 @@ body[data-page="admin-loc"] .site-header{position:relative;top:auto}
   body.print-loc .loc-table tr.loc-row-missing.loc-row-5 td{border-bottom:3px solid #0f172a !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.print-loc .loc-table tr.loc-row-missing.loc-row-5 + tr td{border-top:2px solid #0f172a !important}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r182 (2026-12-26) — 작업지시서 묶음(박스) 분할표 플로팅 · 등분 체크 → 표 안 묶음 경계 표시 · 철거(회수) 보정
+   · 김재봉 님 지시 #57340 "작업지시서 묶음분할표 플르팅 / 셋중 체크하면 묶음장수에서 표시해주기.."
+   A) 등분 선택 칩(.wo-div-chips · .wo-div-chip[data-wosplitn]) · 선택한 등분 행 강조(tr.ws-sel)
+   B) 작업지시서 표 안 묶음 경계 행(tr.wo-bundle-mark) · 그 행 아래 굵은 경계선(tr.wo-bundle-end)
+   C) 플로팅 패널(#woSplitFloat · .wo-float) — 원래 분할표가 스크롤로 사라지면 머리말 아래 고정으로 뜬다 · 인쇄에선 숨김
+   D) 이어 게시(회수 제외) 배지(.wo-cont-badge) · 줄 안내(.wo-cont-note)
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── A) 등분 선택 칩 · 선택 등분 강조 ── */
+.wo-split-pick{display:inline-flex;align-items:center;gap:4px}
+.wo-split-pick-l{font-size:10.5px;font-weight:800;color:#1b3a63;white-space:nowrap}
+.wo-div-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px}
+.wo-div-chip{appearance:none;border:1px solid #b9cdf0;background:#fff;color:#1b3a63;border-radius:999px;font-size:11px;font-weight:800;padding:1px 9px;line-height:1.45;cursor:pointer;font-family:inherit}
+.wo-div-chip:hover{background:#eef4ff;border-color:#8fb2ea}
+.wo-div-chip.active{background:#1c6fb8;border-color:#1c6fb8;color:#fff}
+.wo-sel-now{color:#8a5200}
+.wo-sheet .wo-split-tbl tr.ws-sel td,
+.wo-sheet .wo-split-tbl tr.ws-sel th{background:#fff6cc !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wo-sheet .wo-split-tbl tr.ws-sel td.ws-v{color:#7a4500;font-weight:900}
+.wo-sheet .wo-split-tbl tr.ws-sel th.ws-div{background:#ffe9a8 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* ── B) 작업지시서 표 안 묶음 경계 행 · 경계선 ── */
+#woTable tbody tr.wo-bundle-end > td{border-bottom:2.5px solid #d97706 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr.wo-bundle-mark > td{background:#fff7e6 !important;border-top:1.5px dashed #d97706 !important;border-bottom:1.5px dashed #d97706 !important;
+  padding:2px 8px !important;text-align:center;font-size:11.5px;color:#7a4500;font-weight:900;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr.wo-bundle-mark .wo-bundle-badge{display:inline-block;padding:0 10px;border-radius:999px;background:#fff;border:1px solid #e0a03c;font-weight:900;color:#7a4500}
+#woTable tbody tr.wo-bundle-mark .wo-bundle-sub{margin-left:8px;font-size:10.5px;font-weight:700;color:#946200}
+#woTable tbody tr.wo-bundle-mark .wo-bundle-next{margin-left:8px;font-size:10.5px;font-weight:800;color:#1c6fb8}
+
+/* ── D) 이어 게시(회수 제외) 배지 · 줄 안내 ── */
+.wo-cont-cell{background:#f4f7fd !important}
+.wo-cont-badge{display:inline-block;padding:0 6px;border-radius:5px;border:1px solid #9fb6d8;background:#eaf2fd;color:#1b3a63;font-size:10px;font-weight:800;white-space:nowrap}
+.wo-cont-t{color:#6b7c96}
+.wo-cont-note{color:#1b3a63;font-weight:700}
+
+/* ── C) 묶음(박스) 분할표 플로팅 패널 ── */
+.wo-float{position:fixed;left:50%;transform:translateX(-50%);top:140px;z-index:55;
+  width:min(1180px,calc(100vw - 24px));box-sizing:border-box;
+  background:#f7fbff;border:1px solid #b9cdf0;border-left:4px solid #1c6fb8;border-radius:12px;
+  box-shadow:0 10px 26px rgba(15,35,70,.20);padding:7px 12px;color:#12233d;
+  font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif}
+.wo-float[hidden]{display:none !important}
+.wo-float .wof-in{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.wo-float .wof-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex:1 1 520px;min-width:0}
+.wo-float .wof-t{font-size:13px;font-weight:900;color:#0b3a6f;white-space:nowrap}
+.wo-float .wof-cap{font-size:11.5px;font-weight:700;color:#33415c;white-space:nowrap}
+.wo-float .wof-cap b{font-weight:900;color:#0b3a6f}
+.wo-float .wof-sel{font-size:11.5px;font-weight:900;color:#8a5200;white-space:nowrap}
+.wo-float .wof-hint{font-size:11.5px;font-weight:700;color:#5b7291}
+.wo-float .wof-body{flex:0 0 auto}
+.wo-float .wo-split-tbl{border-collapse:collapse;border:1px solid #cfdcef;border-radius:8px;background:#fff;min-width:0;width:auto}
+.wo-float .wo-split-tbl th,.wo-float .wo-split-tbl td{padding:1.5px 6px;font-size:10.5px;line-height:1.3;text-align:center;white-space:nowrap;border-bottom:1px solid #e4ecf7;font-variant-numeric:tabular-nums;font-weight:600}
+.wo-float .wo-split-tbl thead th{background:#eaf2fd;color:#1b3a63;font-weight:800;font-size:10px}
+.wo-float .wo-split-tbl thead th b{font-weight:900;color:#0b3a6f}
+.wo-float .wo-split-tbl .ws-div{background:#f2f7fe;color:#1b3a63;font-weight:800;font-size:10px}
+.wo-float .wo-split-tbl .ws-div small{display:block;font-size:9px;font-weight:700;color:#5b7291}
+.wo-float .wo-split-tbl .ws-step{text-align:left;color:#33415c;font-weight:700;font-size:10px;width:64px}
+.wo-float .wo-split-tbl .ws-step small{margin-left:4px;font-size:9px;font-weight:700;color:#7d8aa0}
+.wo-float .wo-split-tbl td.ws-v{color:#12233d;font-weight:700;min-width:46px}
+.wo-float .wo-split-tbl tr.ws-sel td,.wo-float .wo-split-tbl tr.ws-sel th{background:#fff6cc !important}
+.wo-float .wo-split-tbl tr.ws-sel td.ws-v{color:#7a4500;font-weight:900}
+@media (max-width:760px){
+  .wo-float .wof-in{flex-direction:column;align-items:flex-start}
+  .wo-float{width:calc(100vw - 12px);padding:6px 8px}
+}
+@media print{
+  #woSplitFloat,.wo-float{display:none !important;visibility:hidden !important}
+  body.print-wo #woSheet .wo-div-chips, body.print-wo #woSheet .wo-split-pick-l{display:none !important}
+  body.print-wo #woSheet .wo-split-tbl tr.ws-sel td, body.print-wo #woSheet .wo-split-tbl tr.ws-sel th{background:#fff6cc !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-bundle-mark > td{background:#fff7e6 !important;border-top:1.5px dashed #b45309 !important;border-bottom:1.5px dashed #b45309 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-bundle-end > td{border-bottom:2px solid #b45309 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-bundle-mark .wo-bundle-badge{border:1px solid #b45309 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell{background:#f4f7fd !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
