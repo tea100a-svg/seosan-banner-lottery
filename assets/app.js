@@ -21160,6 +21160,7 @@
   var LOC_ETA_MAX_SEC = 900;
   var LOC_ETA_MIN_SPAN_MS = 60000;
   var locEtaTimer = null;
+  var locFloatResizeBound = false, locFloatResizeT = null;
   function locEtaTsOf(a) {
     if (!a || !a.locPrep) return 0;
     var v = a.locPrepAt;
@@ -21316,7 +21317,8 @@
   }
   /* r173 — 게시위치 전용 플로팅 바(#locFloatBar, admin-loc.html 에만 있음)
      · position: fixed — 화면을 위아래로 스크롤해도 항상 떠 있다 (인쇄 @media print 에서는 숨김)
-     · 광고건·설치지역 정순/역순 [data-locapprev][data-locrowrev] — #locRevChips 와 같은 ui.locAppRev·ui.locRowRev 를 쓰므로 어느 쪽을 눌러도 양방향 즉시 동기화
+     · r174 — 화면 최상단(top:8px)으로 이동 · 왼쪽 목록 위 중복 정순/역순 칩(r171~r173)은 삭제하고 이 바의 토글이 유일
+     · 광고건·설치지역 정순/역순 [data-locapprev][data-locrowrev] — ui.locAppRev·ui.locRowRev 를 뒤집고 renderLoc() 이 목록·상세·바를 다시 그린다
      · 진행 퍼센트 — r172 기준(설치현수막 수량 = 매수) 대비: 사전준비 21.3% (90/423매) · 입고 38.5% (163/423매)
      · 작업 종료 예정시간 — locEtaInfo() 실시간 계산 */
   function locFloatRevBtns(attr, flag) {
@@ -21342,7 +21344,25 @@
         '</div>' +
         '<div class="lfb-eta" id="locFloatEta" aria-live="polite">' + locFloatEtaHTML(e) + '</div>' +
       '</div>';
+    locFloatSpaceSync();
+    if (!locFloatResizeBound) {
+      locFloatResizeBound = true;
+      window.addEventListener('resize', function () {
+        clearTimeout(locFloatResizeT);
+        locFloatResizeT = setTimeout(locFloatSpaceSync, 80);
+      });
+    }
     locEtaTimerEnsure();
+  }
+  /* r174 — 최상단 플로팅 바(#locFloatBar) 높이를 재어 본문 위 여백(--loc-float-space)에 반영
+     · 바는 fixed top:8px — admin-loc 에서는 머리말(.site-header)의 sticky 를 풀어 스크롤해도 바가 머리말·탭을 덮지 않는다
+     · body[data-page="admin-loc"] padding-top = 바 높이 + top 8px + 아래 여백 6px → 맨 위에서도 로고·탭을 가리지 않는다
+     · 바가 비어 :empty{display:none} 이면 0 → 위 여백 없음. 창 크기·줄바꿈이 바뀌면 resize 에서 다시 잰다 */
+  function locFloatSpaceSync() {
+    var box = $('#locFloatBar');
+    if (!box) return;
+    var h = box.offsetHeight || 0;
+    document.documentElement.style.setProperty('--loc-float-space', h ? (h + 14) + 'px' : '0px');
   }
   function locMissedCount() {
     var wk = locWeekStart(), rid = locRoundId();
@@ -21363,18 +21383,8 @@
     $('#locInfo').textContent = wkLabel + ' ' + list.length + '건 · 배정 완료 ' + assignedN + '건 · 미입고 ' + locMissedCount() + '건 · 게첨 완료 ' + locPrepSummary;
     renderLocProgress(wkLabel, pg);
     renderLocFloat(pg, wkLabel);
-    if ($('#locRevChips')) {
-      /* r171 — 광고건 순서 · 설치지역(코스) 순서를 따로 뒤집는다 (두 개의 독립 토글) */
-      function locRevChipsHTML(lbl, attr, flag, titleOn, titleOff) {
-        return '<span class="loc-rev-grp"><span class="loc-rev-lbl">' + lbl + '</span>' + [['0', '↕ 정순', titleOff], ['1', '↕ 역순', titleOn]].map(function (x) {
-          var on = (!!flag) === (x[0] === '1');
-          return '<button class="chip theme-chip' + (on ? ' active' : '') + '" ' + attr + '="' + x[0] + '" type="button" title="' + x[2] + '">' + x[1] + '</button>';
-        }).join('') + '</span>';
-      }
-      $('#locRevChips').innerHTML =
-        locRevChipsHTML('광고건', 'data-locapprev', ui.locAppRev, '왼쪽 광고건 목록을 역순으로', '광고건 목록을 정순으로') +
-        locRevChipsHTML('설치지역', 'data-locrowrev', ui.locRowRev, '상세 표·인쇄의 설치지역(코스) 행을 역순(수→화→월 · 동선 역방향)으로', '설치지역(코스) 행을 월→화→수 · 작업지시서 동선 순서로');
-    }
+    /* r174 — 왼쪽 목록 위 정순/역순 칩(r171~r173) 삭제: 최상단 플로팅 바(#locFloatBar)의
+       광고건 [↕ 정순][↕ 역순] · 설치지역 [↕ 정순][↕ 역순] 토글이 같은 ui.locAppRev·ui.locRowRev 를 뒤집는다 */
     if ($('#locDayChips')) {
       $('#locDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
         var on = (ui.locDay || '') === x[0];
@@ -21436,7 +21446,7 @@
           '<td class="loc-place"><b>' + esc(locPlaceTxt(r)) + '</b>' + (assigned ? '' : ' <span class="sm">(신청)</span>') + '</td>' +
           '<td class="loc-addr"><span class="loc-addr-dong">' + esc(locDongTxt(r)) + '</span><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
-          '<td class="mono" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '">' + esc(r.period) + '</td>' +
+          '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td style="text-align:center">' + (a.delivered
             ? '<span class="badge b-green" data-locdeliver="' + esc(a.id) + '"><i></i>입고완료</span>'
             : '<button class="btn sm primary" type="button" data-locdeliver="' + esc(a.id) + '">📦 입고확인</button>') + '</td></tr>';
@@ -28595,6 +28605,7 @@
     locProgress: function () { return locProgress(); },
     locEta: function (nowMs) { return locEtaInfo(null, nowMs); },
     locRefreshEta: function () { refreshLocEta(); return true; },
+    locFloatSpace: function () { locFloatSpaceSync(); return document.documentElement.style.getPropertyValue('--loc-float-space'); },
     locWeek: function (wk) { if (wk) { ui.locWeek = weekStartOf(wk); ui.locSel = ''; renderLoc(); } return locWeekStart(); },
     locBaseIds: function () { return locBaseApps().map(function (a) { return a.id; }); },
     drawLines: function () { return (ui.lastDrawLines || []).slice(); },

@@ -1027,10 +1027,6 @@ details.faq p{font-size:13px;color:var(--body);margin-top:9px;line-height:1.65}
 .lp-days-t{font-size:11px;font-weight:800;color:var(--muted)}
 .lp-day{padding:4px 10px;font-size:11px}
 .lp-day .tc{font-variant-numeric:tabular-nums}
-.loc-rev-chips{margin-left:auto}
-.loc-rev-grp{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
-.loc-rev-grp + .loc-rev-grp{margin-left:8px;padding-left:8px;border-left:1px solid var(--line,#e2e8f0)}
-.loc-rev-lbl{font-size:11.5px;font-weight:800;color:var(--muted);margin-right:2px;white-space:nowrap}
 @media (max-width:900px){.loc-wrap{grid-template-columns:minmax(0,1fr)}.loc-list{max-height:340px}}
 /* ---------- 행사 우선접수 · 행사승인권한자 5명 (2026-11-22) ---------- */
 .ev-apply{border:1px solid #d8d2f2;border-radius:12px;background:#faf9ff;padding:12px;max-width:100%;box-sizing:border-box}
@@ -3322,11 +3318,12 @@ html.big-text .tabs{flex-wrap:wrap}
 
 /* ══════════════════════════════════════════════════════════════════════
    r173 (2026-12-26) — 게시위치 전용 플로팅 바(#locFloatBar) · 작업 종료 예정시간
-   · admin-loc.html 에서만: 스크롤해도 항상 화면에 fixed 로 떠 있다 (하단 중앙 컴팩트)
+   · admin-loc.html 에서만: 스크롤해도 항상 화면에 fixed 로 떠 있다
    · 광고건/설치지역 정순·역순 · 진행 퍼센트(매수 기준) · 종료 예정시간
+   · r174 — 화면 최상단(top:8px)으로 이동 (아래 r174 절 참고)
    · @media print 에서는 절대 나오지 않는다
    ══════════════════════════════════════════════════════════════════════ */
-.loc-float{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:65;
+.loc-float{position:fixed;left:50%;top:8px;bottom:auto;transform:translateX(-50%);z-index:65;
   width:min(1120px,calc(100vw - 24px));max-width:calc(100vw - 24px);
   border-radius:16px;border:1px solid rgba(148,186,255,.30);
   background:linear-gradient(135deg,rgba(9,26,52,.95),rgba(18,50,96,.95));
@@ -3361,22 +3358,27 @@ html.big-text .tabs{flex-wrap:wrap}
   border-top:1px dashed var(--line,#e2e8f2)}
 .lp-eta-m{font-size:12.5px;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums;white-space:nowrap}
 .lp-eta-s{font-size:11.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-/* 플로팅 바가 목록·상세 표 끝을 가리지 않게 본문 아래 여백 · 「맨 위로」 버튼은 바 위로 */
-body[data-page="admin-loc"] main.main{padding-bottom:128px}
-body[data-page="admin-loc"] .to-top{bottom:110px}
-/* 알림 토스트는 플로팅 바를 가리지 않고 그 위에 뜬다 */
-body[data-page="admin-loc"] .toast{bottom:96px}
-html[data-device-view="mobile"] body[data-page="admin-loc"] main.main{padding-bottom:212px}
-html[data-device-view="mobile"] body[data-page="admin-loc"] .to-top{bottom:190px}
+/* ══════════════════════════════════════════════════════════════════════
+   r174 (2026-12-26) — 게시위치 플로팅 바를 화면 최상단(top:8px)으로 이동 · 왼쪽 목록 위 중복 정순/역순(#locRevChips) 삭제
+   · .loc-float: fixed top:8px (하단 bottom:14px → 최상단). 크기·모양·안쪽 요소는 r173 그대로
+   · admin-loc 에서만 머리말(.site-header)의 sticky 해제 → 스크롤해도 바가 머리말·탭·로고를 덮지 않는다
+   · 맨 위(scroll 0)에서도 로고·탭을 가리지 않게 body padding-top = --loc-float-space
+     (app.js locFloatSpaceSync() 가 바 높이를 재어 바 높이 + top 8px + 아래 여백 6px 로 설정 · 모바일 줄바꿈도 그대로 반영)
+   · r173 의 하단 플로팅용 여백(main padding-bottom 128/200/212px · btnTop 110/180/190px · toast 96/152px)은 원래 값으로 되돌림
+   · @media print · body.print-loc — 바 숨김, 위 여백 0
+   ══════════════════════════════════════════════════════════════════════ */
+body[data-page="admin-loc"]{padding-top:var(--loc-float-space,0px)}
+body[data-page="admin-loc"] .site-header{position:relative;top:auto}
+/* r174 — 설치코스 표(#locDetail · 인쇄 printLoc) 게시기간 날짜(12/28~01/03) 굵은 글씨 — 현장에서 위치·날짜를 옮겨 적을 때 잘 보이게 */
+.loc-table td.loc-date b{font-weight:800;letter-spacing:-.01em;color:var(--ink,#0f1b2d)}
 @media (max-width:760px){
-  .loc-float{bottom:10px;padding:7px 10px;font-size:12px}
+  .loc-float{padding:7px 10px;font-size:12px}
   .loc-float .lfb-eta{margin-left:0}
   .loc-float .lfb-pct{gap:2px 10px}
-  body[data-page="admin-loc"] main.main{padding-bottom:200px}
-  body[data-page="admin-loc"] .to-top{bottom:180px}
-  body[data-page="admin-loc"] .toast{bottom:152px}
 }
 @media print{
   #locFloatBar,.loc-float{display:none !important;visibility:hidden !important}
   body.print-loc #locFloatBar{display:none !important}
+  body[data-page="admin-loc"]{padding-top:0 !important}
+  body[data-page="admin-loc"] .site-header{position:static !important}
 }
