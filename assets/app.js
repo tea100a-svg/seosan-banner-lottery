@@ -3712,7 +3712,7 @@
     ranks: { 1: [], 2: [], 3: [] }, slots: {}, rank: 1, designatedOnly: false,
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
-    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, woLow: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
+    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', woLow: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
     theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
@@ -21209,6 +21209,17 @@
   /* r177 — 현수막 섞는 시간: 매수 기준 80장마다 10분 (마일스톤 80·160·240·320·400…, pg.rows 미만만 · 작업 완료 시점 제외) */
   var LOC_MIX_EVERY = 80;
   var LOC_MIX_MIN = 10;
+  /* r179 — 근무 모드(ui.locWorkMode · localStorage 유지) — 플로팅 바 [🌙 야근][🛠️ 특근][🔥 특야] 토글
+     · ''      기본 : 평일 09:00~12:00 · 13:00~18:00 (점심 12~13시 제외 · 하루 8시간) · 주말은 첫날 09시 이후 작업 중일 때만 그날 18시까지(r177 그대로)
+     · 'ot'    야근 : 평일 09:00~12:00 · 13:00~24:00 — 점심 12~13시만 빼고 18:00 이후 야간도 자정까지 연속 작업. 주말(토·일)은 기본과 같음(휴무 · 첫날 09~18시 예외만)
+     · 'hol'   특근 : 토·일도 평일처럼 09:00~12:00 · 13:00~18:00 (점심 12~13시 제외) 근무일. 주말 18:00 이 넘으면 다음 날(일/월) 09:00 로 이월
+     · 'hol_ot' 특야 : 특근 + 야근 — 주말·야간·점심 구분 없이 24시간 연속(종료 예정 = 지금 + 남은 작업시간) */
+  var LOC_WORK_MODE_KEY = 'seosan.locWorkMode';
+  var LOC_WORK_WINDOWS_OT = [[9 * 60, 12 * 60], [13 * 60, 24 * 60]];   /* 야근 — 평일 13:00~24:00 연속(점심 12~13시만 제외) */
+  function locWorkModeNorm(m) { m = String(m == null ? '' : m); return (m === 'ot' || m === 'hol' || m === 'hol_ot') ? m : ''; }
+  function locWorkModeLabel(m) { m = locWorkModeNorm(m); return m === 'ot' ? '야근모드' : (m === 'hol' ? '특근모드' : (m === 'hol_ot' ? '특야모드' : '근무시간')); }
+  function locWorkModeRead() { try { return locWorkModeNorm(localStorage.getItem(LOC_WORK_MODE_KEY)); } catch (e) { return ''; } }
+  function locWorkModeSave(m) { try { if (m) localStorage.setItem(LOC_WORK_MODE_KEY, m); else localStorage.removeItem(LOC_WORK_MODE_KEY); } catch (e) { } }
   function locEtaTsOf(a) {
     if (!a || !a.locPrep) return 0;
     var v = a.locPrepAt;
@@ -21218,16 +21229,24 @@
   function locDayFloorMs(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
   function locNextDayMs(dayMs) { var d = new Date(dayMs); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); }
   function locIsWeekendMs(ms) { var w = new Date(ms).getDay(); return w === 0 || w === 6; }
-  /* r177 — a ~ b 사이의 '근무시간' 밀리초 합.
-     · inclWeekend=true(실측 경과): 토·일에 찍힌 타임스탬프도 그날 09:00~12:00 · 13:00~18:00 창 안의 시간은 근무시간으로 합산
-     · inclWeekend=false(앞으로 더하기): 평일만. (앞날이 토·일이면 근무시간 0 → 다음 평일로 넘어감) */
-  function locWorkMsBetween(a, b, inclWeekend) {
+  /* r177 — a ~ b 사이의 '근무시간' 밀리초 합. r179 — 근무 모드(mode)별 규칙.
+     · mode ''(기본) · inclWeekend=true(실측 경과): 토·일에 찍힌 타임스탬프도 그날 09:00~12:00 · 13:00~18:00 창 안의 시간은 근무시간으로 합산
+     · inclWeekend=false(앞으로 더하기): 평일만. (앞날이 토·일이면 근무시간 0 → 다음 평일로 넘어감)
+     · mode 'ot'(야근): 평일은 09~12 · 13~24시(점심만 제외 · 밤 연속), 주말은 09~18시 창만
+     · mode 'hol'(특근): 토·일도 평일처럼 09~12 · 13~18시 창을 모두 센다(inclWeekend 무관)
+     · mode 'hol_ot'(특야): 24시간 연속 — b - a 그대로 */
+  function locWorkMsBetween(a, b, inclWeekend, mode) {
     if (!(b > a)) return 0;
+    mode = locWorkModeNorm(mode);
+    if (mode === 'hol_ot') return b - a;
     var total = 0, day = locDayFloorMs(a), endDay = locDayFloorMs(b);
     for (var g = 0; g < LOC_WORK_MAX_DAYS && day <= endDay; g++) {
-      if (inclWeekend || !locIsWeekendMs(day)) {
-        for (var i = 0; i < LOC_WORK_WINDOWS.length; i++) {
-          var ws = day + LOC_WORK_WINDOWS[i][0] * 60000, we = day + LOC_WORK_WINDOWS[i][1] * 60000;
+      var wknd = locIsWeekendMs(day);
+      var windows = (mode === 'hol') ? LOC_WORK_WINDOWS : ((mode === 'ot') ? (wknd ? LOC_WORK_WINDOWS : LOC_WORK_WINDOWS_OT) : LOC_WORK_WINDOWS);
+      var active = (mode === 'hol') ? true : (inclWeekend || !wknd);
+      if (active) {
+        for (var i = 0; i < windows.length; i++) {
+          var ws = day + windows[i][0] * 60000, we = day + windows[i][1] * 60000;
           var lo = Math.max(a, ws), hi = Math.min(b, we);
           if (hi > lo) total += hi - lo;
         }
@@ -21236,20 +21255,34 @@
     }
     return total;
   }
-  /* r177 — startMs 부터 '근무시간'만 needMs 를 쌓아 도달하는 시각(at).
-     · 평일 09:00~12:00 · 13:00~18:00 안에서만 센다. 점심(12:00~13:00)·18:00 이후·09:00 이전은 건너뛴다
-     · 주말(토·일)은 '계산 시점(첫날)'이 그날 09:00 이후(09:00~18:00 사이 작업 중)일 때만 그날 18:00까지 당일 근무로 인정.
-       주말 야간(예: 토 20:00) · 주말 09:00 이전이면 그날은 건너뛰고 다음 평일 09:00 부터. 주말 첫날에서 18:00을 넘는 잔여는 다음 평일(월) 09:00 로. */
-  function locAddWorkMs(startMs, needMs) {
+  /* r177 — startMs 부터 '근무시간'만 needMs 를 쌓아 도달하는 시각(at). r179 — 근무 모드(mode)별 규칙.
+     · 기본: 평일 09:00~12:00 · 13:00~18:00 안에서만 센다. 점심(12:00~13:00)·18:00 이후·09:00 이전은 건너뛴다
+       주말(토·일)은 '계산 시점(첫날)'이 그날 09:00 이후(09:00~18:00 사이 작업 중)일 때만 그날 18:00까지 당일 근무로 인정.
+       주말 야간(예: 토 20:00) · 주말 09:00 이전이면 그날은 건너뛰고 다음 평일 09:00 부터. 주말 첫날에서 18:00을 넘는 잔여는 다음 평일(월) 09:00 로.
+     · 야근('ot'): 평일 창을 09~12 · 13~24시로 — 점심만 빼고 18:00 이후 자정까지 연속. 자정을 넘은 잔여는 다음 날 09:00 부터. 주말은 기본과 같은 규칙(휴무 · 첫날 09~18시 예외만).
+     · 특근('hol'): 토·일도 평일과 같은 09~12 · 13~18시 창. 주말 18:00 이 넘으면 다음 날(일/월) 09:00 부터.
+     · 특야('hol_ot'): 24시간 연속 — now + needMs (점심·야간·주말 모두 안 쉼) */
+  function locAddWorkMs(startMs, needMs, mode) {
     var t = Number(startMs), rem = Number(needMs);
+    mode = locWorkModeNorm(mode);
     if (!(rem > 0)) return t;
+    if (mode === 'hol_ot') return t + rem;
     var day = locDayFloorMs(t);
     for (var g = 0; g < LOC_WORK_MAX_DAYS && rem > 0; g++) {
       var wknd = locIsWeekendMs(day);
-      var active = (g === 0) ? (!wknd || t >= day + LOC_WORK_WINDOWS[0][0] * 60000) : !wknd;
+      var windows, active;
+      if (mode === 'hol') {
+        windows = LOC_WORK_WINDOWS; active = true;
+      } else if (mode === 'ot') {
+        windows = wknd ? LOC_WORK_WINDOWS : LOC_WORK_WINDOWS_OT;
+        active = (g === 0) ? (!wknd || t >= day + LOC_WORK_WINDOWS[0][0] * 60000) : !wknd;
+      } else {
+        windows = LOC_WORK_WINDOWS;
+        active = (g === 0) ? (!wknd || t >= day + LOC_WORK_WINDOWS[0][0] * 60000) : !wknd;
+      }
       if (active) {
-        for (var i = 0; i < LOC_WORK_WINDOWS.length && rem > 0; i++) {
-          var ws = day + LOC_WORK_WINDOWS[i][0] * 60000, we = day + LOC_WORK_WINDOWS[i][1] * 60000;
+        for (var i = 0; i < windows.length && rem > 0; i++) {
+          var ws = day + windows[i][0] * 60000, we = day + windows[i][1] * 60000;
           if (t >= we) continue;
           if (t < ws) t = ws;
           var avail = we - t;
@@ -21289,8 +21322,11 @@
     var now = (nowMs === undefined) ? Date.now() : Number(nowMs);
     var rem = pg.rows - pg.prep.rows;
     var mix = locMixPlan(pg.rows, pg.prep.rows);
+    /* r179 — 근무 모드(ui.locWorkMode): '' 기본(근무시간) · ot 야근모드 · hol 특근모드 · hol_ot 특야모드 */
+    var wm = locWorkModeNorm(ui.locWorkMode), wmLabel = locWorkModeLabel(wm);
     var out = { rem: rem > 0 ? rem : 0, rows: pg.rows, prepRows: pg.prep.rows, pct: pg.prepRowPct,
       done: rem <= 0, mode: 'base', secPerRow: LOC_ETA_DEFAULT_SEC,
+      workMode: wm, workModeLabel: wmLabel,
       tsCount: 0, doneWithTs: 0, spanMs: 0, spanWork: true, at: 0, hhmm: '', main: '', sub: '',
       mixEvery: mix.every, mixMin: mix.min, mixMarks: mix.marks, remMixCnt: mix.left, remMixMin: mix.remMixMin,
       workMs: 0, mixMs: 0, needMs: 0 };
@@ -21307,8 +21343,9 @@
       doneRows += locRowsOf(a).length;
     });
     ts.sort(function (x, y) { return x - y; });
-    /* r177 — 경과(span)는 두 타임스탬프 사이의 '근무시간'만 합산(밤·점심·주말 야간 제외 · 토·일 09~18시 구간은 포함) */
-    var span = ts.length >= 2 ? locWorkMsBetween(ts[0], ts[ts.length - 1], true) : 0;
+    /* r177 — 경과(span)는 두 타임스탬프 사이의 '근무시간'만 합산(밤·점심·주말 야간 제외 · 토·일 09~18시 구간은 포함)
+       r179 — 선택한 근무 모드의 창으로 합산(야근 = 평일 밤 연속 · 특근 = 토·일 포함 · 특야 = 24시간 연속) */
+    var span = ts.length >= 2 ? locWorkMsBetween(ts[0], ts[ts.length - 1], true, wm) : 0;
     out.tsCount = ts.length; out.doneWithTs = doneRows; out.spanMs = span;
     if (ts.length >= 2 && span >= LOC_ETA_MIN_SPAN_MS && doneRows > 0) {
       var sec = (span / 1000) / doneRows;
@@ -21316,16 +21353,17 @@
       out.secPerRow = Math.max(LOC_ETA_MIN_SEC, Math.min(LOC_ETA_MAX_SEC, sec));
     }
     /* r177 — 남은 순수 작업시간 + 남은 현수막 섞는 시간(remMixMin) → 근무시간 달력으로 종료 예정 시각
-       (실측 span 은 두 체크 사이 실제로 흐른 근무시간이라 그 사이에 이미 있었던 섞는 시간이 그대로 들어가 있다 → 따로 빼지 않는다) */
+       (실측 span 은 두 체크 사이 실제로 흐른 근무시간이라 그 사이에 이미 있었던 섞는 시간이 그대로 들어가 있다 → 따로 빼지 않는다)
+       r179 — 선택한 근무 모드(야근·특근·특야)의 근무 규칙으로 계산 */
     out.workMs = Math.round(out.rem * out.secPerRow * 1000);
     out.mixMs = Math.round(out.remMixMin * 60000);
     out.needMs = out.workMs + out.mixMs;
-    out.at = locAddWorkMs(now, out.needMs);
+    out.at = locAddWorkMs(now, out.needMs, wm);
     out.hhmm = locClockOf(out.at, now);
     out.main = '⏱️ 종료 예정 ' + out.hhmm;
     out.sub = out.mode === 'measured'
-      ? ('실측 매당 ' + (Math.round((out.secPerRow / 60) * 10) / 10) + '분 · 근무시간')
-      : '예상(매당 2분 · 근무시간)';
+      ? ('실측 매당 ' + (Math.round((out.secPerRow / 60) * 10) / 10) + '분 · ' + wmLabel)
+      : ('예상(매당 2분 · ' + wmLabel + ')');
     return out;
   }
   function locEtaSubTxt(e) {
@@ -21341,12 +21379,30 @@
   function locFloatEtaHTML(e) {
     return '<span class="lfb-eta-m">' + esc(e.main) + '</span><span class="lfb-eta-s">' + esc(locEtaSubTxt(e)) + '</span>';
   }
-  /* 30초마다 종료 예정시간만 다시 계산해 갱신 (목록·상세는 다시 그리지 않는다) */
+  /* 30초마다 종료 예정시간만 다시 계산해 갱신 (목록·상세는 다시 그리지 않는다)
+     r179 — 근무 모드 버튼(.on · aria-pressed) 표시도 함께 맞춘다 */
   function refreshLocEta() {
     if (!$('#locFloatBar')) return;
     var e = locEtaInfo(locProgress());
     if ($('#locFloatEta')) $('#locFloatEta').innerHTML = locFloatEtaHTML(e);
     if ($('#locProgEta')) $('#locProgEta').innerHTML = locProgEtaHTML(e);
+    $$('#locFloatBar [data-locworkmode]').forEach(function (b) {
+      var on = (b.getAttribute('data-locworkmode') || '') === (e.workMode || '');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  /* r179 — 근무 모드 설정·토글(이미 켜진 버튼을 다시 누르면 기본 '' 로 해제 · 다른 버튼이면 그 모드로 전환) */
+  function setLocWorkMode(m) {
+    ui.locWorkMode = locWorkModeNorm(m);
+    locWorkModeSave(ui.locWorkMode);
+    try { refreshLocEta(); } catch (e) { }
+    return ui.locWorkMode;
+  }
+  function toggleLocWorkMode(m) {
+    m = locWorkModeNorm(m);
+    if (!m) return ui.locWorkMode;
+    return setLocWorkMode(ui.locWorkMode === m ? '' : m);
   }
   function locEtaTimerEnsure() {
     if (locEtaTimer) return;
@@ -21459,6 +21515,19 @@
       return '<button type="button" class="lfb-btn' + (on ? ' on' : '') + '" ' + attr + '="' + x[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + x[2] + '">' + x[1] + '</button>';
     }).join('');
   }
+  /* r179 — 근무 모드 토글 3개(🌙 야근 · 🛠️ 특근 · 🔥 특야). 켜진 버튼을 다시 누르면 기본 근무시간('')으로 해제 */
+  function locFloatModeBtns() {
+    var wm = locWorkModeNorm(ui.locWorkMode);
+    var defs = [
+      ['ot', '🌙 야근', '🌙 야근모드 — 평일 18:00 이후 야간도 끊기지 않고 연속 작업합니다. 점심 12~13시만 제외하고 자정까지(자정이 넘으면 다음 날 09:00부터). 토·일은 휴무(주말 09~18시 작업 중이면 그날 18시까지). 다시 누르면 기본 근무시간'],
+      ['hol', '🛠️ 특근', '🛠️ 특근모드 — 토요일·일요일도 평일처럼 09:00~18:00(점심 12~13시 제외) 근무일로 계산합니다. 주말 18:00가 넘으면 다음 날 09:00부터. 다시 누르면 기본 근무시간'],
+      ['hol_ot', '🔥 특야', '🔥 특야모드 — 특근+야근. 주말·야간·점심 구분 없이 24시간 연속으로 계산합니다(종료 예정 = 지금 + 남은 작업시간). 다시 누르면 기본 근무시간']
+    ];
+    return defs.map(function (x) {
+      var on = wm === x[0];
+      return '<button type="button" class="lfb-btn lfb-mode' + (on ? ' on' : '') + '" data-locworkmode="' + x[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(x[2]) + '">' + x[1] + '</button>';
+    }).join('');
+  }
   function renderLocFloat(pg, wkLabel) {
     var box = $('#locFloatBar');
     if (!box) return;
@@ -21469,6 +21538,7 @@
         '<div class="lfb-rev" aria-label="출력 순서 정순/역순">' +
           '<span class="lfb-grp"><span class="lfb-lbl">광고건</span>' + locFloatRevBtns('data-locapprev', ui.locAppRev) + '</span>' +
           '<span class="lfb-grp"><span class="lfb-lbl">설치지역</span>' + locFloatRevBtns('data-locrowrev', ui.locRowRev) + '</span>' +
+          '<span class="lfb-grp lfb-modes" role="group" aria-label="근무 모드 — 야근 · 특근 · 특야"><span class="lfb-lbl">근무</span>' + locFloatModeBtns() + '</span>' +
         '</div>' +
         '<div class="lfb-pct">' +
           '<span class="lfb-p lfb-p-prep" title="게첨 사전준비 — 설치현수막 수량(매수) 기준"><span class="lfb-p-l">사전준비</span> <b>' + pg.prepRowPct.toFixed(1) + '%</b> <span class="lfb-p-s">(' + pg.prep.rows + '/' + pg.rows + '매)</span></span>' +
@@ -26068,7 +26138,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -26685,6 +26755,8 @@
     if (el.hasAttribute('data-locday')) { ui.locDay = el.getAttribute('data-locday') || ''; renderLoc(); return; }
     if (el.hasAttribute('data-locapprev')) { ui.locAppRev = el.getAttribute('data-locapprev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
     if (el.hasAttribute('data-locrowrev')) { ui.locRowRev = el.getAttribute('data-locrowrev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
+    /* r179 — 근무 모드 토글: 🌙 야근(ot) · 🛠️ 특근(hol) · 🔥 특야(hol_ot). 켜진 것을 다시 누르면 기본('') */
+    if (el.hasAttribute('data-locworkmode')) { toggleLocWorkMode(el.getAttribute('data-locworkmode')); return; }
     if (el.hasAttribute('data-locdeliver')) { toggleLocDelivered(el.getAttribute('data-locdeliver')); return; }
     /* r178 — 자리별 미입고 토글(자리 행) · 「미입고」 필터 칩 */
     if (el.hasAttribute('data-locmissing')) {
@@ -28365,6 +28437,8 @@
     if (!Array.isArray(db.officers) || !db.officers.length) db.officers = seedOfficers();
     try { ui.adminRole = localStorage.getItem(OFFICER_KEY) || 'super'; } catch (e) { ui.adminRole = 'super'; }
     try { ui.roleLoginPriority = localStorage.getItem(OFFICER_PRI_KEY) === '1'; } catch (e) { ui.roleLoginPriority = false; }
+    /* r179 — 게시위치 근무 모드(야근·특근·특야) — 브라우저 localStorage 에 남겨 새로고침해도 유지 */
+    try { ui.locWorkMode = locWorkModeRead(); } catch (e) { ui.locWorkMode = ''; }
     /* 이전 저장 데이터 호환 — 테마 코스(기본 3종) 구성 */
     if (!Array.isArray(db.themeCourses) || !db.themeCourses.length) db.themeCourses = defaultThemeCourses();
     applyThemeCourses();
@@ -28827,8 +28901,12 @@
     locEta: function (nowMs) { return locEtaInfo(null, nowMs); },
     /* r177 검증 훅 — 근무시간 계산 단위 함수 */
     locEtaWith: function (pg, nowMs) { return locEtaInfo(pg, nowMs); },
-    locWorkMs: function (a, b, inclWeekend) { return locWorkMsBetween(a, b, !!inclWeekend); },
-    locAddWork: function (startMs, needMs) { return locAddWorkMs(startMs, needMs); },
+    locWorkMs: function (a, b, inclWeekend, mode) { return locWorkMsBetween(a, b, !!inclWeekend, mode); },
+    locAddWork: function (startMs, needMs, mode) { return locAddWorkMs(startMs, needMs, mode); },
+    /* r179 검증 훅 — 근무 모드(야근·특근·특야) */
+    locWorkMode: function (m) { if (m !== undefined) { setLocWorkMode(m); } return locWorkModeNorm(ui.locWorkMode); },
+    locWorkModeLabel: function (m) { return locWorkModeLabel(m === undefined ? ui.locWorkMode : m); },
+    locWorkModeToggle: function (m) { return toggleLocWorkMode(m); },
     locMixPlan: function (rows, doneRows) { return locMixPlan(rows, doneRows); },
     locClock: function (ms, nowMs) { return locClockOf(ms, nowMs); },
     locEtaText: function (pg, nowMs) { var e = locEtaInfo(pg, nowMs); return { subTxt: locEtaSubTxt(e), progHtml: locProgEtaHTML(e), floatHtml: locFloatEtaHTML(e) }; },
