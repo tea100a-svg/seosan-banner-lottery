@@ -890,6 +890,47 @@
     }
     return 9999;
   }
+  /* ── r183 — 작업지시서 · 게시위치(설치코스) 게시동 정렬 순서 (2026-12-27 김재봉 님 지시) ─────────
+     · 테크노밸리 : C동 → A동 → B동  (주거지역 C1~C5 → 주거지역 A1~A5 → 상업지역 B1~B5)
+     · 오사삼거리 : A동 → B동 → C동  (A1~A5 → B1~B5 → C1~C5)
+     · 캐슬아파트 입구 : A동 → B동  (A1~A5 → B1~B5 — 사진 폴더가 캐슬아파트B · 캐슬아파트A 순이라 B가 먼저 나오던 것)
+     · 세무서사거리 : C동 → D동 → B동 → A동  (석남 C1~C5 → 석남 D1~D5 → 수석 B1~B5 → 수석 A1~A5)
+     · 석지제사거리 양대 : C동 → A동 → B동  (C1~C5 → A1~A5 → B1~B5)
+     · 사진 폴더 순서(PHOTO_FOLDERS — 오사삼거리B,C · 오사삼거리A · 캐슬아파트B · 캐슬아파트A)와는 별개로
+       현장 작업순서(작업지시서 표 · 게시위치 설치코스)만 이 순서를 따른다. 다른 게시대는 그대로. */
+  var WO_DONG_ORDER = {
+    '테크노밸리': ['C', 'A', 'B'],
+    '오사삼거리': ['A', 'B', 'C'],
+    '캐슬아파트 입구': ['A', 'B'],
+    '세무서사거리': ['C', 'D', 'B', 'A'],
+    '석지제사거리 양대': ['C', 'A', 'B']
+  };
+  function woDongOrderOf(name) {
+    var raw = String(name || '');
+    if (WO_DONG_ORDER[raw]) return WO_DONG_ORDER[raw];
+    var gn = locGroupName(raw);
+    return WO_DONG_ORDER[gn] || null;
+  }
+  /* 게시동 글자 → 작업순서 번호 (순서표에 없으면 -1) */
+  function woDongRank(name, letter) {
+    var ord = woDongOrderOf(name);
+    if (!ord) return -1;
+    var i = ord.indexOf(String(letter || '').toUpperCase());
+    return i < 0 ? ord.length : i;
+  }
+  /* 작업지시서 게시대(묶음) 순서 번호 — 한 게시대에 여러 동이 있으면 그중 가장 앞 동 기준.
+     순서표에 없는 게시대는 null (기존 이름·ID 순서를 그대로 쓴다). */
+  function woBoardRankOf(p) {
+    if (!p) return null;
+    var ord = woDongOrderOf(p.name);
+    if (!ord) return null;
+    var best = ord.length;
+    boardLettersOf(p).forEach(function (L) {
+      var i = ord.indexOf(String(L || '').toUpperCase());
+      if (i >= 0 && i < best) best = i;
+    });
+    return best;
+  }
 
   /* ── 공문전용·정치행정 게시대 32개소(공문전용 저단 30 + 정치행정 2) (관리자 전용 · 2026-11-21 김재봉 님 PDF) ─────
      · 시청 공문 현수막만 배정하는 저단 게시대입니다.
@@ -21112,9 +21153,13 @@
       });
     });
     out.sort(function (x, y) {
-      return locDayOrder(x.day) - locDayOrder(y.day) ||
-        (routeIdxOf(x.name) - routeIdxOf(y.name)) ||
-        (x.place < y.place ? -1 : (x.place > y.place ? 1 : 0));
+      var o = locDayOrder(x.day) - locDayOrder(y.day) ||
+        (routeIdxOf(x.name) - routeIdxOf(y.name));
+      if (o) return o;
+      /* r183 — 게시위치 설치코스도 작업지시서와 같은 게시동 순서 (테크노밸리 C→A→B · 오사삼거리 A→B→C) */
+      var dx = woDongRank(x.name, x.letter), dy = woDongRank(y.name, y.letter);
+      if (dx >= 0 && dy >= 0 && dx !== dy) return dx - dy;
+      return x.place < y.place ? -1 : (x.place > y.place ? 1 : 0);
     });
     /* r171 — 설치지역(코스) 행 역순: 광고건 역순(ui.locAppRev)과 따로 독립 동작한다 */
     if (ui.locRowRev) out.reverse();
@@ -23548,6 +23593,20 @@
     }
     return String(slotFor(a, pid) || '');
   }
+  /* r183 — 일부 미입고(부족) 현수막 판정 — a.missingSlots 에 이 자리(pid + ':' + 단)가 있으면 참.
+     · 게시위치 화면은 awardedPlaces 의 지정 단(awardedPlacesOf · slotFor)을 기준으로 키를 적는다 — 같은 자리면 함께 찾는다.
+     · 작업지시서 표 '게시 할 현수막' 칸을 빨간 글씨로 보여 주는 데 쓴다 (2026-12-27 김재봉 님 지시). */
+  function woMissingAt(a, pid, code) {
+    if (!a || !Array.isArray(a.missingSlots) || !a.missingSlots.length) return false;
+    if (a.missingSlots.indexOf(String(pid) + ':' + String(code)) >= 0) return true;
+    var hit = false;
+    awardedPlacesOf(a).forEach(function (pl) {
+      if (!pl || pl.pid !== pid) return;
+      var sl = String(pl.slot || slotFor(a, pid) || '');
+      if (sl && a.missingSlots.indexOf(String(pid) + ':' + sl) >= 0) hit = true;
+    });
+    return hit;
+  }
 
   /* 작업 대상 — 게시대(pid)별로 회수(지난 회차 게시분) / 게시(이번 회차 배정분)
      · 고장(수리중) 게시대는 제외   · 미입고/미입금/본인취소·낙첨·반려는 상태에서 이미 빠짐
@@ -23742,28 +23801,16 @@
     });
     return h + '</tbody></table>';
   }
-  /* 요약 + 분할표 블록 — 분할표는 기본 펼침, 버튼(data-wosplit)으로 접기/펴기 · 접으면 인쇄에도 빠진다 */
+  /* r183 (2026-12-27 김재봉 님 지시 — "요거는 노출 안해도 되 / 플로팅만 있으면 되") —
+     본문 상단의 큰 묶음(박스) 분할표 박스(접기 버튼 · 등분 칩 · 설명 4줄 · #woSplit 표)를 없애고
+     설치 요약 한 줄만 깔끔하게 남긴다. 5·4·3등분 선택과 📦 묶음 경계 표시는 플로팅 바(#woSplitFloat)가 한다. */
   function woInstallSumHTML(d) {
     var sm = woInstallSummary(d);
-    var open = ui.woSplit !== false;
-    var sel = woSplitSelNorm(ui.woSplitSel);
     return '<div class="wo-sum" id="woSum">' +
       '<div class="wo-sum-l">' +
         '<div class="wo-sum-line" id="woSumLine">' + woInstallSumLine(sm) + '</div>' +
         (sm.pending ? '<div class="wo-sum-note">※ 입고 전 ' + sm.pending + '매는 협회설치로 셌습니다 — 목요일 18:00까지 입고하면 협회 설치.</div>' : '') +
-        '<div class="wo-split-bar">' +
-          '<button type="button" class="wo-split-btn" data-wosplit="1" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="woSplit">📦 묶음(박스) 분할표 ' + (open ? '접기 ▴' : '펴기 ▾') + '</button>' +
-          '<span class="wo-split-pick"><span class="wo-split-pick-l">묶음 나누기</span>' + woSplitChipsHTML() + '</span>' +
-          '<span class="wo-split-cap">협회설치 요일별 매수 · 5등분 / 4등분 / 3등분 누적 매수 (마지막 단계 = 100%)</span>' +
-        '</div>' +
-        '<div class="wo-sum-help">박스를 <b>5 · 4 · 3개</b>로 나눌 때, <b>k단계</b> 값은 k번째 박스까지 담은 <b>누적 매수</b>입니다(마지막 단계 = 그날 전체 100%).<br>' +
-          '예) 5등분 1단계 → 박스 1개 분량 · 3단계 → 박스 3개까지 합계 — 직접설치 건은 협회설치 매수에서 빠집니다.<br>' +
-          '👉 <b>5등분 · 4등분 · 3등분</b> 중 하나를 체크하면 그 등분 행이 강조되고, 아래 작업지시서 표의 <b>협회설치 누적 매수</b>가 경계에 닿는 행 바로 아래에 <b>📦 묶음 경계선</b>이 표시됩니다(인쇄 포함).' +
-          (sel ? ' <b class="wo-sel-now">지금 ' + sel + '등분 선택됨 — 아래 표에 📦 표시 중</b>' : '') + '</div>' +
       '</div>' +
-      (open ? (sm.assoc.total > 0
-        ? '<div class="wo-split" id="woSplit">' + woSplitTableHTML(sm.assoc.byDay) + '</div>'
-        : '<div class="wo-split empty-sm" id="woSplit">협회설치 매수가 없어 나눌 분할표가 없습니다.</div>') : '') +
       '</div>';
   }
 
@@ -23832,6 +23879,9 @@
       if (o) return o;
       var rx = routeIdxOf(x.name), ry = routeIdxOf(y.name);
       if (rx !== ry) return rx - ry;
+      /* r183 — 같은 동선 자리의 분리 게시대(테크노밸리 주거지역·상업지역)는 게시동 순서(테크노밸리 C→A→B)대로 */
+      var wx = woBoardRankOf(x), wy = woBoardRankOf(y);
+      if (wx !== null && wy !== null && wx !== wy) return wx - wy;
       if (x.name !== y.name) return x.name < y.name ? -1 : 1;
       return x.id < y.id ? -1 : 1;
     });
@@ -23864,6 +23914,9 @@
       plan.codes.slice().sort(function (x, y) {
         var lx = /^[A-Z]/.test(String(x)) ? String(x).charAt(0) : '';
         var ly = /^[A-Z]/.test(String(y)) ? String(y).charAt(0) : '';
+        /* r183 — 작업지시서 게시동 순서(테크노밸리 C→A→B · 오사삼거리 A→B→C)를 사진 폴더 순서보다 먼저 본다 */
+        var dx = woDongRank(p.name, lx), dy = woDongRank(p.name, ly);
+        if (dx >= 0 && dy >= 0 && dx !== dy) return dx - dy;
         var fx = folderIndexOf(p.id, lx), fy = folderIndexOf(p.id, ly);
         if (fx !== fy) return fx - fy;
         return String(x).localeCompare(String(y));
@@ -23880,10 +23933,9 @@
         /* 게시동 키 — 동 글자가 있으면(A1 등) 그 글자, 1대 게시대(1~5)는 한 동으로 본다.
            (2026-11-23 점검: 1대 게시대는 단마다 굵은 선이 그어지던 문제 수정) */
         var codeLetter = /^[A-Z]\d+$/.test(String(code)) ? String(code).charAt(0) : '';
-        /* 같은 게시대의 첫 줄에만 사진 폴더명(예: _석지제사거리C,A)을 작게 적어 둔다 */
-        var folderLb = (codeLetter && !folderLabelled)
-          ? '<span class="wo-folder">📁 ' + esc(photoFolderName({ pid: p.id, dong: codeLetter })) + '</span>' : '';
-        if (codeLetter && folderLb) folderLabelled = true;
+        /* r183 (2026-12-27 김재봉 님 지시 "작업지시서에 사진폴더표시 삭제") — 게시대 첫 줄에 붙던 사진 폴더명(📁 _석지제사거리C,A) 표시를 없앤다.
+           (게첨사진 화면의 폴더 이름·순서는 그대로 둔다) */
+        var folderLb = '';
         /* 설치 구분 — 직접 설치 건은 현장에서 협회가 게첨하지 않는다 (2026-12-02 김재봉 님 지시) */
         var pm = pa ? installModeOf(pa) : null;
         if (pm && pm.k === 'direct') directItems += 1;
@@ -23897,11 +23949,14 @@
             '<td class="wo-cell wo-cont-cell"><span class="co wo-cont-t">' + esc(advOfApp(ct.app).name) + '</span></td>'
           : '<td class="wo-cell' + (ra ? '' : ' blank') + '">' + (ra ? esc(ra.text) : '') + '</td>' +
             '<td class="wo-cell' + (ra ? '' : ' blank') + '">' + (ra ? '<span class="co">' + esc(advOfApp(ra).name) + '</span>' : '') + '</td>';
+        /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
+        var missPs = !!(pa && woMissingAt(pa, p.id, code));
+        var psCls = (pa ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '');
         rows.push({ dong: codeLetter, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
-          assoc: woAssoc, cont: !!ct, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
+          assoc: woAssoc, cont: !!ct, miss: missPs, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
-          '<td class="wo-cell' + (pa ? '' : ' blank') + '">' + (pa ? pmTag + esc(pa.text) : '') + '</td>' +
-          '<td class="wo-cell' + (pa ? '' : ' blank') + '">' + (pa ? '<span class="co">' + esc(advOfApp(pa).name) + '</span>' : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '">' + (pa ? pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(pa.text) : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '">' + (pa ? '<span class="co">' + esc(advOfApp(pa).name) + '</span>' : '') + '</td>' +
           '</tr>' });
       });
     });
@@ -23931,7 +23986,8 @@
       cls = cls.trim();
       body += r.html.replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
         ' data-wo-day="' + r.day + '"' + (r.assoc ? ' data-wo-assoc="1"' : '') +
-        (lastOfDong ? ' data-dong-end="1"' : '') + (r.marks ? ' data-bundle-end="1"' : '') + (r.cont ? ' data-cont="1"' : '') + '>');
+        (lastOfDong ? ' data-dong-end="1"' : '') + (r.marks ? ' data-bundle-end="1"' : '') + (r.cont ? ' data-cont="1"' : '') +
+        (r.miss ? ' data-wo-miss="1"' : '') + '>');
       (r.marks || []).forEach(function (mk) {
         body += woBundleMarkHTML(mk);
       });
@@ -23991,9 +24047,11 @@
       '<span class="wo-bundle-sub">' + mk.n + '등분 ' + mk.k + '단계 · 누적 ' + mk.cum + '매</span>' +
       (full ? '' : '<span class="wo-bundle-next">다음 ' + (mk.k + 1) + '묶음 시작 ▶</span>') + '</td></tr>';
   }
-  /* r182 — 묶음(박스) 분할표 플로팅 패널 (#woSplitFloat)
-     · 원래 분할표(#woSplit)가 화면 위로 스크롤되어 사라지면, 머리말(.site-header) 바로 아래 고정 바로 내려와 떠 있다.
-     · 인쇄(body.print-wo · @media print)에서는 숨기고, 인쇄에는 제자리의 요약·분할표만 나온다(css). */
+  /* r183 (2026-12-27 김재봉 님 지시 — "요거는 노출 안해도 되 / 플로팅만 있으면 되") —
+     묶음(박스) 분할표 플로팅 패널 (#woSplitFloat) 이 작업지시서 화면에서는 스크롤과 상관없이
+     처음부터 항상 떠 있다. 본문 상단의 큰 분할표 박스(#woSplit)는 없앴다.
+     · 머리말(.site-header) 바로 아래 고정 · 바 높이를 재어 본문 위 여백(--wof-space)에 반영
+     · 인쇄(body.print-wo · @media print)에서는 숨기고, 표 안 📦 묶음 경계선은 인쇄에도 나온다(css). */
   var woFloatBound = false;
   function renderWoFloat(d) {
     if (!has('woTable')) return;
@@ -24002,7 +24060,7 @@
       box = document.createElement('div');
       box.id = 'woSplitFloat';
       box.className = 'wo-float';
-      box.hidden = true;
+      box.hidden = false;
       box.setAttribute('aria-label', '묶음(박스) 분할표 — 플로팅');
       document.body.appendChild(box);
     }
@@ -24010,6 +24068,7 @@
     var sel = woSplitSelNorm(ui.woSplitSel);
     var open = ui.woSplit !== false;
     if (!open) { box.innerHTML = ''; box.hidden = true; return; }
+    box.hidden = false;
     box.innerHTML = '<div class="wof-in">' +
       '<div class="wof-top">' +
         '<b class="wof-t">📦 묶음(박스) 분할표</b>' + woSplitChipsHTML() +
@@ -24028,23 +24087,20 @@
     }
     woFloatSync();
   }
-  /* 원래 분할표(#woSplit)가 머리말 아래로 스크롤되면 플로팅 패널을 보여 준다 (위로 올리면 다시 숨김) */
+  /* r183 — 플로팅 패널은 스크롤 여부와 상관없이 항상 표시 (인쇄 미리보기 print-wo 에서만 숨김) */
   function woFloatSync() {
     var box = $('#woSplitFloat');
     if (!box) return;
-    var src = $('#woSplit');
-    var show = false;
     var hd = document.querySelector('.site-header');
     var hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
     box.style.top = Math.round(hb + 6) + 'px';
-    if (src && ui.woSplit !== false && document.body && !document.body.classList.contains('print-wo')) {
-      var r = src.getBoundingClientRect();
-      show = r.bottom <= hb + 4 && window.pageYOffset > 40;
-    }
+    var show = ui.woSplit !== false && !!document.body && !document.body.classList.contains('print-wo');
     if (box.hidden !== !show) {
       box.hidden = !show;
       box.setAttribute('aria-hidden', show ? 'false' : 'true');
     }
+    var h = show ? (box.offsetHeight || 0) : 0;
+    document.documentElement.style.setProperty('--wof-space', h ? (h + 14) + 'px' : '0px');
   }
 
   function printWorkOrder() {
@@ -29543,6 +29599,11 @@
     woSplitSelSet: function (v) { return setWoBundleSel(v === undefined ? '' : v); },
     woFloatShown: function () { var b = $('#woSplitFloat'); return !!(b && !b.hidden); },
     woFloatSync: woFloatSync,
+    /* r183 — 게시동 정렬 순서(테크노밸리 C→A→B · 오사삼거리 A→B→C) · 강조 색 검증용 */
+    woDongOrder: function (name) { return woDongOrderOf(name); },
+    woDongRank: function (name, letter) { return woDongRank(name, letter); },
+    woBoardRank: function (pid) { return woBoardRankOf(boardById(pid)); },
+    woMissingAt: function (appId, pid, code) { return woMissingAt(findApp(appId), pid, code); },
     woPrint: printWorkOrder,
     placements: function () { return db.placements.slice(); },
     /* 설치 구분·마이페이지 추첨 결과 폴더 검증용 (2026-12-02) */
