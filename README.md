@@ -183,6 +183,18 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **사진 폴더 표시 삭제** — 작업지시서 게시대 첫 줄의 `📁 _폴더명` 표시를 없앴습니다(게첨사진 화면 폴더는 그대로).
 - 자세한 내용은 맨 아래 `r183 개정` 절과 `docs/releases-r183.md` 를 보세요.
 
+## 작업지시서 플로팅 분할표 화면 최상단 우측 고정·우측→좌측 펼침/접힘 · 운산나들목 게시동 순서 A→B (r184, 2026-12-27)
+
+- 2026-12-27 김재봉 님 지시 — `"작업지시서 플로팅도 화면 최상단 우측에서 좌측으로 펼침 접힘"` · `"운산 ab"`.
+- **플로팅 분할표 위치·동작** — `#woSplitFloat` 를 상단 중앙 전체폭(1180px)에서 **화면 최상단 우측**(`position:fixed` · `top:8px` · `right:12px` · `z-index:66`)으로 옮겼습니다.
+  - **접힘(처음 기본)**: 우측 최상단에 컴팩트한 토글 버튼(`◀ 📦 묶음 분할` — 등분을 골랐으면 `◀ 📦 6등분`)만 작게 떠 있습니다.
+  - **펼침**: 토글을 누르면 **우측을 기준(`transform-origin:right top`)으로 좌측 방향으로 펼쳐지며** `[해제] [6등분] [5등분] [4등분] [3등분]` 칩과 고른 등분의 분할표가 나옵니다(폭 560px · `▶ 접기` 로 다시 우측으로 접힘).
+  - 펼침/접힘 상태는 `localStorage seosan.woSplitOpen`(`'1'`/`'0'`)에 저장해 새로고침해도 유지되고, 접힘 상태에서도 고른 등분(`seosan.woSplitSel`)과 표 안 `📦 N묶음 끝` 경계선은 그대로입니다.
+  - `admin-docs.html` 에서만 머리말(`.site-header`)의 sticky 를 풀고(`position:relative`) `body` 위쪽 여백 `--wof-space`(= 플로팅 높이 + 14px)로 머리말·탭을 가리지 않게 했습니다(r174 `admin-loc` 사례). `main` 의 `padding-top` 은 26px 로 되돌렸고, 스크롤한 본문에서 펼치고 접어도 보던 자리를 유지합니다.
+  - 인쇄(`@media print` · `body.print-wo`)에서는 숨기고, 표 안 `📦` 경계선 · 파란 글씨 · 빨간 글씨는 그대로 인쇄됩니다.
+- **운산나들목 게시동 순서 A → B** — `WO_DONG_ORDER` 에 `'운산나들목': ['A', 'B']` 를 추가해 작업지시서(`admin-docs.html`)·게시위치(`admin-loc.html`)에서 `운산나들목A1~A5 → 운산나들목B1~B5` 순으로 나옵니다(사진 폴더 순서 `PHOTO_FOLDERS` 의 `운산나들목B · 운산나들목A` 는 그대로).
+- 자세한 내용은 맨 아래 `r184 개정` 절과 `docs/releases-r184.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -748,3 +760,24 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261227r183` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html` 안내 문구 갱신 · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r183.py` 로컬 **60/60 PASS** · `python3 verify_live_r183.py` 라이브 **32/32 PASS** — `docs/releases-r183.md` 참고.
+
+---
+
+## r184 개정 (2026-12-27) — 작업지시서 플로팅 분할표 화면 최상단 우측 고정·우측→좌측 펼침/접힘 · 운산나들목 게시동 순서 A→B
+
+김재봉 님 지시 — `"작업지시서 플로팅도 화면 최상단 우측에서 좌측으로 펼침 접힘"` · `"운산 ab"`.
+
+1. **플로팅 분할표 `#woSplitFloat` — 화면 최상단 우측 · 우측→좌측 펼침/접힘** (`app.js` · `style.css`)
+   - 위치: `.wo-float{position:fixed;left:auto;right:12px;top:8px;transform:none;z-index:66}` · 배경·테두리·그림자는 안쪽 `.wof-panel` 로. r183 의 `top = 머리말 아래 + 6` · `left:50%` · 폭 1180px 는 없앴습니다.
+   - 접힘(기본): `.wo-float.collapsed` — 우측 최상단에 컴팩트한 토글 `.wof-toggle`(`◀ 📦 묶음 분할` / 선택 시 `◀ 📦 6등분` · 폭 115px·높이 30px)만. 패널 `.wof-panel` 은 `position:absolute; right:0; top:0; transform:scaleX(0); opacity:0; visibility:hidden` 으로 우측으로 접혀 자리를 차지 않습니다.
+   - 펼침: `.wo-float.open` — `.wof-panel`(폭 `min(560px, 100vw−24px)` · `transform-origin:right top` · `scaleX(1)`)이 우측을 기준으로 좌측 방향으로 펼쳐집니다. `.wof-top`(제목 · 등분 칩 `woSplitChipsHTML()` · `.wof-close` `▶ 접기`) · `.wof-sub`(협회설치 월/화/수 매수 · 안내/선택 문구) · `.wof-body`(고른 등분 표 `woSplitTableHTML(..., 'woSplitTblF')`).
+   - 상태: `ui.woSplitOpen` · `localStorage seosan.woSplitOpen`(`'1'`/`'0'` · 처음 방문 없음 = 접힘) · `woSplitOpenRead/Save` · `renderWoFloat` → `woFloatApplyOpen`(클래스만 전환) · `setWoFloatOpen(on)`(저장 + 스크롤 보정) · `woFloatSync`(`--wof-space = 박스 높이 + 14px`) · 클릭 위임 `[data-woftoggle]` · 검증 훅 `woSplitToggle` → `setWoFloatOpen` · `woFloatOpen()` 추가.
+   - 접힘 상태에서도 선택 등분(`seosan.woSplitSel`) · 표 안 `📦 N묶음 끝` 경계선은 그대로입니다.
+2. **겹침 없는 배치(r174 `admin-loc` 사례)** — `body[data-page="admin-docs"]{padding-top:var(--wof-space,0px)}` · `body[data-page="admin-docs"] .site-header{position:relative;top:auto}` · `body[data-page="admin-docs"] .main{padding-top:26px}` · `@media print{ body[data-page="admin-docs"]{padding-top:0 !important} .site-header{position:static !important} .main{padding-top:26px !important} }`.
+   - 접힘 `--wof-space` 44px(토글 30 + 14) → 머리말 top 44px · 펼침(선택 없음) 106px(패널 92 + 14) · 펼침(6등분) 210px(패널 196 + 14) → 머리말 top = 패널 bottom + 6 (겹침 0).
+   - 스크롤한 본문에서 펼치면 `window.scrollTo(0, pageYOffset + dy)` 로 보정해 보던 자리(예: 운산나들목A2 행)가 그대로 남습니다(접을 때도 같은 보정).
+3. **운산나들목 게시동 순서 A → B** — `WO_DONG_ORDER` 에 `'운산나들목': ['A', 'B']` 추가(작업지시서 `renderWorkOrder()` · 게시위치 `locRowsOf()` 공통). 2026-12-28 작업지시서 운산나들목 7줄 `A1~A4 → B1~B3` · 전체 보기 10줄 `A1~A5 → B1~B5` · 합성 게시위치 `B2·B1·A4·A1` 배정 → `A1 → A4 → B1 → B2`. 사진 폴더 순서 `PHOTO_FOLDERS`(`운산나들목B · 운산나들목A`)·`WORK_ORDER_SEQ` 109개·`DONG_PRIORITY` 는 그대로.
+4. **인쇄** — `@media print` · `body.print-wo`: 플로팅 숨김 · `body` padding-top 0 · `.main` 26px · `📦` 경계선(#fff7e6 · 점선 #b45309) · 파란 글씨 `#1d4ed8` · 빨간 글씨 `#dc2626` 유지.
+5. **캐시 버스터** `20261227r184` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html` 안내 문구 갱신 · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+
+검증: `python3 verify_r184.py` 로컬 **55/55 PASS** · `python3 verify_live_r184.py` 라이브 **__LIVE__ PASS** — `docs/releases-r184.md` 참고.

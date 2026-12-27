@@ -896,14 +896,16 @@
      · 캐슬아파트 입구 : A동 → B동  (A1~A5 → B1~B5 — 사진 폴더가 캐슬아파트B · 캐슬아파트A 순이라 B가 먼저 나오던 것)
      · 세무서사거리 : C동 → D동 → B동 → A동  (석남 C1~C5 → 석남 D1~D5 → 수석 B1~B5 → 수석 A1~A5)
      · 석지제사거리 양대 : C동 → A동 → B동  (C1~C5 → A1~A5 → B1~B5)
-     · 사진 폴더 순서(PHOTO_FOLDERS — 오사삼거리B,C · 오사삼거리A · 캐슬아파트B · 캐슬아파트A)와는 별개로
+     · 운산나들목 : A동 → B동  (A1~A5 → B1~B5 — r184 2026-12-27 김재봉 님 지시 "운산 ab" · 사진 폴더가 운산나들목B · 운산나들목A 순이라 B가 먼저 나오던 것)
+     · 사진 폴더 순서(PHOTO_FOLDERS — 오사삼거리B,C · 오사삼거리A · 캐슬아파트B · 캐슬아파트A · 운산나들목B · 운산나들목A)와는 별개로
        현장 작업순서(작업지시서 표 · 게시위치 설치코스)만 이 순서를 따른다. 다른 게시대는 그대로. */
   var WO_DONG_ORDER = {
     '테크노밸리': ['C', 'A', 'B'],
     '오사삼거리': ['A', 'B', 'C'],
     '캐슬아파트 입구': ['A', 'B'],
     '세무서사거리': ['C', 'D', 'B', 'A'],
-    '석지제사거리 양대': ['C', 'A', 'B']
+    '석지제사거리 양대': ['C', 'A', 'B'],
+    '운산나들목': ['A', 'B']
   };
   function woDongOrderOf(name) {
     var raw = String(name || '');
@@ -3758,7 +3760,7 @@
     ranks: { 1: [], 2: [], 3: [] }, slots: {}, rank: 1, designatedOnly: false,
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
-    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', woLow: false, woSplitSel: '', ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
+    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', woLow: false, woSplitSel: '', woSplitOpen: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
     theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
@@ -23709,6 +23711,11 @@
   function woSplitSelRead() { try { return woSplitSelNorm(localStorage.getItem(WO_SPLIT_SEL_KEY)); } catch (e) { return ''; } }
   function woSplitSelSave(v) { try { if (v) localStorage.setItem(WO_SPLIT_SEL_KEY, v); else localStorage.removeItem(WO_SPLIT_SEL_KEY); } catch (e) { } }
   function setWoBundleSel(v) { ui.woSplitSel = woSplitSelNorm(v); woSplitSelSave(ui.woSplitSel); renderWorkOrder(); return ui.woSplitSel; }
+  /* r184 (2026-12-27 김재봉 님 지시 — "작업지시서 플로팅도 화면 최상단 우측에서 좌측으로 펼침 접힘") —
+     플로팅 분할표 펼침/접힘 상태를 localStorage 'seosan.woSplitOpen' 에 둔다 ('1' 펼침 · '0' 접힘 · 처음엔 접힘) */
+  var WO_SPLIT_OPEN_KEY = 'seosan.woSplitOpen';
+  function woSplitOpenRead() { try { return localStorage.getItem(WO_SPLIT_OPEN_KEY) === '1'; } catch (e) { return false; } }
+  function woSplitOpenSave(on) { try { localStorage.setItem(WO_SPLIT_OPEN_KEY, on ? '1' : '0'); } catch (e) { } }
   /* 등분 선택 칩 — 해제 · 6등분 · 5등분 · 4등분 · 3등분 (라디오처럼 하나만 켜지고, 켜진 것을 다시 누르면 해제) */
   function woSplitChipsHTML() {
     var sel = woSplitSelNorm(ui.woSplitSel);
@@ -24048,54 +24055,92 @@
       '<span class="wo-bundle-sub">' + mk.n + '등분 ' + mk.k + '단계 · 누적 ' + mk.cum + '매</span>' +
       (full ? '' : '<span class="wo-bundle-next">다음 ' + (mk.k + 1) + '묶음 시작 ▶</span>') + '</td></tr>';
   }
-  /* r183 (2026-12-27 김재봉 님 지시 — "요거는 노출 안해도 되 / 플로팅만 있으면 되") —
-     묶음(박스) 분할표 플로팅 패널 (#woSplitFloat) 이 작업지시서 화면에서는 스크롤과 상관없이
-     처음부터 항상 떠 있다. 본문 상단의 큰 분할표 박스(#woSplit)는 없앴다.
-     · 머리말(.site-header) 바로 아래 고정 · 바 높이를 재어 본문 위 여백(--wof-space)에 반영
+  /* r184 (2026-12-27 김재봉 님 지시 — "작업지시서 플로팅도 화면 최상단 우측에서 좌측으로 펼침 접힘") —
+     묶음(박스) 분할표 플로팅 패널 (#woSplitFloat) 을 화면 최상단 우측(fixed · top 8px · right 12px)에 둔다.
+     · 접힘(기본): 우측 최상단에 컴팩트한 토글 버튼(◀ 📦 6등분 / ◀ 📦 묶음 분할)만 작게 떠 있다
+     · 펼침: 토글을 누르면 우측을 기준(transform-origin:right top)으로 좌측 방향으로 펼쳐지며
+       [해제][6등분][5등분][4등분][3등분] 칩과 고른 등분의 분할표가 나온다 · ▶ 접기 로 다시 우측으로 접힌다
+     · 펼침/접힘은 localStorage 'seosan.woSplitOpen' 에 저장 · 접힘 상태에서도 선택한 등분(seosan.woSplitSel)과
+       표 안 📦 묶음 경계선은 그대로다
+     · admin-docs 에서만 머리말(.site-header)의 sticky 해제 · body padding-top = --wof-space(플로팅 높이 + 14)
+       → 맨 위에서도 머리말·탭을 가리지 않는다 (r174 admin-loc 사례)
      · 인쇄(body.print-wo · @media print)에서는 숨기고, 표 안 📦 묶음 경계선은 인쇄에도 나온다(css). */
   var woFloatBound = false;
+  function woFloatToggleLabel(sel) { return '◀ 📦 ' + (sel ? sel + '등분' : '묶음 분할'); }
   function renderWoFloat(d) {
     if (!has('woTable')) return;
     var box = $('#woSplitFloat');
     if (!box) {
       box = document.createElement('div');
       box.id = 'woSplitFloat';
-      box.className = 'wo-float';
+      box.className = 'wo-float collapsed';
       box.hidden = false;
-      box.setAttribute('aria-label', '묶음(박스) 분할표 — 플로팅');
+      box.setAttribute('aria-label', '묶음(박스) 분할표 — 화면 최상단 우측 플로팅');
       document.body.appendChild(box);
     }
     var sm = woInstallSummary(d);
     var sel = woSplitSelNorm(ui.woSplitSel);
-    var open = ui.woSplit !== false;
-    if (!open) { box.innerHTML = ''; box.hidden = true; return; }
+    var open = ui.woSplitOpen === true;
     box.hidden = false;
-    box.innerHTML = '<div class="wof-in">' +
-      '<div class="wof-top">' +
-        '<b class="wof-t">📦 묶음(박스) 분할표</b>' + woSplitChipsHTML() +
-        '<span class="wof-cap">협회설치 · 월 <b>' + (sm.assoc.byDay['월'] || 0) + '</b>매 · 화 <b>' + (sm.assoc.byDay['화'] || 0) + '</b>매 · 수 <b>' + (sm.assoc.byDay['수'] || 0) + '</b>매</span>' +
-        (sel ? '<span class="wof-sel">' + sel + '등분 체크됨 — 표의 📦 묶음 경계선을 보세요</span>'
-          : '<span class="wof-hint">6등분 · 5등분 · 4등분 · 3등분 중 하나를 체크하면 아래 표에 📦 묶음 경계선이 표시됩니다</span>') +
-      '</div>' +
-      '<div class="wof-body">' + ((sel && sm.assoc.total > 0)
-        ? woSplitTableHTML(sm.assoc.byDay, sel, 'woSplitTblF')
-        : (sm.assoc.total > 0 ? '' : '<span class="wof-hint">협회설치 매수가 없어 나눌 분할표가 없습니다.</span>')) + '</div>' +
+    box.innerHTML =
+      '<button type="button" class="wof-toggle" data-woftoggle="1" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="wofPanel" title="묶음 분할표 펼치기 — 화면 우측에서 좌측으로 펼쳐집니다">' + woFloatToggleLabel(sel) + '</button>' +
+      '<div class="wof-panel" id="wofPanel" role="region" aria-label="묶음(박스) 분할표" aria-hidden="' + (open ? 'false' : 'true') + '">' +
+        '<div class="wof-top">' +
+          '<b class="wof-t">📦 묶음(박스) 분할표</b>' + woSplitChipsHTML() +
+          '<button type="button" class="wof-close" data-woftoggle="1" aria-controls="wofPanel" title="묶음 분할표 접기 — 우측으로 접힙니다">▶ 접기</button>' +
+        '</div>' +
+        '<div class="wof-sub">' +
+          '<span class="wof-cap">협회설치 · 월 <b>' + (sm.assoc.byDay['월'] || 0) + '</b>매 · 화 <b>' + (sm.assoc.byDay['화'] || 0) + '</b>매 · 수 <b>' + (sm.assoc.byDay['수'] || 0) + '</b>매</span>' +
+          (sel ? '<span class="wof-sel">' + sel + '등분 체크됨 — 표의 📦 묶음 경계선을 보세요</span>'
+            : '<span class="wof-hint">6등분 · 5등분 · 4등분 · 3등분 중 하나를 체크하면 아래 표에 📦 묶음 경계선이 표시됩니다</span>') +
+        '</div>' +
+        '<div class="wof-body">' + ((sel && sm.assoc.total > 0)
+          ? woSplitTableHTML(sm.assoc.byDay, sel, 'woSplitTblF')
+          : (sm.assoc.total > 0 ? '' : '<span class="wof-hint">협회설치 매수가 없어 나눌 분할표가 없습니다.</span>')) + '</div>' +
       '</div>';
     if (!woFloatBound) {
       woFloatBound = true;
-      window.addEventListener('scroll', woFloatSync, { passive: true });
       window.addEventListener('resize', woFloatSync);
     }
+    woFloatApplyOpen();
+  }
+  /* r184 — 펼침/접힘 클래스만 바꾼다(안쪽 DOM 을 다시 그리지 않아 우측→좌측 펼침/접힘 전환이 그대로 보인다) */
+  function woFloatApplyOpen() {
+    var box = $('#woSplitFloat');
+    if (!box) return;
+    var open = ui.woSplitOpen === true;
+    var sel = woSplitSelNorm(ui.woSplitSel);
+    box.classList.toggle('open', open);
+    box.classList.toggle('collapsed', !open);
+    var tg = box.querySelector('.wof-toggle');
+    if (tg) {
+      tg.textContent = woFloatToggleLabel(sel);
+      tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    var pn = box.querySelector('.wof-panel');
+    if (pn) pn.setAttribute('aria-hidden', open ? 'false' : 'true');
     woFloatSync();
   }
-  /* r183 — 플로팅 패널은 스크롤 여부와 상관없이 항상 표시 (인쇄 미리보기 print-wo 에서만 숨김) */
+  /* r184 — 접힘↔펼침 전환. 펼치면 우측 기준으로 좌측까지 펼쳐지고, 본문을 보고 있으면 보던 자리를 유지한다 */
+  function setWoFloatOpen(on) {
+    var box = $('#woSplitFloat');
+    var open = !!on;
+    var oldH = box ? (box.offsetHeight || 0) : 0;
+    ui.woSplitOpen = open;
+    woSplitOpenSave(open);
+    woFloatApplyOpen();
+    if (box) {
+      var newH = box.offsetHeight || 0;
+      var dy = newH - oldH;
+      if (dy && window.pageYOffset > 0) { try { window.scrollTo(0, Math.max(0, window.pageYOffset + dy)); } catch (e) { } }
+    }
+    return open;
+  }
+  /* r184 — --wof-space = 플로팅 높이 + 14 (top 8 + 아래 여백 6) · 접힘이면 토글 버튼 높이만, 펼침이면 패널 높이 */
   function woFloatSync() {
     var box = $('#woSplitFloat');
     if (!box) return;
-    var hd = document.querySelector('.site-header');
-    var hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
-    box.style.top = Math.round(hb + 6) + 'px';
-    var show = ui.woSplit !== false && !!document.body && !document.body.classList.contains('print-wo');
+    var show = !!document.body && !document.body.classList.contains('print-wo');
     if (box.hidden !== !show) {
       box.hidden = !show;
       box.setAttribute('aria-hidden', show ? 'false' : 'true');
@@ -26511,7 +26556,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplit],[data-wosplitn],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -26797,8 +26842,8 @@
     if (el.hasAttribute('data-offcancel')) { cancelOfficial(el.getAttribute('data-offcancel')); return; }
     if (el.hasAttribute('data-theme')) { ui.theme = el.getAttribute('data-theme') || ''; ui.statusPage = 0; renderStatus(); return; }
     if (el.hasAttribute('data-woday')) { ui.woDay = el.getAttribute('data-woday') || ''; renderWorkOrder(); return; }
-    /* r180 — 작업지시서 묶음(박스) 분할표 접기/펴기 */
-    if (el.hasAttribute('data-wosplit')) { ui.woSplit = !(ui.woSplit !== false); renderWorkOrder(); return; }
+    /* r184 — 작업지시서 묶음 분할표 플로팅 펼침/접힘 (화면 최상단 우측 토글) */
+    if (el.hasAttribute('data-woftoggle')) { e.preventDefault(); setWoFloatOpen(!(ui.woSplitOpen === true)); return; }
     /* r182 — 묶음 등분 선택(해제·6등분·5등분·4등분·3등분) — 켜진 칩을 다시 누르면 해제 */
     if (el.hasAttribute('data-wosplitn')) {
       var wsn = woSplitSelNorm(el.getAttribute('data-wosplitn'));
@@ -28823,6 +28868,8 @@
     try { ui.locWorkMode = locWorkModeRead(); } catch (e) { ui.locWorkMode = ''; }
     /* r182 — 작업지시서 묶음 등분 선택(6등분·5등분·4등분·3등분·해제) — localStorage 에 남겨 새로고침해도 유지 */
     try { ui.woSplitSel = woSplitSelRead(); } catch (e) { ui.woSplitSel = ''; }
+    /* r184 — 작업지시서 플로팅 분할표 펼침/접힘 상태 — localStorage 'seosan.woSplitOpen' (기본 접힘) */
+    try { ui.woSplitOpen = woSplitOpenRead(); } catch (e) { ui.woSplitOpen = false; }
     /* 이전 저장 데이터 호환 — 테마 코스(기본 3종) 구성 */
     if (!Array.isArray(db.themeCourses) || !db.themeCourses.length) db.themeCourses = defaultThemeCourses();
     applyThemeCourses();
@@ -29594,7 +29641,8 @@
     woSummary: function () { return woInstallSummary(woData()); },
     woSplit: function (total, n, k) { return woSplitNum(total, n, k); },
     woSplitTxt: function (total, n, k) { return woSplitTxt(woSplitNum(total, n, k)); },
-    woSplitToggle: function (on) { ui.woSplit = (on === undefined) ? !(ui.woSplit !== false) : !!on; renderWorkOrder(); return ui.woSplit !== false; },
+    woSplitToggle: function (on) { return setWoFloatOpen((on === undefined) ? !(ui.woSplitOpen === true) : !!on); },
+    woFloatOpen: function () { return ui.woSplitOpen === true; },
     /* r182 — 묶음 등분 선택 · 표 안 묶음 경계 검증용 */
     woSplitSel: function () { return woSplitSelNorm(ui.woSplitSel); },
     woSplitSelSet: function (v) { return setWoBundleSel(v === undefined ? '' : v); },
