@@ -307,6 +307,9 @@ def main():
             if n == '5':
                 shot(pg, 'live_admin-docs_r183_sel5.png')
 
+        pg.click('#woSplitFloat [data-wosplitn="5"]')
+        pg.wait_for_timeout(500)
+
         col = pg.evaluate("""() => {
           const trs = Array.from(document.querySelectorAll('#woTable tbody tr.wo-row-cont'));
           const allBlue = trs.length === 9 && trs.every(tr => Array.from(tr.querySelectorAll('td')).every(td => getComputedStyle(td).color === 'rgb(29, 78, 216)'));

@@ -95,6 +95,6 @@
   - 색: 이어 게시 9행 rgb(29,78,216) · 미입고 1행 rgb(220,38,38) + ⚠️ 미입고 · 인쇄에서도 색·경계 유지 · 플로팅 숨김
   - 합성: 공문 이어 게시(다이모스삼거리1) 파란 글씨 · 게시위치 석지제사거리 양대 C1→A1→B1 → 세무서사거리 C1→D1→B1→A1 → 오사삼거리 A1→B1→C1 → 테크노밸리 C1→A1→B1 (DOM 동일) · 이번 주 67건 행 순서 오름차순
   - 콘솔 오류 0 · 공용 DB version·state 해시 그대로
-- **라이브 `verify_live_r183.py` — __LIVE__ PASS** (GitHub Pages 배포 후)
-  - 배포 `app.js`·`admin-docs.html`·`admin-loc.html` r183 · 라이브 2026-12-28 순서·색·플로팅·인쇄·콘솔 오류 0 · 공용 DB 무변경(version __DBV__)
+- **라이브 `verify_live_r183.py` — 30/30 PASS** (GitHub Pages 배포 후)
+  - 배포 `app.js`·`admin-docs.html`·`admin-loc.html` r183 · 라이브 2026-12-28 순서·색·플로팅·인쇄·콘솔 오류 0 · 공용 DB 무변경(version 307)
 - 증적: `seosan-banner-lottery/evidence/r183/` — `local_admin-docs_r183_top.png` · `local_admin-docs_r183_techno.png` · `local_admin-docs_r183_sel5.png` · `local_admin-docs_r183_print5.png` · `local_admin-docs_r183_all.png` · `local_admin-loc_r183_syn.png` · `live_*.png` · `local_verify_r183.log` · `live_verify_r183.log`
