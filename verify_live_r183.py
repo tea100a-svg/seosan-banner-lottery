@@ -183,6 +183,10 @@ def main():
             and 'wo-folder' not in js and 'var folderLb = \'\';' in js
             and "var show = ui.woSplit !== false && !!document.body && !document.body.classList.contains('print-wo');" in js
             and '--wof-space' in js)
+        chk('배포 app.js — 6등분(6묶음) 추가(WO_SPLIT_N [6,5,4,3] · 칩 해제·6등분·5등분·4등분·3등분)',
+            'var WO_SPLIT_N = [6, 5, 4, 3];' in js and "v === '6' || v === '5' || v === '4' || v === '3'" in js
+            and "[['', '해제'], ['6', '6등분'], ['5', '5등분'], ['4', '4등분'], ['3', '3등분']]" in js
+            and '6등분 · 5등분 · 4등분 · 3등분' in js)
         chk('배포 app.js — 본문 분할표 제거(woInstallSumHTML 은 #woSumLine 한 줄) · renderWorkOrder·locRowsOf 에 woDongRank/woBoardRankOf',
             'wo-split-bar' not in js and 'wo-sum-help' not in js and 'id=\\"woSplit\\"' not in js
             and 'var wx = woBoardRankOf(x), wy = woBoardRankOf(y);' in js
@@ -198,9 +202,9 @@ def main():
             hd = r.read().decode('utf-8', 'replace')
         with urllib.request.urlopen(BASE + 'admin-loc.html?v=' + VER, timeout=60) as r:
             hl = r.read().decode('utf-8', 'replace')
-        chk('배포 HTML — admin-docs.html · admin-loc.html 모두 assets/app.js?v=%s · r183 안내 문구' % VER,
+        chk('배포 HTML — admin-docs.html · admin-loc.html 모두 assets/app.js?v=%s · r183 안내 문구(항상 떠 있는 플로팅 바 · 파란/빨간 글씨 · 6등분)',
             ('assets/app.js?v=' + VER) in hd and ('assets/app.js?v=' + VER) in hl
-            and '항상 떠 있는 플로팅 바' in hd and '파란 글씨' in hd and '빨간 글씨' in hd)
+            and '항상 떠 있는 플로팅 바' in hd and '파란 글씨' in hd and '빨간 글씨' in hd and '6등분 · 5등분 · 4등분 · 3등분' in hd)
     except Exception as e:
         chk('배포 파일 확인', False, e)
 
@@ -274,10 +278,10 @@ def main():
         f0 = pg.evaluate(FLOAT_JS)
         sp0 = pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--wof-space').trim()")
         pt0 = pg.evaluate("getComputedStyle(document.querySelector('main.main')).paddingTop")
-        chk('라이브 플로팅 #woSplitFloat — 맨 위(scroll 0)에서부터 표시 · fixed · 머리말 아래 +6px · 폭 1180 · 칩 4개 · --wof-space %s · main padding-top %s' % (sp0, pt0),
+        chk('라이브 플로팅 #woSplitFloat — 맨 위(scroll 0)에서부터 표시 · fixed · 머리말 아래 +6px · 폭 1180 · 칩 5개(해제·6등분·5등분·4등분·3등분) · --wof-space %s · main padding-top %s' % (sp0, pt0),
             bool(f0) and f0['shown'] and not f0['hidden'] and f0['pos'] == 'fixed' and f0['w'] == 1180
             and abs(f0['top'] - (f0['hdrBottom'] + 6)) < 3
-            and f0['chips'] == ['해제||true', '5등분|5|false', '4등분|4|false', '3등분|3|false']
+            and f0['chips'] == ['해제||true', '6등분|6|false', '5등분|5|false', '4등분|4|false', '3등분|3|false']
             and sp0 == '%dpx' % (f0['h'] + 14) and pt0 == '%dpx' % (26 + f0['h'] + 14), (f0, sp0, pt0))
         shot(pg, 'live_admin-docs_r183_top.png')
         pg.evaluate("() => { const trs = document.querySelectorAll('#woTable tbody tr'); for (const t of trs) { if (t.textContent.indexOf('테크노밸리 주거지역C1') >= 0) { t.scrollIntoView({block: 'center'}); break; } } }")
@@ -288,11 +292,12 @@ def main():
         shot(pg, 'live_admin-docs_r183_techno.png')
 
         EXPEC = {
+            '6': {'days': {'월': [30, 59, 89, 118, 148, 177], '화': [26, 52, 78, 104, 130, 156], '수': [15, 30, 46, 61, 76, 91]}, 'sel': 6},
             '5': {'days': {'월': [35, 71, 106, 142, 177], '화': [31, 62, 94, 125, 156], '수': [18, 36, 55, 73, 91]}, 'sel': 5},
             '4': {'days': {'월': [44, 89, 133, 177], '화': [39, 78, 117, 156], '수': [23, 46, 68, 91]}, 'sel': 4},
             '3': {'days': {'월': [59, 118, 177], '화': [52, 104, 156], '수': [30, 61, 91]}, 'sel': 3},
         }
-        for n in ('5', '4', '3'):
+        for n in ('6', '5', '4', '3'):
             pg.click('#woSplitFloat [data-wosplitn="%s"]' % n)
             pg.wait_for_timeout(500)
             mk = pg.evaluate(MARKS_JS)
@@ -306,6 +311,8 @@ def main():
                 (got, mk['bad'], fl['rows'], fl['sel'], mk['nEnd']))
             if n == '5':
                 shot(pg, 'live_admin-docs_r183_sel5.png')
+            if n == '6':
+                shot(pg, 'live_admin-docs_r183_sel6.png')
 
         pg.click('#woSplitFloat [data-wosplitn="5"]')
         pg.wait_for_timeout(500)

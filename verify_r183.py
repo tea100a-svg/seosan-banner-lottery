@@ -145,6 +145,10 @@ def static_checks():
     i0 = app.find('function woInstallSumHTML(d)')
     i1 = app.find('function renderWorkOrder()', i0)
     body = app[i0:i1]
+    chk('app.js — 6등분(6묶음) 추가: WO_SPLIT_N [6,5,4,3] · woSplitSelNorm 에 \'6\' · 칩 [해제][6등분][5등분][4등분][3등분] · 안내 문구',
+        'var WO_SPLIT_N = [6, 5, 4, 3];' in app and "v === '6' || v === '5' || v === '4' || v === '3'" in app
+        and "[['', '해제'], ['6', '6등분'], ['5', '5등분'], ['4', '4등분'], ['3', '3등분']]" in app
+        and '6등분 · 5등분 · 4등분 · 3등분' in app and '6등분 · 5등분 · 4등분 · 3등분' in hd)
     chk('app.js — 작업지시서 사진 폴더 표시 삭제(📁 photoFolderName 출력 제거 · wo-folder 없음) — 게첨사진 화면의 photoFolderName 은 그대로',
         'wo-folder' not in app and 'function photoFolderName(ph)' in app)
     chk('app.js — woInstallSumHTML 이 설치 요약 한 줄(#woSumLine)만 — #woSplit · .wo-split-bar · .wo-sum-help · data-wosplit 없음',
@@ -428,9 +432,9 @@ def behavior(browser, base, row):
     f0 = pg.evaluate(FLOAT_JS)
     sp0 = pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--wof-space').trim()")
     pt0 = pg.evaluate("getComputedStyle(document.querySelector('main.main')).paddingTop")
-    chk('플로팅 #woSplitFloat — 맨 위(scroll 0)에서부터 표시(hidden=false) · position:fixed · 머리말 아래 +6px · 폭 1180 · 칩 4개(해제·5등분·4등분·3등분)',
+    chk('플로팅 #woSplitFloat — 맨 위(scroll 0)에서부터 표시(hidden=false) · position:fixed · 머리말 아래 +6px · 폭 1180 · 칩 5개(해제·6등분·5등분·4등분·3등분)',
         bool(f0) and f0['shown'] and not f0['hidden'] and f0['pos'] == 'fixed' and f0['w'] == 1180
-        and abs(f0['top'] - (f0['hdrBottom'] + 6)) < 3 and f0['chips'] == ['해제||true', '5등분|5|false', '4등분|4|false', '3등분|3|false']
+        and abs(f0['top'] - (f0['hdrBottom'] + 6)) < 3 and f0['chips'] == ['해제||true', '6등분|6|false', '5등분|5|false', '4등분|4|false', '3등분|3|false']
         and '협회설치 · 월 177매 · 화 156매 · 수 91매' in f0['txt'], f0)
     chk('본문 위 여백 — --wof-space %s = 바 높이 + 14 · main padding-top %s = 26px + --wof-space (맨 위에서 제목·요약을 가리지 않음)' % (sp0, pt0),
         sp0 == '%dpx' % (f0['h'] + 14) and pt0 == '%dpx' % (26 + f0['h'] + 14), (sp0, pt0, f0['h']))
@@ -444,6 +448,7 @@ def behavior(browser, base, row):
 
     # ---------- 5) 등분 선택 → 묶음 경계 (플로팅 바에서) ----------
     EXPEC = {
+        '6': {'days': {'월': [30, 59, 89, 118, 148, 177], '화': [26, 52, 78, 104, 130, 156], '수': [15, 30, 46, 61, 76, 91]}, 'sel': 6},
         '5': {'days': {'월': [35, 71, 106, 142, 177], '화': [31, 62, 94, 125, 156], '수': [18, 36, 55, 73, 91]}, 'sel': 5},
         '4': {'days': {'월': [44, 89, 133, 177], '화': [39, 78, 117, 156], '수': [23, 46, 68, 91]}, 'sel': 4},
         '3': {'days': {'월': [59, 118, 177], '화': [52, 104, 156], '수': [30, 61, 91]}, 'sel': 3},
@@ -451,7 +456,7 @@ def behavior(browser, base, row):
     chk('처음엔 등분 선택 없음 — 경계 0행 · 플로팅 바에 선택 등분 표 0행',
         pg.evaluate("SEOSAN_VERIFY.woSplitSel()") == '' and pg.evaluate("document.querySelectorAll('#woTable tr.wo-bundle-mark').length") == 0
         and pg.evaluate("document.querySelectorAll('#woSplitFloat tbody tr').length") == 0)
-    for n in ('5', '4', '3'):
+    for n in ('6', '5', '4', '3'):
         pg.click('#woSplitFloat [data-wosplitn="%s"]' % n)
         pg.wait_for_timeout(500)
         mk = pg.evaluate(MARKS_JS)
@@ -470,6 +475,12 @@ def behavior(browser, base, row):
                 mk['marks'][0]['txt'].startswith('📦 1묶음 끝 (35매 / 35.4매) · 월') and '월요일 전체 177매' in mk['marks'][4]['txt'],
                 (mk['marks'][0]['txt'], mk['marks'][4]['txt']))
             shot(pg, 'local_admin-docs_r183_sel5.png')
+        if n == '6':
+            chk('6등분(6묶음) 경계 문구 — 첫 행 "📦 1묶음 끝 (30매 / 29.5매) · 월" · 6번째 월 "📦 6묶음 끝 — 월요일 전체 177매" · 1~6단계 16.7%씩',
+                mk['marks'][0]['txt'].startswith('📦 1묶음 끝 (30매 / 29.5매) · 월') and '월요일 전체 177매' in mk['marks'][5]['txt']
+                and '6등분 1단계' in mk['marks'][0]['txt'] and '6등분 6단계' in mk['marks'][5]['txt'],
+                (mk['marks'][0]['txt'], mk['marks'][5]['txt'] if len(mk['marks']) > 5 else None))
+            shot(pg, 'local_admin-docs_r183_sel6.png')
     # 켜진 칩 다시 누르면 해제
     pg.click('#woSplitFloat [data-wosplitn="3"]')
     pg.wait_for_timeout(400)

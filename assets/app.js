@@ -23695,24 +23695,25 @@
      · 엑셀 '2026-현수막게시현황 > 작업지시서' 시트처럼 상단에 설치(게시)만 요약한다 (철거(회수)는 빼고):
        총 N매 설치 / 협회설치 : A매 ( 월 X매, 화 Y매, 수 Z매 ) / 직접설치 : B매 ( 월 a매, 화 b매, 수 c매 )
        — 설치 구분은 installModeOf() 기준. '입고 전'(목 18:00까지 입고 시 협회 설치)은 협회설치에 포함해 세고 따로 안내한다.
-     · 협회설치 요일별 매수(월·화·수)를 5등분(20%씩) · 4등분(25%씩) · 3등분(약 33.3%씩) 한 누적 매수 표 —
-       현장에서 박스를 5·4·3개로 나눌 때 한눈에 보는 용도. 소수점은 정수가 아니면 첫째 자리까지 (예: 184 → 36.8 / 73.6 / 110.4 / 147.2 / 184).
+     · 협회설치 요일별 매수(월·화·수)를 6등분(16.7%씩) · 5등분(20%씩) · 4등분(25%씩) · 3등분(약 33.3%씩) 한 누적 매수 표 —
+       현장에서 박스를 6·5·4·3개로 나눌 때 한눈에 보는 용도. 소수점은 정수가 아니면 첫째 자리까지 (예: 184 → 36.8 / 73.6 / 110.4 / 147.2 / 184).
      --------------------------------------------------------------- */
-  var WO_SPLIT_N = [5, 4, 3];
+  /* r183 (2026-12-27 김재봉 님 지시 "6묶음 구현 / 우선 업무") — 6등분(16.7%씩 · 1~6단계) 추가 */
+  var WO_SPLIT_N = [6, 5, 4, 3];
   /* r182 (2026-12-26 김재봉 님 지시 #57340 "작업지시서 묶음분할표 플르팅 / 셋중 체크하면 묶음장수에서 표시해주기") —
-     등분 선택(해제 · 5등분 · 4등분 · 3등분) 을 ui.woSplitSel 에 두고 localStorage 'seosan.woSplitSel' 로 유지한다.
+     등분 선택(해제 · 6등분 · 5등분 · 4등분 · 3등분) 을 ui.woSplitSel 에 두고 localStorage 'seosan.woSplitSel' 로 유지한다.
      선택하면 ① 분할표의 그 등분 행이 강조되고 ② 아래 작업지시서 표의 협회설치 행을 월·화·수 누적해
      경계(35·71·106·142·177 …)에 닿는 행 바로 아래에 📦 묶음 경계선·배지가 붙는다(인쇄에도 나온다). */
   var WO_SPLIT_SEL_KEY = 'seosan.woSplitSel';
-  function woSplitSelNorm(v) { v = String(v == null ? '' : v); return (v === '5' || v === '4' || v === '3') ? v : ''; }
+  function woSplitSelNorm(v) { v = String(v == null ? '' : v); return (v === '6' || v === '5' || v === '4' || v === '3') ? v : ''; }
   function woSplitSelRead() { try { return woSplitSelNorm(localStorage.getItem(WO_SPLIT_SEL_KEY)); } catch (e) { return ''; } }
   function woSplitSelSave(v) { try { if (v) localStorage.setItem(WO_SPLIT_SEL_KEY, v); else localStorage.removeItem(WO_SPLIT_SEL_KEY); } catch (e) { } }
   function setWoBundleSel(v) { ui.woSplitSel = woSplitSelNorm(v); woSplitSelSave(ui.woSplitSel); renderWorkOrder(); return ui.woSplitSel; }
-  /* 등분 선택 칩 — 해제 · 5등분 · 4등분 · 3등분 (라디오처럼 하나만 켜지고, 켜진 것을 다시 누르면 해제) */
+  /* 등분 선택 칩 — 해제 · 6등분 · 5등분 · 4등분 · 3등분 (라디오처럼 하나만 켜지고, 켜진 것을 다시 누르면 해제) */
   function woSplitChipsHTML() {
     var sel = woSplitSelNorm(ui.woSplitSel);
-    var defs = [['', '해제'], ['5', '5등분'], ['4', '4등분'], ['3', '3등분']];
-    return '<span class="wo-div-chips" role="group" aria-label="묶음 등분 선택 — 해제 · 5등분 · 4등분 · 3등분">' + defs.map(function (x) {
+    var defs = [['', '해제'], ['6', '6등분'], ['5', '5등분'], ['4', '4등분'], ['3', '3등분']];
+    return '<span class="wo-div-chips" role="group" aria-label="묶음 등분 선택 — 해제 · 6등분 · 5등분 · 4등분 · 3등분">' + defs.map(function (x) {
       var on = sel === x[0];
       return '<button type="button" class="wo-div-chip' + (on ? ' active' : '') + '" data-wosplitn="' + x[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' +
         (x[0] ? x[0] + '등분 — 누르면 아래 작업지시서 표의 ' + x[0] + '묶음 경계(누적 매수) 자리에 📦 표시가 뜹니다' : '묶음 경계 표시 해제') + '">' + x[1] + '</button>';
@@ -23775,7 +23776,7 @@
     return '총 <b>' + sm.total + '</b>매 설치 / 협회설치 : <b>' + sm.assoc.total + '</b>매' + dayTxt(sm.assoc.byDay) +
       ' / 직접설치 : <b>' + sm.direct.total + '</b>매' + dayTxt(sm.direct.byDay);
   }
-  /* 묶음(박스) 분할표 — 협회설치 요일별 매수를 5등분 · 4등분 · 3등분 누적 매수로 (1단계 = 1개 박스 분량 · 마지막 단계 = 100%)
+  /* 묶음(박스) 분할표 — 협회설치 요일별 매수를 6등분 · 5등분 · 4등분 · 3등분 누적 매수로 (1단계 = 1개 박스 분량 · 마지막 단계 = 100%)
      · r182: 선택한 등분(ui.woSplitSel)의 행에 .ws-sel 강조 · onlyDiv 를 주면 그 등분만(플로팅 패널용) · tblId 로 표 id 구분 */
   function woSplitTableHTML(byDay, onlyDiv, tblId) {
     var days = [['월', 'mon'], ['화', 'tue'], ['수', 'wed']];
@@ -23803,7 +23804,7 @@
   }
   /* r183 (2026-12-27 김재봉 님 지시 — "요거는 노출 안해도 되 / 플로팅만 있으면 되") —
      본문 상단의 큰 묶음(박스) 분할표 박스(접기 버튼 · 등분 칩 · 설명 4줄 · #woSplit 표)를 없애고
-     설치 요약 한 줄만 깔끔하게 남긴다. 5·4·3등분 선택과 📦 묶음 경계 표시는 플로팅 바(#woSplitFloat)가 한다. */
+     설치 요약 한 줄만 깔끔하게 남긴다. 6·5·4·3등분 선택과 📦 묶음 경계 표시는 플로팅 바(#woSplitFloat)가 한다. */
   function woInstallSumHTML(d) {
     var sm = woInstallSummary(d);
     return '<div class="wo-sum" id="woSum">' +
@@ -24074,7 +24075,7 @@
         '<b class="wof-t">📦 묶음(박스) 분할표</b>' + woSplitChipsHTML() +
         '<span class="wof-cap">협회설치 · 월 <b>' + (sm.assoc.byDay['월'] || 0) + '</b>매 · 화 <b>' + (sm.assoc.byDay['화'] || 0) + '</b>매 · 수 <b>' + (sm.assoc.byDay['수'] || 0) + '</b>매</span>' +
         (sel ? '<span class="wof-sel">' + sel + '등분 체크됨 — 표의 📦 묶음 경계선을 보세요</span>'
-          : '<span class="wof-hint">5등분 · 4등분 · 3등분 중 하나를 체크하면 아래 표에 📦 묶음 경계선이 표시됩니다</span>') +
+          : '<span class="wof-hint">6등분 · 5등분 · 4등분 · 3등분 중 하나를 체크하면 아래 표에 📦 묶음 경계선이 표시됩니다</span>') +
       '</div>' +
       '<div class="wof-body">' + ((sel && sm.assoc.total > 0)
         ? woSplitTableHTML(sm.assoc.byDay, sel, 'woSplitTblF')
@@ -26798,7 +26799,7 @@
     if (el.hasAttribute('data-woday')) { ui.woDay = el.getAttribute('data-woday') || ''; renderWorkOrder(); return; }
     /* r180 — 작업지시서 묶음(박스) 분할표 접기/펴기 */
     if (el.hasAttribute('data-wosplit')) { ui.woSplit = !(ui.woSplit !== false); renderWorkOrder(); return; }
-    /* r182 — 묶음 등분 선택(해제·5등분·4등분·3등분) — 켜진 칩을 다시 누르면 해제 */
+    /* r182 — 묶음 등분 선택(해제·6등분·5등분·4등분·3등분) — 켜진 칩을 다시 누르면 해제 */
     if (el.hasAttribute('data-wosplitn')) {
       var wsn = woSplitSelNorm(el.getAttribute('data-wosplitn'));
       if (wsn && wsn === woSplitSelNorm(ui.woSplitSel)) wsn = '';
@@ -28820,7 +28821,7 @@
     try { ui.roleLoginPriority = localStorage.getItem(OFFICER_PRI_KEY) === '1'; } catch (e) { ui.roleLoginPriority = false; }
     /* r179 — 게시위치 근무 모드(야근·특근·특야) — 브라우저 localStorage 에 남겨 새로고침해도 유지 */
     try { ui.locWorkMode = locWorkModeRead(); } catch (e) { ui.locWorkMode = ''; }
-    /* r182 — 작업지시서 묶음 등분 선택(5등분·4등분·3등분·해제) — localStorage 에 남겨 새로고침해도 유지 */
+    /* r182 — 작업지시서 묶음 등분 선택(6등분·5등분·4등분·3등분·해제) — localStorage 에 남겨 새로고침해도 유지 */
     try { ui.woSplitSel = woSplitSelRead(); } catch (e) { ui.woSplitSel = ''; }
     /* 이전 저장 데이터 호환 — 테마 코스(기본 3종) 구성 */
     if (!Array.isArray(db.themeCourses) || !db.themeCourses.length) db.themeCourses = defaultThemeCourses();
