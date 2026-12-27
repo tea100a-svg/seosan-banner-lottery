@@ -79,6 +79,6 @@
   - 인쇄: 플로팅 display:none · body padding-top 0 · .main 26px · 머리말 static · 경계 18행(#fff7e6·점선 #b45309) · 이어 게시 파란 글씨 rgb(29,78,216) · 미입고 빨간 글씨 rgb(220,38,38) 유지
   - 합성(메모리 복사본만 — 공용 DB 무변경): 게시위치 운산나들목 B2·B1·A4·A1 → A1→A4→B1→B2 (locRows · DOM 동일) · 이번 주 67건 설치코스 WORK_ORDER_SEQ 오름차순
   - 콘솔 오류 0 · 공용 DB version 307 그대로 · state 해시 그대로(비GET 11건 전부 차단)
-- **라이브 `verify_live_r184.py` — __LIVE__ PASS** (GitHub Pages 배포 후)
-  - __LIVE_DETAIL__
+- **라이브 `verify_live_r184.py` — 35/35 PASS** (GitHub Pages 배포 후)
+  - 배포 app.js·style.css·admin-docs.html r184 · 라이브 2026-12-28 운산나들목 7줄 A1~A4→B1~B3 · 전체 580줄 운산나들목 A1~A5→B1~B5 · 메인 플로팅 기본 접힘(115×30 ◀ 📦 묶음 분할 · top 8 right 12 · 머리말 top 44 · --wof-space 44px) → 펼침(폭 560 · left 868 · origin 560px 0px · 머리말 top 106) → 6/5/4/3등분 경계 18/15/12/9행 → ▶ 접기(93×30 ◀ 📦 6등분 · 경계 18행 유지) → 스크롤 보정(scrollY 2146→2312, 운산나들목A2 유지) → 새로고침 유지 → 인쇄 숨김 · 게시위치 67건 순서 회귀 없음 · 합성 운산나들목 A1→A4→B1→B2 · 콘솔 오류 0 · 공용 DB version 307·audit 218 그대로
 - 증적: `seosan-banner-lottery/evidence/r184/` — `local_admin-docs_r184_collapsed_top.png` · `local_admin-docs_r184_expanded_top.png` · `local_admin-docs_r184_expanded_sel6.png` · `local_admin-docs_r184_collapsed_sel6.png` · `local_admin-docs_r184_scrolled_expanded.png` · `local_admin-docs_r184_print6.png` · `local_admin-docs_r184_all.png` · `local_admin-loc_r184_syn_unsan.png` · `live_*.png` · `local_verify_r184.log` · `live_verify_r184.log`

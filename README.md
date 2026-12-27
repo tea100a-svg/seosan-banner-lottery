@@ -780,4 +780,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **인쇄** — `@media print` · `body.print-wo`: 플로팅 숨김 · `body` padding-top 0 · `.main` 26px · `📦` 경계선(#fff7e6 · 점선 #b45309) · 파란 글씨 `#1d4ed8` · 빨간 글씨 `#dc2626` 유지.
 5. **캐시 버스터** `20261227r184` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html` 안내 문구 갱신 · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r184.py` 로컬 **55/55 PASS** · `python3 verify_live_r184.py` 라이브 **__LIVE__ PASS** — `docs/releases-r184.md` 참고.
+검증: `python3 verify_r184.py` 로컬 **55/55 PASS** · `python3 verify_live_r184.py` 라이브 **35/35 PASS** — `docs/releases-r184.md` 참고.
