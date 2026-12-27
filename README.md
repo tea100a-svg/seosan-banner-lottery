@@ -747,4 +747,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **사진 폴더 표시 삭제** — `renderWorkOrder()` 의 `📁 photoFolderName(...)`(`.wo-folder`) 출력 제거(게첨사진 화면은 그대로).
 5. **캐시 버스터** `20261227r183` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html` 안내 문구 갱신 · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r183.py` 로컬 **57/57 PASS** · `python3 verify_live_r183.py` 라이브 **30/30 PASS** — `docs/releases-r183.md` 참고.
+검증: `python3 verify_r183.py` 로컬 **60/60 PASS** · `python3 verify_live_r183.py` 라이브 **32/32 PASS** — `docs/releases-r183.md` 참고.

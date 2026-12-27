@@ -86,16 +86,16 @@
 
 ## 검증
 
-- **로컬 `verify_r183.py` — 57/57 PASS** (Chromium · 로컬 서버 · 공용 DB 읽기 전용 주입 · 비GET 차단)
+- **로컬 `verify_r183.py` — 60/60 PASS** (Chromium · 로컬 서버 · 공용 DB 읽기 전용 주입 · 비GET 차단)
   - 정적: 캐시 버스터 33개/97곳 · WO_DONG_ORDER·woDongRank·woBoardRankOf·woMissingAt · renderWorkOrder/locRowsOf 정렬 · woInstallSumHTML 분할표 제거 · woFloatSync 상시 표시 · CSS r183 · WORK_ORDER_SEQ 109(r181) 그대로 · PHOTO_FOLDERS 그대로 · README/릴리스 문서
   - 동작: 2026-12-28 작업지시서 테크노밸리 C→A→B 15줄 · 오사삼거리 A→B→C 15줄 · 캐슬아파트 입구 A→B 10줄 · 세무서사거리 C→D→B→A 20줄 · 석지제사거리 양대 C→A→B 15줄 · 전체 580줄/82곳 같은 순서·블록 순서 오름차순 · 📁 폴더 표시 0
   - r182 회귀: 철거 417(168·156·93) · 이어 게시 9 · 설치 424(177·156·91) · 표 453줄 · 2026-12-21 철거 420(156·155·109)·이어 게시 14·설치 426
   - 본문 분할표 제거(#woSplit·wo-split-bar·wo-sum-help·woSplitTbl 없음 · #woSum 35px) · 설치 요약 한 줄 유지
   - 플로팅: scroll 0 에서 표시(fixed · top=머리말 아래+6 · 폭 1180) · `--wof-space` 50px · main padding-top 76px · 스크롤 후에도 표시
-  - 등분: 플로팅 칩 5/4/3 → 표 5/4/3행 강조 · 경계 15/12/9행 · 누적 일치 · localStorage · 새로고침 유지 · 해제
+  - 등분: 플로팅 칩 6/5/4/3 → 표 6/5/4/3행 강조 · 경계 18/15/12/9행 · 누적 일치 · localStorage · 새로고침 유지 · 해제 (6등분 첫 경계 "📦 1묶음 끝 (30매 / 29.5매) · 월" · 6묶음 끝 — 월요일 전체 177매)
   - 색: 이어 게시 9행 rgb(29,78,216) · 미입고 1행 rgb(220,38,38) + ⚠️ 미입고 · 인쇄에서도 색·경계 유지 · 플로팅 숨김
   - 합성: 공문 이어 게시(다이모스삼거리1) 파란 글씨 · 게시위치 석지제사거리 양대 C1→A1→B1 → 세무서사거리 C1→D1→B1→A1 → 오사삼거리 A1→B1→C1 → 테크노밸리 C1→A1→B1 (DOM 동일) · 이번 주 67건 행 순서 오름차순
   - 콘솔 오류 0 · 공용 DB version·state 해시 그대로
-- **라이브 `verify_live_r183.py` — 30/30 PASS** (GitHub Pages 배포 후)
+- **라이브 `verify_live_r183.py` — 32/32 PASS** (GitHub Pages 배포 후)
   - 배포 `app.js`·`admin-docs.html`·`admin-loc.html` r183 · 라이브 2026-12-28 순서·색·플로팅·인쇄·콘솔 오류 0 · 공용 DB 무변경(version 307)
 - 증적: `seosan-banner-lottery/evidence/r183/` — `local_admin-docs_r183_top.png` · `local_admin-docs_r183_techno.png` · `local_admin-docs_r183_sel5.png` · `local_admin-docs_r183_print5.png` · `local_admin-docs_r183_all.png` · `local_admin-loc_r183_syn.png` · `live_*.png` · `local_verify_r183.log` · `live_verify_r183.log`
