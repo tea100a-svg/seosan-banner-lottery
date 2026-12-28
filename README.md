@@ -223,6 +223,15 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **캐시 버스터** `20261228r187` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · v312 그대로).
 - 자세한 내용은 맨 아래 `r187 개정` 절과 `docs/releases-r187.md` 를 보세요.
 
+## 게첨사진이 올라온 게시대·자리는 '📷 게시완료' 처리 (r188, 2026-12-28)
+
+- 2026-12-28 김재봉 님 지시 — `"게첨사진 올라온 게시대는 개시완료 처리"`.
+- **파생 헬퍼 `hasPhotoForSlot(week, pid, slot)` · `effectiveSlotStatus(app, place, week)` · `effectiveAppStatus(app, week)`** — `db.photos`(그 주차 + pid + 동)를 그때그때 보고 판정합니다. 접수 `assignedPlaces[].slot` 의 동 글자(`A2`→`A`)와 사진 `dong`(`A`)을 비교하고 한쪽이 `''`(동 미지정·1면)이면 게시대 전체와 매칭하는 기존 규칙 그대로입니다. 사진이 1장 이상 있는 자리는 **`📷 게시완료`**, 없으면 `app.status` 그대로이며, `app.status === '게시종료'` 인 지난 주차 건은 그대로 `게시종료` 입니다.
+- **접수 건 자동 승격** — 배정된 **모든 자리**에 사진이 다 올라오면 게시 전 상태(`입고대기`·`입고완료`·`잔여석확정`)를 **`게시중`으로 자동 승격**하고 `photoPromotedFrom` 에 원래 상태를 남깁니다(`photoReconcileAppStatus` · 사진 업로드/삭제 때 호출). 일부 자리만 사진이 오른 혼합 건은 사진 있는 자리만 `게시완료`, 나머지 자리·건 상태는 기존 그대로입니다. 사진을 지우면 표시도, 승격도 원래 상태로 돌아갑니다.
+- **화면 6곳** — `board-schedule.html`(1주·4주 `📷 게시완료` 칸·범례) · `status.html`(게시대 카드 `📷 게시완료` 태그 · 자리 격자) · `admin-loc.html`(입고확인 칸 `📷 게시완료` 배지 · 목록) · `admin-photos.html`(접수 상태 `📷 게시완료` · 폴더 배지) · `mypage.html`·`mypage-detail.html`(`📷 게시완료 N/M` · 자리별 상태) · `admin-docs.html`(게시 할 현수막 `📷 게시완료` 태그).
+- **캐시 버스터** `20261228r188` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+- 자세한 내용은 맨 아래 `r188 개정` 절과 `docs/releases-r188.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -852,3 +861,18 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 6. **캐시 버스터** `20261228r187` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html` 안내 문구 갱신 · 공용 DB `lottery_state` 는 건드리지 않았습니다(v312 그대로).
 
 검증: `python3 verify_r187.py` 로컬 **30/30 PASS** · `python3 verify_live_r187.py` 라이브 **19/19 PASS** — `docs/releases-r187.md` 참고.
+
+---
+
+## r188 개정 (2026-12-28) — 게첨사진이 올라온 게시대·자리는 '📷 게시완료' 처리
+
+김재봉 님 지시 — `"게첨사진 올라온 게시대는 개시완료 처리"`.
+
+1. **파생 헬퍼** (`app.js` · `PHOTO_DONE_STATUS = '게시완료'` · `PHOTO_PRE_POST_STATUS` · `photoDongIndexOf` · `hasPhotoForSlot(week, pid, slot)` · `effectiveSlotStatus(app, place, week)` · `appSlotPhotoProgress` · `effectiveAppStatus(app, week)` · `photoSlotProgressOfBoard`) — `db.photos` 의 `weekStartOf(week) + pid + dong` 을 기존 `photoLooseMatch` 규칙(한쪽이 `''` 이면 게시대 전체)으로 비교합니다. `app.status === '게시종료'` 면 사진이 있어도 `게시종료` 그대로, 사진이 있는 자리는 `📷 게시완료`, 없으면 `app.status` 그대로입니다.
+2. **자동 승격·되돌림** (`photoReconcileAppStatus(week)` · `addPhotoRecord` · `deletePhoto` removeLocal) — 배정된 모든 자리에 사진이 있으면 게시 전 상태(`입고대기`·`입고완료`·`잔여석확정`·`승인`) → `게시중` 승격(`photoPromotedFrom`·`photoPromotedAt`·`audit('게시완료', …)`). 승격된 건의 사진이 빠지면 원래 상태로 되돌립니다. 이미 `게시중`이던 건(승격 표식 없음)은 그대로입니다. 캐시 `PHOTO_SLOT_CACHE` 는 `photoSlotCacheClear()` (`seatCacheClear`·`sbApplyRemote`·사진 변경 때)로 비웁니다.
+3. **화면 6곳** — `placeSchedCell` (board-schedule 1주 `xl-slot.photo` / 4주 `st-photo` · 범례 `📷 게시완료`) · `placementRow` (`tag photo-done` `📷 게시완료 [N/M]`) · `slotGridHTML(p, week)` (`sm-c.photo` `📷 게시완료`) · admin-loc (`loc-photo-badge` `📷 게시완료` · `loc-row-photo` · 왼쪽 목록 `li-photo`) · admin-photos (`photo-award-status` `📷 게시완료` · 폴더 배지 `data-pfcstatus="done"` `📷 게시완료 · N장`) · mypage (`badge b-photo` `📷 게시완료 N/M` · `awardPhotoStatusHTML` 자리별 상태 · `effectiveAppStatus`) · admin-docs (`wo-photo-tag` `📷 게시완료` · `data-wo-photo` · title 포함).
+4. **배지·색** — `BADGE_MAP['게시완료'] = ['b-photo', '📷 게시완료']` · `STATUS_TXT` · 타임라인 4단계 · `style.css` 청록(`#ccfbf1`/`#0f766e`) r188 절 · 인쇄 유지.
+5. **검증 훅** — `photoSlotDone(week, pid, slot)` · `photoSlotProgress(id, week)` · `effectiveSlot(appId, pid, slot, week)` · `effectiveApp(id, week)` · `photoReconcile(week)` · `photoPick(pid, dong)` · `photoBoardProgress(pid, week)`.
+6. **캐시 버스터** `20261228r188` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 검증).
+
+검증: `python3 verify_r188.py` 로컬 PASS_COUNT_PLACEHOLDER · `python3 verify_live_r188.py` 라이브 LIVE_COUNT_PLACEHOLDER — `docs/releases-r188.md` 참고.

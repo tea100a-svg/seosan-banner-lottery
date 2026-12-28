@@ -5448,7 +5448,7 @@
   /* ── 슬롯 계산 캐시 (r151) — 잔여석을 한 기준(slotPlan)으로 보여 주면서 화면마다 다시 세지 않게
      · save()(데이터 변경)·시연 기준일 변경 때 비운다. */
   var SEAT_PLAN_CACHE = {};
-  function seatCacheClear() { SEAT_PLAN_CACHE = {}; }
+  function seatCacheClear() { SEAT_PLAN_CACHE = {}; try { photoSlotCacheClear(); } catch (e) { } }   /* r188 — 게첨사진 게시완료 캐시도 함께 비운다 */
   /* 슬롯 한 칸의 현재 상태 — 현황 격자·미니 피커·검증이 함께 씁니다 */
   function slotPlan(pid, week) {
     var wk0 = weekStartOf(week || activeWeekStart());
@@ -5637,12 +5637,13 @@
     return m[code] || { k: 'broken', label: '없음', off: true };
   }
   /* 현황 상세 모달용 슬롯 맵 (게시동 × 단 격자) */
-  function slotGridHTML(p) {
+  function slotGridHTML(p, week) {
     if (!p) return '';
     var admin = !!($('#adminToggle') && $('#adminToggle').checked);
     var codes = slotCodesOf(p);
     var multi = (Number(p.boards) || 1) > 1;
-    var smap = slotStateMap(p);
+    var wk = weekStartOf(week || activeWeekStart());
+    var smap = slotStateMap(p, wk);
     var rows = 0;
     codes.forEach(function (s) { rows = Math.max(rows, s.row); });
     var head = '<div class="sm-row" style="grid-template-columns:86px repeat(' + rows + ',minmax(0,1fr))">' +
@@ -5661,10 +5662,17 @@
         boards[k].forEach(function (x) { if (x.row === r) s = x; });
         if (!s) { body += '<span class="sm-c">—</span>'; continue; }
         var st = smap[s.code] || { k: 'inuse', label: '현재 게시 중' };
+        /* r188 — 그 자리에 게첨사진이 있으면 '📷 게시완료' (게시종료 주차는 그대로) */
+        var phDone = false;
+        if (st.item) {
+          var itApp = st.item.kind === 'official' ? officialAsApp(st.item.official) : st.item.app;
+          if (effectiveSlotStatus(itApp, { pid: p.id, slot: s.code }, wk) === PHOTO_DONE_STATUS) phDone = true;
+        }
         var who = '';
         if (st.k === 'fault') who = '고장';
         else if (st.k === 'cover') who = '풀가림';
         else if (st.k === 'uninstall') who = '설치불가';
+        else if (phDone) who = '📷 게시완료';
         else if (st.item && st.item.kind === 'official') who = '공문';
         else if (st.item && st.item.kind === 'app') who = st.item.app.company;
         else if (st.k === 'free') who = '가능';
@@ -5674,10 +5682,10 @@
         /* 관리자 모드에서는 칸을 눌러 정상 → 고장 → 풀가림 → 설치불가 → 기타사유로 바꾼다 (사유 입력 팝업) */
         var cellAttr = admin ? ' data-slotflag="' + esc(s.code) + '" data-slotpid="' + p.id + '" role="button" tabindex="0"' : '';
         var cellReason = slotReasonOf(p, s.code);
-        var cellTitle = s.code + ' · ' + slotName(p, s.code) + ' · ' + st.label + (st.rivals ? ' · 지정 경합 ' + st.rivals + '건' : '') +
+        var cellTitle = s.code + ' · ' + slotName(p, s.code) + ' · ' + (phDone ? '📷 게시완료' : st.label) + (st.rivals ? ' · 지정 경합 ' + st.rivals + '건' : '') +
           (cellReason ? ' · 사유: ' + cellReason : '') +
           (admin ? ' (눌러서 정상 → 고장 → 풀가림 → 설치불가 → 기타사유, 상태마다 사유 입력 팝업)' : '');
-        body += '<span class="sm-c ' + st.k + (admin ? ' clickable' : '') + (cellReason ? ' has-reason' : '') + '"' + cellAttr + ' title="' + esc(cellTitle) + '">' +
+        body += '<span class="sm-c ' + st.k + (phDone ? ' photo' : '') + (admin ? ' clickable' : '') + (cellReason ? ' has-reason' : '') + '"' + cellAttr + ' title="' + esc(cellTitle) + '">' +
           '<b>' + esc(s.code) + '</b><em>' + esc(who) + (cellReason ? ' ✎' : '') + '</em></span>';
       }
       body += '</div>';
@@ -5713,7 +5721,7 @@
       sfBatch +
       '<div class="sm-grid">' + head + body + '</div>' +
       '<div class="sm-legend"><span><i class="free"></i>빈 칸(가능)</span><span><i class="official"></i>공문 우선배정</span>' +
-      '<span><i class="confirmed"></i>이번 회차 확정</span><span><i class="inuse"></i>현재 게시 중(차주 자리)</span>' +
+      '<span><i class="confirmed"></i>이번 회차 확정</span><span><i class="photo"></i>📷 게시완료(게첨사진)</span><span><i class="inuse"></i>현재 게시 중(차주 자리)</span>' +
       '<span><i class="fault"></i>고장(단수)</span><span><i class="cover"></i>풀가림(단수·잔여석 접수)</span><span><i class="uninstall"></i>설치불가(단수)</span><span><i class="other"></i>기타사유(단수)</span>' +
       '<span><i class="broken"></i>고장·수리중</span></div></div>';
   }
@@ -6025,6 +6033,21 @@
     }).filter(function (x) { return !!x; });
     if (!max || names.length <= max) return names.join(', ');
     return names.slice(0, max).join(', ') + ' 외 ' + (names.length - max) + '개소';
+  }
+  /* r188 — 배정 자리별 상태 — 게첨사진이 있는 자리는 '📷 게시완료', 없으면 app.status (입고대기·게시중…) */
+  function awardPhotoStatusHTML(a) {
+    var aw = awardedPlacesOf(a);
+    if (!aw.length) return '';
+    var wk = appPhotoWeekOf(a);
+    return '<div class="award-status-list">' + aw.map(function (pl) {
+      var p = placementById(pl.pid) || boardById(pl.pid);
+      if (!p) return '';
+      var st = effectiveSlotStatus(a, pl, wk);
+      var badge = st === PHOTO_DONE_STATUS
+        ? '<span class="badge b-photo"><i></i>📷 게시완료</span>'
+        : statusBadge(st || '입고대기');
+      return '<span class="award-status-row"><b>' + esc(p.name) + (pl.slot ? ' ' + esc(awardSlotTxt(p, pl.slot)) : '') + '</b> ' + badge + '</span>';
+    }).join('') + '</div>';
   }
   /* ── 읍면동 정렬 — 동지역 우선 노출 ─────────────────────────────────────────
      김재봉 님 2026-12-04 지시 "동지역 우선노출" · "읍면동 필터 있는 곳 찾아서 위처럼 해줘"
@@ -8661,6 +8684,10 @@
     var isPostRound = (wk === applyOpenWeek());
     var liveLeft = isLive ? liveAvailOf(p) : 0;
     var fsum = slotFlagSummary(p);
+    /* r188 — 그 주차 이 게시대 배정 자리 중 게첨사진이 등록된 자리(게시완료) 수 */
+    var phProg = photoSlotProgressOfBoard(p.id, wk);
+    var phTag = phProg.done ? ' <span class="tag photo-done" title="이 주차 게시대 배정 자리에 게첨사진이 등록되어 게시완료로 처리된 자리">📷 게시완료' +
+      (phProg.done >= phProg.total ? '' : ' ' + phProg.done + '/' + phProg.total) + '</span>' : '';
     /* 공문전용·정치행정 게시대는 일반 접수·추첨 대상이 아니다 — 접수 버튼 없이 [상세]만 둔다 */
     var kind = boardKindOf(p), special = (kind !== 'normal');
     /* 공문전용·정치행정 카드는 제목 옆 🏛️/⚖️ 배지로 이미 구분되므로
@@ -8682,7 +8709,7 @@
       (isOuterPostPid(p.id) ? ' <span class="tag outer" title="원거리·비인기 외곽 게시대 — 같은 지망에서 일반 게시대를 먼저 배정하고 마지막 순서로 배정됩니다 (접수 물량이 많으면 정상 배정)">외곽 후순위</span>' : '') +
       (p.broken ? ' <span class="tag broken">고장·수리중</span>'
         : (slotAllDown(p) ? ' <span class="tag broken">전체 고장·풀가림</span>'
-          : (fsum ? ' <span class="tag broken">' + esc(fsum) + '</span>' : ''))) + '</b>' +
+          : (fsum ? ' <span class="tag broken">' + esc(fsum) + '</span>' : ''))) + phTag + '</b>' +
       '<span>' + esc(p.dong) + ' · ' + esc(p.day) + '요일 설치' +
         (special ? ' · 정원 ' + p.cap + '면 · ' + (kind === 'political' ? '정치행정 현수막 전용' : '시청 공문 전용') : '') +
         (assigned ? ' · 배정 ' + assigned + '면' : '') + '</span>' + compBadgeHTML(p, wk) + '</div>' +
@@ -9271,11 +9298,17 @@
       /* 엑셀 실데이터의 공문 건(official:true)은 db.official이 아니라 db.apps로 들어온다.
          접수대장에서 온 공문·시청 게시 건도 게시현황 1주·4주에서 공문 색(연두색 #dcfce7)으로
          보이게 한다 — 지난주 화면에서 하늘색(확정)으로 나오던 문제 (2026-12-03 r120) */
+      /* r188 — 그 주차·게시대·자리(동)에 게첨사진이 있으면 입고대기 대신 '📷 게시완료' (게시종료 주차는 그대로 게시종료) */
+      var effSt = effectiveSlotStatus(appObj, { pid: p.id, slot: s.code }, wk);
+      if (effSt === PHOTO_DONE_STATUS) {
+        return { cls: 'photo', tag: '📷 게시완료', photoDone: true,
+          adv: appObj.advertiser || appObj.company || (appObj.official ? '공문 우선배정' : '배정 완료'), sub: appObj.text || '' };
+      }
       if (appObj.official) {
         return { cls: 'official', tag: (boardKindOf(p) === 'political' ? '정치행정 배정' : '공문 배정'),
           adv: appObj.advertiser || appObj.company || '공문 우선배정', sub: appObj.text || '' };
       }
-      return { cls: 'confirmed', tag: appObj.status || '확정', adv: appObj.advertiser || appObj.company || '배정 완료', sub: appObj.text || '' };
+      return { cls: 'confirmed', tag: effSt || appObj.status || '확정', adv: appObj.advertiser || appObj.company || '배정 완료', sub: appObj.text || '' };
     }
     /* 공문전용·정치행정 게시대의 빈 면 — 일반 접수 불가로 표시한다 (2026-11-28) */
     var bKind = boardKindOf(p);
@@ -9530,6 +9563,7 @@
       '<div class="xl-legend">' +
         '<span style="font-weight:800;color:var(--ink);align-self:center;margin-right:4px">📅 ' + esc(dstr(schedWkStart)) + '(월) ~ ' + esc(dstr(endSun)) + '(일) · ' + (schedMode === '4w' ? '4주간' : '1주간') + ' (' + locCountOf(targetBoards) + '개소)</span>' +
         '<span class="xl-lg ok">확정·게시</span>' +
+        '<span class="xl-lg photo">📷 게시완료</span>' +
         '<span class="xl-lg off">공문·협회</span>' +
         '<span class="xl-lg warn">접수중</span>' +
         '<span class="xl-lg bad">고장·불가</span>' +
@@ -9789,7 +9823,7 @@
     codes.forEach(function (s) {
       weeks.forEach(function (w, idx) {
         var c = placeSchedCell(p, s, w, plans[idx], smaps[idx]);
-        if (c.cls === 'confirmed' || c.cls === 'inuse' || c.cls === 'official') usedN += 1;
+        if (c.cls === 'confirmed' || c.cls === 'inuse' || c.cls === 'official' || c.cls === 'photo') usedN += 1;
         else if (c.cls === 'free') freeN += 1;
         else if (c.cls === 'rival') rivalN += 1;
         else if (c.cls === 'special') spN += 1;
@@ -9919,7 +9953,7 @@
                 return '<li><b>' + esc(n.code) + (n.name ? ' ' + esc(n.name) : '') + '</b> — <span class="badge b-red"><i></i>' + esc(n.label) + '</span> ' + esc(n.text) + '</li>';
               }).join('') + '</ul></div></div>'
             : '') +
-          slotGridHTML(p)
+          slotGridHTML(p, curWk)
         : '');
     openModal({
       title: p.name, sub: p.dong + ' · ' + (dSpecial ? (dKind === 'political' ? '정치행정 게시대' : '공문전용 저단게시대') : '지정게시대') + ' ' + p.id,
@@ -13415,6 +13449,127 @@
       return String(x.at || '').localeCompare(String(y.at || '')) || cmpIdNum(x.id, y.id);
     });
   }
+  /* ══════════════════════════════════════════════════════════════════════
+     r188 — 게첨사진이 올라온 게시대·자리는 '게시완료' 처리
+     (2026-12-28 김재봉 님 지시 "게첨사진 올라온 게시대는 게시완료 처리")
+     · 파생 헬퍼 중심 — db.photos(그 주차 + pid + 동)를 그때그때 보고 판정하므로
+       사진을 지우면 표시도 원래 app.status 로 저절로 돌아간다.
+     · hasPhotoForSlot(week, pid, slot)      : 그 주차·게시대·자리(동)에 게첨사진이 1장 이상인가
+         — 접수 slot('A2' → 동 A) 과 사진 dong('A') 을 비교하고, 한쪽이 ''(동 미지정·1면)이면
+           그 게시대 전체와 매칭한다(photoLooseMatch 와 같은 규칙).
+     · effectiveSlotStatus(app, place, week) : 자리 표시 상태 — app.status === '게시종료' 면 그대로 '게시종료',
+         아니면 사진이 있는 자리는 '게시완료', 없으면 app.status 그대로.
+     · effectiveAppStatus(app, week)         : 접수 건 표시 상태 — 게시 전 상태(입고대기·입고완료·잔여석확정)이고
+         배정된 모든 자리에 사진이 있으면 '게시중' (자동 승격), 아니면 app.status 그대로.
+     · photoReconcileAppStatus(week)         : 사진을 올리거나 지운 뒤 호출 — 모든 자리에 사진이 올라온 건은
+         app.status = '게시중' 으로 승격(photoPromotedFrom 에 원래 상태 보관) · 사진이 빠지면 승격을 되돌린다. */
+  var PHOTO_DONE_STATUS = '게시완료';
+  var PHOTO_PRE_POST_STATUS = ['입고대기', '입고완료', '잔여석확정', '승인'];
+  var PHOTO_SLOT_CACHE = {};
+  function photoSlotCacheClear() { PHOTO_SLOT_CACHE = {}; }
+  function appPhotoWeekOf(a, week) {
+    return weekStartOf(week || (a && (a.start || a.postStart)) || ROUND.postStart);
+  }
+  function photoDongIndexOf(week, pid) {
+    var wk = weekStartOf(week), key = wk + '|' + String(pid);
+    if (PHOTO_SLOT_CACHE[key]) return PHOTO_SLOT_CACHE[key];
+    var idx = { any: false, dongs: {}, total: 0 };
+    photoStore().forEach(function (ph) {
+      if (weekStartOf(ph.week) !== wk) return;
+      if (String(ph.pid) !== String(pid)) return;
+      var d = String(ph.dong || '').toUpperCase();
+      idx.dongs[d] = (idx.dongs[d] || 0) + 1;
+      idx.any = true; idx.total += 1;
+    });
+    PHOTO_SLOT_CACHE[key] = idx;
+    return idx;
+  }
+  function hasPhotoForSlot(week, pid, slot) {
+    if (pid == null || pid === '') return false;
+    var idx = photoDongIndexOf(week, pid);
+    if (!idx.any) return false;
+    var L = String(dongLetterOfSlot(slot) || '').toUpperCase();
+    if (!L) return true;                        /* 접수 자리에 동 글자가 없으면(1면·위치 무관) 게시대 전체 매칭 */
+    if (idx.dongs['']) return true;             /* 사진 dong 이 ''(동 미지정·1면)면 게시대 전체 매칭 */
+    return (idx.dongs[L] || 0) > 0;
+  }
+  function effectiveSlotStatus(app, place, week) {
+    var st = (app && app.status) ? String(app.status) : '';
+    if (st === '게시종료') return st;          /* 지난 주차 게시종료 건은 그대로 유지 */
+    if (!place) return st;
+    var pid = (typeof place === 'object') ? place.pid : place;
+    var slot = (typeof place === 'object') ? (place.slot || '') : (arguments.length > 3 ? arguments[3] : '');
+    if (!pid) return st;
+    var wk = appPhotoWeekOf(app, week);
+    if (hasPhotoForSlot(wk, pid, slot)) return PHOTO_DONE_STATUS;
+    return st;
+  }
+  function appSlotPhotoProgress(app, week) {
+    var aw = awardedPlacesOf(app || {});
+    var wk = appPhotoWeekOf(app, week), done = 0;
+    aw.forEach(function (pl) { if (pl && hasPhotoForSlot(wk, pl.pid, pl.slot || '')) done += 1; });
+    return { done: done, total: aw.length };
+  }
+  function effectiveAppStatus(app, week) {
+    if (!app) return '';
+    var st = String(app.status || '');
+    if (st === '게시종료') return st;
+    if (PHOTO_PRE_POST_STATUS.indexOf(st) >= 0) {
+      var pr = appSlotPhotoProgress(app, week);
+      if (pr.total > 0 && pr.done >= pr.total) return '게시중';
+    }
+    return st;
+  }
+  /* 게시대 하나의 그 주차 게첨사진 진행 — 게시 전·게시중(SEAT_STATUS) 배정 자리만 센다(게시종료 주차 제외) */
+  function photoSlotProgressOfBoard(pid, week) {
+    var s = weekStartOf(week), done = 0, total = 0;
+    db.apps.forEach(function (a) {
+      if (!a || weekStartOf(a.start || a.postStart || ROUND.postStart) !== s) return;
+      if (SEAT_STATUS.indexOf(a.status) < 0) return;
+      awardedPlacesOf(a).forEach(function (pl) {
+        if (!pl || String(pl.pid) !== String(pid)) return;
+        total += 1;
+        if (hasPhotoForSlot(s, pid, pl.slot || '')) done += 1;
+      });
+    });
+    return { done: done, total: total };
+  }
+  /* 사진 등록·삭제 뒤 접수 건 상태 자동 승격/되돌림 — 모든 자리에 게첨사진이 올라온 건은 '게시중' */
+  function photoReconcileAppStatus(week) {
+    var wk = week ? weekStartOf(week) : '';
+    var changed = [];
+    (db.apps || []).forEach(function (a) {
+      if (!a) return;
+      var aWk = weekStartOf(a.start || a.postStart || ROUND.postStart);
+      if (wk && aWk !== wk) return;
+      var st = String(a.status || '');
+      if (PHOTO_PRE_POST_STATUS.indexOf(st) >= 0) {
+        var pr = appSlotPhotoProgress(a, wk || aWk);
+        if (pr.total > 0 && pr.done >= pr.total) {
+          a.photoPromotedFrom = st;
+          a.photoPromotedAt = nowStamp();
+          a.status = '게시중';
+          changed.push({ id: a.id, from: st, to: '게시중' });
+        }
+      } else if (st === '게시중' && a.photoPromotedFrom) {
+        var pr2 = appSlotPhotoProgress(a, wk || aWk);
+        if (!(pr2.total > 0 && pr2.done >= pr2.total)) {
+          var back = String(a.photoPromotedFrom);
+          delete a.photoPromotedFrom; delete a.photoPromotedAt;
+          a.status = PHOTO_PRE_POST_STATUS.indexOf(back) >= 0 ? back : '입고대기';
+          changed.push({ id: a.id, from: '게시중', to: a.status });
+        }
+      }
+    });
+    if (changed.length) {
+      photoSlotCacheClear();
+      changed.forEach(function (c) {
+        audit('게시완료', c.id + ' 게첨사진 등록·삭제로 상태 ' + c.from + ' → ' + c.to +
+          (c.to === '게시중' ? ' (모든 자리 게첨사진 등록)' : ' (사진 삭제로 되돌림)'));
+      });
+    }
+    return changed;
+  }
   function photoNextId() {
     var n = 1;
     photoStore().forEach(function (p) { var m = /^PH-(\d+)$/.exec(String(p.id)); if (m && Number(m[1]) >= n) n = Number(m[1]) + 1; });
@@ -13553,6 +13708,9 @@
     if (url) ph.url = url;
     if (o.data && !path && !url) ph.data = o.data;
     photoStore().push(ph);
+    photoSlotCacheClear();
+    /* r188 — 게첨사진이 올라온 게시대·자리는 게시완료 · 모든 자리에 사진이 다 오른 접수 건은 게시중으로 자동 승격 */
+    try { photoReconcileAppStatus(ph.week); } catch (eRec) { }
     if (!o.deferSave) save();
     return ph;
   }
@@ -13677,6 +13835,9 @@
       var idx = -1;
       photoStore().forEach(function (x, k) { if (x.id === id) idx = k; });
       if (idx >= 0) photoStore().splice(idx, 1);
+      photoSlotCacheClear();
+      /* r188 — 사진을 지우면 그 자리의 게시완료 표시와 자동 승격(게시중)을 원래 상태로 되돌린다 */
+      try { if (ph) photoReconcileAppStatus(ph.week); } catch (eRec) { }
       save(); renderPhotoPanel();
       toast(msg, !!isErr);
     }
@@ -14050,10 +14211,13 @@
           awardApps.map(function (a) {
             var loc = awardedPlacesOf(a).filter(function (x) { return String(x.pid) === String(ui.photoPid); })
               .map(function (x) { return x.slot ? slotName(boardById(x.pid), x.slot) : photoDongLabel(x.pid, dongLetterOfSlot(x.slot)); }).join(' · ');
+            /* r188 — 이 게시대·동에 게첨사진이 있으면 '📷 게시완료', 없으면 접수 건 상태(모든 자리 사진이면 게시중) */
+            var effA = effectiveSlotStatus(a, { pid: ui.photoPid, slot: ui.photoDong }, wk);
+            if (effA !== PHOTO_DONE_STATUS) effA = effectiveAppStatus(a, wk);
             return '<tr><td class="mono">' + appNoHTML(a) + '</td>' +
               '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + '</span></td>' +
               '<td class="mono" style="text-align:right"><b>' + awardedOf(a) + '매</b></td>' +
-              '<td class="sm">' + esc(loc || '—') + '</td><td>' + statusBadge(a.status) + '</td></tr>';
+              '<td class="sm">' + esc(loc || '—') + '</td><td class="photo-award-status">' + statusBadge(effA) + '</td></tr>';
           }).join('') + '</tbody></table>'
         : '<div class="photo-empty">이 주차 · 게시대 · 동에 배정된 접수가 없습니다. 주차·게시대·동을 바꿔 보세요.</div>';
     }
@@ -14088,7 +14252,7 @@
             '<div class="photo-folder-card' + (fPhotos.length ? ' done' : '') + (isOn ? ' active' : '') + '" data-pffolder="' + esc(fid) + '" data-pfdong="' + esc(fl) + '">' +
               '<div class="pfc-top"><div><div class="pfc-title">📁 ' + esc(bName) + ' · ' + esc(photoDongLabel(fid, fl)) + '</div>' +
               '<div class="pfc-sub">배정 ' + fApps.length + '건 · ' + esc(photoFolderName({ pid: fid, dong: fl }).replace(/^_/, '')) + '</div></div>' +
-              '<span class="pfc-badge ' + (fPhotos.length ? 'ok' : 'wait') + '">' + (fPhotos.length ? ('✅ ' + fPhotos.length + '장') : '미등록') + '</span></div>' +
+              '<span class="pfc-badge ' + (fPhotos.length ? 'ok' : 'wait') + '" data-pfcstatus="' + (fPhotos.length ? 'done' : 'wait') + '">' + (fPhotos.length ? ('📷 게시완료 · ' + fPhotos.length + '장') : '미등록') + '</span></div>' +
               (thumbs ? ('<div class="pfc-thumbs">' + thumbs + '</div>') : '<div class="pfc-drop">여기에 사진 파일을 끌어다 놓으세요</div>') +
               '<div class="pfc-actions"><span class="sm">' + (fPhotos.length ? '추가 드래그 가능' : '클릭 또는 드롭') + '</span>' +
               '<button class="btn sm ghost" type="button" data-pfpick="' + esc(fid) + '" data-pfdong="' + esc(fl) + '">+ 사진 올리기</button></div>' +
@@ -15913,6 +16077,7 @@
     '낙첨': ['b-gray', '낙첨'],
     '반려': ['b-red', '반려'],
     '게시중': ['b-navy', '게시중'],
+    '게시완료': ['b-photo', '📷 게시완료'],
     '게시종료': ['b-gray', '게시 종료'],
     '잔여석확정': ['b-purple', '잔여석 확정']
   };
@@ -15932,6 +16097,7 @@
     '낙첨': '낙첨',
     '반려': '반려',
     '게시중': '게시중',
+    '게시완료': '📷 게시완료 (게첨사진 등록)',
     '게시종료': '게시 종료 (7일 게시 후 협회 일괄 철거)',
     '잔여석확정': '잔여석 확정 (입고 대기)'
   };
@@ -15942,7 +16108,7 @@
 
   function timelineHTML(status) {
     var steps = ['접수', '시안 심사', '전산 추첨', '현수막 입고', '게시'];
-    var idxMap = { '시안심사중': 1, '행사심사중': 1, '정치심사중': 1, '반려': 1, '추첨대기': 2, '낙첨': 2, '입고대기': 3, '잔여석확정': 3, '미입고취소': 3, '미입금취소': 3, '강제취소': 3, '본인취소': 3, '부족당첨취소': 3, '접수취소': 1, '입고완료': 4, '게시중': 4, '게시종료': 5 };
+    var idxMap = { '시안심사중': 1, '행사심사중': 1, '정치심사중': 1, '반려': 1, '추첨대기': 2, '낙첨': 2, '입고대기': 3, '잔여석확정': 3, '미입고취소': 3, '미입금취소': 3, '강제취소': 3, '본인취소': 3, '부족당첨취소': 3, '접수취소': 1, '입고완료': 4, '게시중': 4, '게시완료': 4, '게시종료': 5 };
     var now = idxMap[status];
     if (now == null) now = 0;
     return '<div class="timeline">' + steps.map(function (s, i) {
@@ -15992,6 +16158,11 @@
   }
 
   function myAppRow(a, searchText, opts) {
+    /* r188 — 접수 건 표시 상태(모든 자리 게첨사진 → 게시중) · 자리별 게시완료 진행 배지 */
+    var effS = effectiveAppStatus(a);
+    var phPr = appSlotPhotoProgress(a);
+    var phBadge = (phPr.done && a.status !== '게시종료')
+      ? '<span class="badge b-photo" title="게첨사진이 등록된 자리 — 게시완료로 처리"><i></i>📷 게시완료 ' + phPr.done + '/' + phPr.total + '</span>' : '';
     /* 무작위 접수는 특정 게시대명 대신 '🎲 전체 무작위 접수'로 표기 (r131 M8) */
     var place = (a && a.randomMode)
       ? ('🎲 아무 자리나(자동 배정)' + (a.randomLabel ? ' — ' + a.randomLabel : ''))
@@ -16001,7 +16172,7 @@
       : '');
     return '<div class="mp-row-wrap"' + (searchText != null ? ' data-mprow="' + esc(searchText) + '"' : '') + '>' +
       '<button type="button" class="mp-row" data-mppick="' + esc(a.id) + '">' +
-      '<span class="mr-top"><b class="mr-no">' + esc(a.id) + (isWaitPending(a) ? ' <span class="no-tag">대기번호</span>' : '') + '</b>' + statusBadge(a.status) + eventBadgeHTML(a) +
+      '<span class="mr-top"><b class="mr-no">' + esc(a.id) + (isWaitPending(a) ? ' <span class="no-tag">대기번호</span>' : '') + '</b>' + statusBadge(effS) + eventBadgeHTML(a) + phBadge +
         (a.autoRepeat ? repeatBadgeHTML(a) : '') +
         installRowBadgeHTML(a) +
         (a.designatedOnly ? '<span class="badge b-purple"><i></i>위치지정</span>' : '') + '</span>' +
@@ -16023,7 +16194,7 @@
     return '<div class="mp-detail">' +
       '<button class="btn ghost sm mp-back" type="button" data-mpback="1">← 접수 목록으로</button>' +
       '<div class="panel">' +
-        '<div class="panel-head"><h3>' + IC.doc + ' ' + noLabelOf(a) + ' ' + esc(a.id) + '</h3>' + statusBadge(a.status) + eventBadgeHTML(a) + '</div>' +
+        '<div class="panel-head"><h3>' + IC.doc + ' ' + noLabelOf(a) + ' ' + esc(a.id) + '</h3>' + statusBadge(effectiveAppStatus(a)) + eventBadgeHTML(a) + '</div>' +
         myAppCard(a) +
         '<div class="summary" style="margin-top:14px"><dl>' +
           '<dt>' + noLabelOf(a) + '</dt><dd>' + appNoHTML(a) +
@@ -16052,7 +16223,7 @@
             ? ('🎲 아무 자리나(자동 배정) — ' + esc(a.randomLabel || ('전체 ' + (a.randomPool || []).length + '장')) + ' (' + qtyOf(a) + '매 추첨·위치 무관)')
             : esc(placeNamesTxt(prioOf(a, 1), 4) || '—')) + '</dd>' +
           '<dt>2·3지망</dt><dd>' + esc((a.designatedOnly ? '미적용 (위치지정)' : (placeNamesTxt(prioOf(a, 2), 3) || '미선택') + ' / ' + (placeNamesTxt(prioOf(a, 3), 3) || '미선택'))) + '</dd>' +
-          '<dt>배정 게시대</dt><dd>' + esc(aw.length ? awardsTxt(a, 6) : '추첨 전 — 신청 기준') + '</dd>' +
+          '<dt>배정 게시대</dt><dd>' + (aw.length ? awardPhotoStatusHTML(a) : '추첨 전 — 신청 기준') + '</dd>' +
           (a.eventApp ? '<dt>행사 우선접수</dt><dd>' + esc(a.eventName || '행사명 미입력') + ' · ' + esc(a.eventPeriod || '기간 미입력') +
             '<br>' + eventBadgeHTML(a) + ' <span class="sm">' + esc(eventStateOf(a).label) + '</span></dd>' : '') +
           feeRows +
@@ -16063,7 +16234,7 @@
         photoSectionHTML(a) +
         '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
           '<button class="btn sm" data-receipt="' + esc(a.id) + '" type="button">접수증 출력</button>' +
-          (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) >= 0
+          (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(effectiveAppStatus(a)) >= 0
             ? '<button class="btn sm primary" data-desig="' + esc(a.id) + '" type="button">게시지정서 출력</button>' : '') +
           '<button class="btn sm ghost" data-zoom="' + esc(a.id) + '" type="button">시안 확대</button>' +
           shortageActionsHTML(a) +
@@ -16077,6 +16248,7 @@
   function myAppCard(a) {
     var req = requestedPlacesOf(a);
     var aw = awardedPlacesOf(a);
+    var effStatus = effectiveAppStatus(a);   /* r188 — 모든 자리 게첨사진 → 게시중 */
     /* 무작위 접수는 특정 게시대명 대신 '🎲 전체 무작위 접수'로 표기 (r131 M8) */
     var place = a.randomMode
       ? ('🎲 아무 자리나(자동 배정) (' + qtyOf(a) + '매' + (a.randomLabel ? ' · ' + a.randomLabel : '') + ')')
@@ -16095,18 +16267,18 @@
     if (ev.on && ev.status === '심사중') extra += '<div class="callout info" style="margin-top:10px;margin-bottom:0">' + IC.info + '<div><b>행사 심사 중</b> — ' + esc(a.eventName || '행사') + ' (' + esc(a.eventPeriod || '') + ') · 협회에서 사유·증빙을 확인하고 있습니다. 승인되면 일반 추첨보다 먼저 배정됩니다.</div></div>';
     if (ev.on && ev.status === '승인') extra += '<div class="callout ok" style="margin-top:10px;margin-bottom:0">' + IC.check + '<div><b>행사 우선 승인</b> — ' + esc(a.eventName || '행사') + ' · 이번 추첨에서 <b>공문 다음 · 일반 접수보다 먼저</b> 배정됩니다.</div></div>';
     if (ev.on && ev.status === '미승인') extra += '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert + '<div><b>행사 우선접수 미승인 → 일반 추첨 전환</b> — 협회 심사에서 승인되지 않아 신청한 <b>1·2·3지망 그대로</b> 일반 추첨에 참여합니다.</div></div>';
-    if (a.status === '입고대기' || a.status === '잔여석확정') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert +
+    if ((a.status === '입고대기' || a.status === '잔여석확정') && effStatus !== '게시중') extra = '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert +
       '<div><b>현수막 입고 대기</b> — <b>' + esc(dueOf(a)) + '까지 본인 또는 대리인이</b> 협회 사무국(서산시 덕지천로 1, 2층)에 직접 실물을 입고해 주세요. (<b>택배·광고도매상 입고 금지</b>)' +
       (a.paid ? '' : ' 수수료 <b>' + won(feeFor(awardedOf(a) || qtyOf(a), a.days).total) + '</b>(' + (awardedOf(a) || qtyOf(a)) + '매)도 함께 입금해 주세요.') +
       ' 미입고 시 자동 취소(반려)됩니다.</div></div>';
-    if (a.status === '입고완료') extra = '<div class="callout ok" style="margin-top:10px;margin-bottom:0">' + IC.check + '<div><b>입고 완료 · 게시 대기</b> — ' + dfmt(a.start || ROUND.postStart) + ' 현장 게첨 후 게시가 시작됩니다.</div></div>';
+    if (a.status === '입고완료' && effStatus !== '게시중') extra = '<div class="callout ok" style="margin-top:10px;margin-bottom:0">' + IC.check + '<div><b>입고 완료 · 게시 대기</b> — ' + dfmt(a.start || ROUND.postStart) + ' 현장 게첨 후 게시가 시작됩니다.</div></div>';
     /* 부족 당첨 — 부족분 채우기·무페널티 취소 안내 (2026-12-04 김재봉 님 지시) */
     var shortN = shortageOf(a);
     if (shortN > 0) extra += '<div class="callout warn" style="margin-top:10px;margin-bottom:0">' + IC.alert +
       '<div><b>🏆 부족 당첨 — 신청 ' + qtyOf(a) + '매 중 ' + (awardedOf(a) || 0) + '매만 당첨 (' + shortN + '매 부족)</b><br>' +
       '남은 <b>' + shortN + '매</b>는 <b>⚡ 미배정 상시접수</b>에서 이어서 채울 수 있고, 채우지 않고 <b>지금 취소하면 페널티가 없습니다</b>. ' +
       '입고 마감(수 18:00)까지 취소하지 않고 미입고로 넘기면 기존과 같이 <b>미입고 취소 + 페널티</b>가 적용됩니다.</div></div>';
-    if (a.status === '게시중') extra = a.directInstall
+    if (effStatus === '게시중') extra = a.directInstall
       ? '<div class="callout ok" style="margin-top:10px;margin-bottom:0">' + IC.check + '<div><b>게시 중' + (a.remainRule ? ' (미배정 상시접수)' : ' (진행 중 주간 잔여석)') + '</b> — ' + esc(a.start) + ' ~ ' + end +
         ' · ' + (a.remainRule ? esc(remainInstallTxtOf(a)) : '설치·게첨은 접수자(광고사 또는 광고주)가 직접 진행한 건입니다.') + '</div></div>'
       : '<div class="callout ok" style="margin-top:10px;margin-bottom:0">' + IC.check + '<div>게시 중 — ' + esc(a.start) + ' ~ ' + end + ' · 기간이 끝나면 협회가 일괄 철거합니다.</div></div>';
@@ -16126,14 +16298,14 @@
       (a.start || ROUND.periodStart) + ' ~ ' + end + '</span><span>' + IC.grid + qtyOf(a) + '매 · ' + esc(rankSummaryTxt(a)) +
       (a.assignedTo ? ' / 배정 ' + awardedOf(a) + '매' : '') + '</span><span>' + IC.grid + (a.days || 7) + '일</span></div></div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
-      (a.designatedOnly ? '<span class="badge b-purple"><i></i>위치지정</span>' : '') + statusBadge(a.status) + eventBadgeHTML(a) + repeatBadgeHTML(a) + '</div></div>' +
+      (a.designatedOnly ? '<span class="badge b-purple"><i></i>위치지정</span>' : '') + statusBadge(effStatus) + eventBadgeHTML(a) + repeatBadgeHTML(a) + '</div></div>' +
       '<div style="font-size:12.5px;color:var(--muted)">' + esc(a.text) + '</div>' +
       rankListHTML(a) +
       (aw.length ? '<div class="hint-txt">배정 게시대 — ' + esc(awardsTxt(a, 4)) + '</div>' : '') + extra +
-      timelineHTML(a.status) +
+      timelineHTML(effStatus) +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
       '<button class="btn sm" data-receipt="' + a.id + '" type="button">접수증 보기</button>' +
-      (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(a.status) >= 0
+      (['입고대기', '입고완료', '게시중', '잔여석확정'].indexOf(effStatus) >= 0
         ? '<button class="btn sm primary" data-desig="' + a.id + '" type="button">게시 지정서 출력</button>' : '') +
       (a.status === '낙첨' ? '<button class="btn sm primary" data-goto="remain" type="button">잔여석 접수</button>' : '') +
       (a.autoRepeat ? '<button class="btn sm ghost" data-repeatoff="' + a.id + '" type="button">🔁 반복접수 해제</button>' : '') +
@@ -21673,16 +21845,21 @@
       /* r178 — 입고완료인데 자리별 미입고가 있으면 왼쪽 목록 배지를 「부분입고 · N매 미입고」로 */
       var missN = locMissingN(a);
       var partial = a.delivered && missN > 0;
-      var deliv = partial ? ('부분입고 · ' + missN + '매 미입고') : (a.delivered ? '입고' : (rows.length ? '미입고' : '—'));
-      var tagCls = partial ? 'tag partial' : (a.delivered ? 'tag' : 'tag broken');
+      /* r188 — 게시위치 주차의 각 자리에 게첨사진이 있으면 게시완료(모든 자리면 목록 배지도 📷 게시완료) */
+      var locWk0 = locWeekStart(), phDoneN = 0;
+      rows.forEach(function (r) { if (hasPhotoForSlot(locWk0, r.pid, r.slot)) phDoneN += 1; });
+      var allPhoto = rows.length > 0 && phDoneN >= rows.length && a.status !== '게시종료';
+      var deliv = allPhoto ? '📷 게시완료' : (partial ? ('부분입고 · ' + missN + '매 미입고') : (a.delivered ? '입고' : (rows.length ? '미입고' : '—')));
+      var tagCls = allPhoto ? 'tag photo-done' : (partial ? 'tag partial' : (a.delivered ? 'tag' : 'tag broken'));
       var prep = a.locPrep ? ' · <b style="color:#2f6b3d">사전준비 완료</b>' : '';
       var retLb = a.returnRequested === true ? ' · <b class="li-ret">📦 회수요청</b>' : '';
       var missTxt = partial ? ' · <b class="li-miss">⚠️ ' + esc(locMissingPlaceTxt(a)) + '</b>' : '';
+      var photoTxt = phDoneN ? ' · <b class="li-photo">📷 게시완료 ' + phDoneN + '/' + rows.length + '</b>' : '';
       return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (partial ? ' is-partial' : '') + (a.returnRequested === true ? ' is-ret' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '" data-locmissingn="' + missN + '">' +
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="' + tagCls + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +
-        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + prep + retLb + missTxt + '</span>' +
+        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + photoTxt + prep + retLb + missTxt + '</span>' +
         '</button>';
     }).join('') : '<div class="empty">' + (ui.locMissOnly ? '미입고 · 부분입고 건이 없습니다.' : '조건에 맞는 배정·접수 건이 없습니다.') + '</div>';
     renderLocDetail();
@@ -21694,6 +21871,7 @@
     db.apps.forEach(function (x) { if (x.id === ui.locSel) a = x; });
     if (!a) { $('#locDetail').innerHTML = '<div class="empty">왼쪽 목록에서 업체를 선택해 주세요.</div>'; return; }
     var rows = locRowsOf(a);
+    var wkLoc = locWeekStart();
     var assigned = awardedPlacesOf(a).length > 0;
     /* r178 — 자리별 미입고(부분입고) 요약 */
     var missKeys = a.delivered ? locMissingKeysOf(a) : [];
@@ -21703,7 +21881,7 @@
     var retOn = (a.returnRequested === true);
     var retHead = retOn ? ' · <b class="loc-ret-head">📦 회수 요청</b>' : '';
     var head = '<div class="loc-detail-head"><div><b>' + esc(a.company) + ' · ' + esc(a.text || '') + ' 의 설치코스</b>' +
-      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
+      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(effectiveAppStatus(a, wkLoc) || a.status) + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
@@ -21725,8 +21903,13 @@
         var row5 = ((i + 1) % 5 === 0);
         var slotKey = locSlotKeyOf(r);
         var isMiss = a.delivered && missKeys.indexOf(slotKey) >= 0;
+        /* r188 — 이 자리(게시대·동)에 게첨사진이 1장 이상 있으면 입고대기 대신 '📷 게시완료' */
+        var phDone = a.status !== '게시종료' && hasPhotoForSlot(wkLoc, r.pid, r.slot);
         var dlvTd;
-        if (a.delivered) {
+        if (phDone) {
+          dlvTd = '<span class="badge b-photo loc-photo-badge" data-locphoto="' + esc(a.id + '|' + slotKey) + '" title="' + esc(locPlaceTxt(r)) + ' 자리에 게첨사진이 등록되어 게시완료로 처리된 자리"><i></i>📷 게시완료</span>' +
+            (a.delivered ? ' <button class="btn xs loc-miss-btn' + (isMiss ? ' on' : '') + '" type="button" data-locmissing="' + esc(a.id + '|' + slotKey) + '" title="' + esc(locPlaceTxt(r)) + ' 자리 현수막이 덜 들어왔을 때 표시" aria-pressed="' + (isMiss ? 'true' : 'false') + '">' + (isMiss ? '⚠️ 미입고(부족)' : '⚠️ 미입고') + '</button>' : '');
+        } else if (a.delivered) {
           if (isMiss) {
             dlvTd = '<button class="btn xs loc-miss-btn on" type="button" data-locmissing="' + esc(a.id + '|' + slotKey) + '" title="' + esc(locPlaceTxt(r)) + ' 자리 현수막이 덜 들어왔습니다 — 누르면 미입고 해제" aria-pressed="true">⚠️ 미입고(부족)</button>';
           } else {
@@ -21736,7 +21919,7 @@
         } else {
           dlvTd = '<button class="btn sm primary" type="button" data-locdeliver="' + esc(a.id) + '">📦 입고확인</button>';
         }
-        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + (isMiss ? ' loc-row-missing' : '') + '">' +
+        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + (isMiss ? ' loc-row-missing' : '') + (phDone ? ' loc-row-photo' : '') + '">' +
           '<td class="mono"><button type="button" class="loc-rowtoggle" data-locaddrrow="' + i + '" title="이 행의 주소·위치설명 보기/숨기기" aria-label="주소 보기">' +
             (rowOn ? '▾' : '▸') + '</button> ' + (i + 1) + '</td>' +
           '<td><span class="loc-day-tag">' + esc(r.day) + '</span></td>' +
@@ -24003,6 +24186,8 @@
         if (pm && pm.k === 'pending') pendItems += 1;
         /* r182 — 묶음 경계 집계 대상을 표시해 둔다: 협회설치(입고 전 포함) 행만 — 직접설치 행은 빠진다 */
         var woAssoc = !!(pa && pm && pm.k !== 'direct');
+        /* r188 — 이 자리(게시대·동)에 게첨사진이 있으면 '게시 할 현수막' 앞에 📷 게시완료 태그 (게시종료 주차 제외) */
+        var phDone = !!(pa && effectiveSlotStatus(pa, { pid: p.id, slot: code }, wkS) === PHOTO_DONE_STATUS);
         var pmTag = !pm ? '' : (pm.k === 'direct' ? '<span class="wo-inst">직접설치</span>'
           : (pm.k === 'pending' ? '<span class="wo-inst pend">입고시 협회</span>' : ''));
         /* r185 (2026-12-28 김재봉 님 지시) — 업체명·광고내용이 길어도 두 줄로 줄바꿈되지 않게 한 줄 말줄임(…) 처리.
@@ -24024,17 +24209,17 @@
             '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
         /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
         var missPs = !!(pa && woMissingAt(pa, p.id, code));
-        var psCls = (pa ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '');
+        var psCls = (pa ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '') + (phDone ? ' wo-photo-cell' : '');
         /* r185 — 게시 할 현수막 칸(광고내용·업체)도 한 줄 말줄임 + 전체 원문 title */
         var psTxt = pa ? (pa.text || '') : '';
         var psAdv = pa ? advOfApp(pa) : null;
         var psNmTxt = psAdv ? (psAdv.name || '') : '';
-        var psTagTxt = !pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : ''));
+        var psTagTxt = (phDone ? '📷 게시완료 ' : '') + (!pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : '')));
         var psTitle = pa ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         rows.push({ dong: codeLetter, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
-          assoc: woAssoc, cont: !!ct, ret: rmReq, miss: missPs, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
+          assoc: woAssoc, cont: !!ct, ret: rmReq, miss: missPs, photo: phDone, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
-          '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psTitle) + '"' : '') + '>' + (pa ? pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psTitle) + '"' : '') + '>' + (pa ? (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psNmTxt) + '"' : '') + '>' + (pa ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
           '</tr>' });
       });
@@ -24061,13 +24246,13 @@
     /* 게시동(A동·B동·C동…)이 바뀌는 줄에 굵은 구분선 — 화면·인쇄 모두 적용 (김재봉 님 지시 2026-11-22) */
     rows.forEach(function (r, i) {
       var lastOfDong = (i === rows.length - 1) || (rows[i + 1].dong !== r.dong) || (rows[i + 1].pid !== r.pid);
-      var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '');
+      var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '') + (r.photo ? ' wo-row-photo' : '');
       cls = cls.trim();
       body += r.html.replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
         ' data-wo-day="' + r.day + '"' + (r.assoc ? ' data-wo-assoc="1"' : '') +
         (lastOfDong ? ' data-dong-end="1"' : '') + (r.marks ? ' data-bundle-end="1"' : '') + (r.cont ? ' data-cont="1"' : '') +
         (r.ret ? ' data-wo-ret="1"' : '') +
-        (r.miss ? ' data-wo-miss="1"' : '') + '>');
+        (r.miss ? ' data-wo-miss="1"' : '') + (r.photo ? ' data-wo-photo="1"' : '') + '>');
       (r.marks || []).forEach(function (mk) {
         body += woBundleMarkHTML(mk);
       });
@@ -28628,6 +28813,7 @@
     if (!row || !row.state || typeof row.state !== 'object' || !Array.isArray(row.state.apps)) return false;
     var keepSession = db ? db.session : sbLocalSession();
     db = row.state;
+    try { photoSlotCacheClear(); } catch (ePC) { }
     if (!db.placements) db.placements = [];
     if (db.roundStart && /^\d{4}-\d{2}-\d{2}$/.test(String(db.roundStart))) {
       try { setRoundStart(weekStartOf(db.roundStart)); } catch (e0) { }
@@ -29162,6 +29348,14 @@
     },
     photoAdd: function (o) { var ph = addPhotoRecord(o || {}); renderPhotoPanel(); return photoMeta(ph); },
     photoAddRaw: function (o) { return photoMeta(addPhotoRecord(o || {})); },
+    /* r188 — 게첨사진 게시완료 판정 검증용 훅 */
+    photoSlotDone: function (week, pid, slot) { return hasPhotoForSlot(week, pid, slot); },
+    photoSlotProgress: function (id, week) { var a = findApp(id); return a ? appSlotPhotoProgress(a, week) : null; },
+    effectiveSlot: function (appId, pid, slot, week) { var a = findApp(appId); return a ? effectiveSlotStatus(a, { pid: pid, slot: slot }, week) : null; },
+    effectiveApp: function (id, week) { var a = findApp(id); return a ? effectiveAppStatus(a, week) : null; },
+    photoReconcile: function (week) { return photoReconcileAppStatus(week); },
+    photoPick: function (pid, dong) { ui.photoPid = pid; ui.photoDong = dong == null ? '' : String(dong); renderPhotoPanel(); return { pid: ui.photoPid, dong: ui.photoDong }; },
+    photoBoardProgress: function (pid, week) { return photoSlotProgressOfBoard(pid, week); },
     /* 게첨사진 보관기간 3개월(90일) — r162: 삭제하지 않고 회원 노출만 제한(보관함 행) · 검증용 훅 */
     photoRetainDays: function () { return PHOTO_RETAIN_DAYS; },
     photoQuality: function () { return { maxSide: PHOTO_MAX_SIDE, quality: PHOTO_QUALITY, maxBytes: PHOTO_MAX_BYTES, steps: PHOTO_QUALITY_STEPS.slice() }; },
@@ -29948,7 +30142,7 @@
       var p = boardById(pid);
       return slotCodeListOf(p).map(function (c) { var s = slotStateOf(p, c); return { code: c, k: s.k, off: !!s.off, rivals: s.rivals || 0 }; });
     },
-    slotGrid: function (pid) { return slotGridHTML(boardById(pid)); },
+    slotGrid: function (pid, week) { return slotGridHTML(boardById(pid), week); },
     slotPicker: function (pid, n) { return slotPickerHTML(boardById(pid), n || 1); },
     pickSlotsHTML: function () { return String($('#pickSlots') ? $('#pickSlots').innerHTML : $('#pickSlots').innerHTML); },
     setSlot: function (pid, code) { return setSlot(pid, code || '', 1); },

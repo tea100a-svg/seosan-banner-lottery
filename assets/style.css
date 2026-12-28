@@ -3733,3 +3733,34 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
 .loc-ret-head{color:#5b21b6;font-weight:900}
 .loc-item.is-ret{border-left:4px solid #7c3aed}
 .loc-item .li-sub b.li-ret{color:#5b21b6;font-weight:900}
+
+/* ══════════════════════════════════════════════════════════════════════
+   r188 — 게첨사진이 올라온 게시대·자리는 '📷 게시완료' (2026-12-28)
+   ══════════════════════════════════════════════════════════════════════ */
+.b-photo{background:#ccfbf1;color:#0f766e}
+.badge.b-photo{background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4}
+.badge.b-photo i{background:#0f766e}
+.tag.photo-done{background:#ccfbf1;color:#0f766e;border:1px solid #5eead4;font-weight:800}
+.xl-lg.photo{background:#ccfbf1;color:#0f766e;border-color:#5eead4}
+.xl-tbl td.xl-slot.photo{background:#ccfbf1}
+.xl-tbl td.xl-slot.photo .xl-txt{color:#0f766e;font-weight:800}
+.xl-tbl td.xl-slot.photo .xl-sub{color:#115e59}
+.xl-4w-tbl td.st-photo{background:#ccfbf1;color:#0f766e;font-weight:700}
+.pd-tag.photo{background:#ccfbf1;color:#0f766e}
+.sm-c.photo{background:#ccfbf1;border-color:#5eead4;color:#0f766e}
+.sm-c.photo b{color:#0f766e}
+.sm-legend i.photo{background:#ccfbf1;border-color:#5eead4}
+.award-status-list{display:flex;flex-direction:column;gap:4px}
+.award-status-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.loc-item .li-sub b.li-photo{color:#0f766e;font-weight:900}
+.loc-table tr.loc-row-photo td{background:#f0fdfa}
+.loc-table tr.loc-row-photo td.loc-place b{color:#0f766e}
+.loc-photo-badge{white-space:nowrap}
+.pfc-badge.ok[data-pfcstatus="done"]{background:#ccfbf1;color:#0f766e}
+#woTable tbody tr.wo-row-photo > td.wo-slot{box-shadow:inset 3px 0 0 #14b8a6}
+#woTable tbody tr td.wo-photo-cell .wo-photo-tag{display:inline-block;margin-right:4px;padding:0 5px;border:1px solid #0f766e;border-radius:4px;
+  background:#ccfbf1;color:#0f766e;font-size:10px;font-weight:900;white-space:nowrap}
+@media print{
+  body.print-wo #woTable tbody tr td.wo-photo-cell .wo-photo-tag{color:#0f766e !important;border-color:#0f766e !important;background:#ccfbf1 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-loc .loc-photo-badge{background:#ccfbf1 !important;color:#0f766e !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
