@@ -81,3 +81,13 @@ function effectiveAppStatus(app, week) {             /* 접수 건 표시 상태
 - 코드 변경만 배포했고 라이브 `lottery_state` 데이터는 변경하지 않았습니다(검증도 읽기 전용 · 비GET 차단).
 - 캐시 버스터 `20261228r188` (33개 html · 97곳).
 - 문서: 이 파일 · `README.md` r188 절 · `verify_r188.py` · `verify_live_r188.py`.
+
+## 5) 검증 결과
+
+- 로컬: `python3 verify_r188.py` — **49/49 PASS** (`evidence/r188/r188_local_verify.log`)
+- 라이브: `python3 verify_live_r188.py` — **23/23 PASS** (`evidence/r188/r188_live_verify.log`)
+  — board-schedule 2026-12-21 📷 게시완료 408칸(4주 408칸) · status 2026-12-21 카드 태그 67개·P01 격자 20칸 ·
+  admin-loc G-2026-W50-01 24행 전부·G-2026-W50-03 사진 4자리만 · admin-photos P01 A동 5/5 ·
+  mypage G-2026-W50-07 10행 중 8개 · admin-docs 2026-12-21 407행(2026-12-14 0행) · 기본 2026-12-28 580줄·2320칸 ·
+  콘솔 오류 0 · 공용 DB v316 해시 그대로.
+- 증적 스크린샷: `evidence/r188/` (`local_*` · `live_*`).

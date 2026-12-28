@@ -162,9 +162,11 @@ def main():
         pg.evaluate("SEOSAN_VERIFY.statusWeekSet('2026-12-21')")
         pg.wait_for_timeout(800)
         st = pg.evaluate("""() => {
-            const stt = SEOSAN_VERIFY.state(); let expBoards = 0;
-            stt.placements.forEach(p => { if (SEOSAN_VERIFY.photoBoardProgress(p.id, '2026-12-21').done > 0) expBoards += 1; });
-            return {tags: document.querySelectorAll('.tag.photo-done').length, expBoards: expBoards,
+            const stt = SEOSAN_VERIFY.state(), done = {};
+            stt.apps.filter(a => a.start === '2026-12-21' && ['입고대기','입고완료','게시중','잔여석확정'].indexOf(a.status) >= 0).forEach(a => {
+              (a.assignedPlaces || []).forEach(pl => { if (SEOSAN_VERIFY.photoSlotDone('2026-12-21', pl.pid, pl.slot || '')) done[pl.pid] = 1; });
+            });
+            return {tags: document.querySelectorAll('.tag.photo-done').length, expBoards: Object.keys(done).length,
               first: Array.from(document.querySelectorAll('.tag.photo-done')).slice(0, 2).map(x => x.innerText.replace(/\\s+/g, ' '))};
         }""")
         chk('라이브 status.html 2026-12-21 — 게시대 카드 📷 게시완료 태그 %d개 (기대 %d개)' % (st['tags'], st['expBoards']),

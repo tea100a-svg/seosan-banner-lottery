@@ -875,4 +875,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **검증 훅** — `photoSlotDone(week, pid, slot)` · `photoSlotProgress(id, week)` · `effectiveSlot(appId, pid, slot, week)` · `effectiveApp(id, week)` · `photoReconcile(week)` · `photoPick(pid, dong)` · `photoBoardProgress(pid, week)`.
 6. **캐시 버스터** `20261228r188` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 검증).
 
-검증: `python3 verify_r188.py` 로컬 PASS_COUNT_PLACEHOLDER · `python3 verify_live_r188.py` 라이브 LIVE_COUNT_PLACEHOLDER — `docs/releases-r188.md` 참고.
+검증: `python3 verify_r188.py` 로컬 **49/49 PASS** · `python3 verify_live_r188.py` 라이브 **23/23 PASS** — `docs/releases-r188.md` 참고.
