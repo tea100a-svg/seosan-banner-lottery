@@ -23952,19 +23952,31 @@
         var woAssoc = !!(pa && pm && pm.k !== 'direct');
         var pmTag = !pm ? '' : (pm.k === 'direct' ? '<span class="wo-inst">직접설치</span>'
           : (pm.k === 'pending' ? '<span class="wo-inst pend">입고시 협회</span>' : ''));
+        /* r185 (2026-12-28 김재봉 님 지시) — 업체명·광고내용이 길어도 두 줄로 줄바꿈되지 않게 한 줄 말줄임(…) 처리.
+           · 표는 table-layout:fixed + colgroup 폭, 셀(.wo-cell)은 white-space:nowrap;overflow:hidden;text-overflow:ellipsis (style.css)
+           · 마우스 호버 시 전체 원문을 볼 수 있게 title 에 배지 + 원문을 넣는다 */
+        var rmTxt = ct ? ((ct.app && ct.app.text) || '') : (ra ? (ra.text || '') : '');
+        var rmAdv = advOfApp(ct ? ct.app : ra);
+        var rmNmTxt = rmAdv ? (rmAdv.name || '') : '';
         var rmCells = ct
-          ? '<td class="wo-cell wo-cont-cell"><span class="wo-cont-badge">🔁 이어 게시</span> <span class="wo-cont-t">' + esc((ct.app && ct.app.text) || '') + '</span></td>' +
-            '<td class="wo-cell wo-cont-cell"><span class="co wo-cont-t">' + esc(advOfApp(ct.app).name) + '</span></td>'
-          : '<td class="wo-cell' + (ra ? '' : ' blank') + '">' + (ra ? esc(ra.text) : '') + '</td>' +
-            '<td class="wo-cell' + (ra ? '' : ' blank') + '">' + (ra ? '<span class="co">' + esc(advOfApp(ra).name) + '</span>' : '') + '</td>';
+          ? '<td class="wo-cell wo-cont-cell" title="' + esc('🔁 이어 게시 ' + rmTxt) + '"><span class="wo-cont-badge">🔁 이어 게시</span> <span class="wo-cont-t">' + esc(rmTxt) + '</span></td>' +
+            '<td class="wo-cell wo-cont-cell" title="' + esc(rmNmTxt) + '"><span class="co wo-cont-t">' + esc(rmNmTxt) + '</span></td>'
+          : '<td class="wo-cell' + (ra ? '' : ' blank') + '"' + (ra ? ' title="' + esc(rmTxt) + '"' : '') + '>' + (ra ? esc(rmTxt) : '') + '</td>' +
+            '<td class="wo-cell' + (ra ? '' : ' blank') + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
         /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
         var missPs = !!(pa && woMissingAt(pa, p.id, code));
         var psCls = (pa ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '');
+        /* r185 — 게시 할 현수막 칸(광고내용·업체)도 한 줄 말줄임 + 전체 원문 title */
+        var psTxt = pa ? (pa.text || '') : '';
+        var psAdv = pa ? advOfApp(pa) : null;
+        var psNmTxt = psAdv ? (psAdv.name || '') : '';
+        var psTagTxt = !pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : ''));
+        var psTitle = pa ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         rows.push({ dong: codeLetter, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
           assoc: woAssoc, cont: !!ct, miss: missPs, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
-          '<td class="wo-cell' + psCls + '">' + (pa ? pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(pa.text) : '') + '</td>' +
-          '<td class="wo-cell' + psCls + '">' + (pa ? '<span class="co">' + esc(advOfApp(pa).name) + '</span>' : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psTitle) + '"' : '') + '>' + (pa ? pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psNmTxt) + '"' : '') + '>' + (pa ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
           '</tr>' });
       });
     });
@@ -24012,8 +24024,12 @@
       ((directItems || pendItems)
         ? '<div class="wo-inst-legend">· 설치 구분 : <span class="wo-inst">직접설치</span> = 접수자(광고사)가 직접 게첨 — 협회 설치 아님 · <span class="wo-inst pend">입고시 협회</span> = 수요일 18:00까지 입고하면 협회가 설치</div>' : '') +
       woInstallSumHTML(d);
-    $('#woTable').innerHTML = '<table><thead>' +
-      '<tr><th rowspan="2" style="width:132px;text-align:center">게시대 · 단</th>' +
+    /* r185 — 표를 table-layout:fixed + colgroup 폭(게시대·단 156px · 업체 120px · 광고내용 나머지 균등)으로 고정해
+       업체명·광고내용 칸이 한 줄 말줄임(…)으로 잘리게 한다 (화면·인쇄 공통) */
+    $('#woTable').innerHTML = '<table class="wo-main-tbl"><colgroup>' +
+      '<col class="wo-c-slot"><col class="wo-c-ad"><col class="wo-c-firm"><col class="wo-c-ad"><col class="wo-c-firm"></colgroup>' +
+      '<thead>' +
+      '<tr><th rowspan="2" class="wo-th-slot" style="width:156px;text-align:center">게시대 · 단</th>' +
       '<th colspan="2" class="wo-h-rm">회수 할 현수막</th><th colspan="2" class="wo-h-ps">게시 할 현수막</th></tr>' +
       '<tr><th class="wo-sub-rm">광고내용</th><th class="wo-sub-rm" style="width:120px">업체</th>' +
       '<th class="wo-sub-ps">광고내용</th><th class="wo-sub-ps" style="width:120px">업체</th></tr>' +
