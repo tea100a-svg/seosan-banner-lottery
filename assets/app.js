@@ -21675,12 +21675,13 @@
       var deliv = partial ? ('부분입고 · ' + missN + '매 미입고') : (a.delivered ? '입고' : (rows.length ? '미입고' : '—'));
       var tagCls = partial ? 'tag partial' : (a.delivered ? 'tag' : 'tag broken');
       var prep = a.locPrep ? ' · <b style="color:#2f6b3d">사전준비 완료</b>' : '';
+      var retLb = a.returnRequested === true ? ' · <b class="li-ret">📦 회수요청</b>' : '';
       var missTxt = partial ? ' · <b class="li-miss">⚠️ ' + esc(locMissingPlaceTxt(a)) + '</b>' : '';
-      return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (partial ? ' is-partial' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '" data-locmissingn="' + missN + '">' +
+      return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (partial ? ' is-partial' : '') + (a.returnRequested === true ? ' is-ret' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '" data-locmissingn="' + missN + '">' +
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="' + tagCls + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +
-        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + prep + missTxt + '</span>' +
+        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + prep + retLb + missTxt + '</span>' +
         '</button>';
     }).join('') : '<div class="empty">' + (ui.locMissOnly ? '미입고 · 부분입고 건이 없습니다.' : '조건에 맞는 배정·접수 건이 없습니다.') + '</div>';
     renderLocDetail();
@@ -21697,12 +21698,16 @@
     var missKeys = a.delivered ? locMissingKeysOf(a) : [];
     var missN = locMissingN(a);
     var missHead = missN ? ' · <b class="loc-miss-head">⚠️ 미입고 ' + missN + '매</b>' : '';
+    /* r186 — 회수 요청(returnRequested) 표시 · 토글 버튼 (admin-loc 상세 → 작업지시서 회수 칸 강조) */
+    var retOn = (a.returnRequested === true);
+    var retHead = retOn ? ' · <b class="loc-ret-head">📦 회수 요청</b>' : '';
     var head = '<div class="loc-detail-head"><div><b>' + esc(a.company) + ' · ' + esc(a.text || '') + ' 의 설치코스</b>' +
-      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + missHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
+      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(a.status) + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
         '<button class="btn sm ghost" data-locprep="' + esc(a.id) + '" type="button">' + (a.locPrep ? '사전준비 완료 취소' : '게첨 사전준비 완료') + '</button>' +
+        '<button class="btn sm loc-ret-btn' + (retOn ? ' on' : '') + '" data-locreturn="' + esc(a.id) + '" type="button" aria-pressed="' + (retOn ? 'true' : 'false') + '" title="회수 요청 — 누르면 작업지시서의 회수 할 현수막 칸이 짙은 보라 굵은 글씨 + 📦 회수요청 태그로 강조됩니다(다시 누르면 해제)">' + (retOn ? '📦 회수 요청 해제' : '📦 회수 요청') + '</button>' +
         '<button class="btn sm dark" data-locprint="' + esc(a.id) + '" type="button">인쇄(A4)</button>' +
       '</div></div>';
     /* r173 — 설치코스 표: 게시대·동·단을 공백 없이 붙인 '게시장소'(잠홍삼거리B3 · 세무서사거리D1 · 국립농산물품질관리원5단) 한 칸으로.
@@ -21814,6 +21819,27 @@
     try { renderAdmin(); } catch (e) { }
     toast(a.company + ' — ' + slotLabel + ' 자리를 ' + (on ? '미입고(부족)로 표시했습니다. 입고 매수에서 1매 뺐습니다.' : '미입고 표시를 해제했습니다. 입고 매수에 다시 넣었습니다.'));
     return on;
+  }
+  /* r186 (2026-12-28 김재봉 님 지시 "광고 매니아 서산 포도 현수막 회수 요청. 회수 요청한 현수막은 작업 지시서에서 글씨 강조 부탁해.") —
+     회수 요청(a.returnRequested) 토글 — 게시위치(admin-loc) 상세의 「📦 회수 요청」 버튼.
+     · a.returnRequested = true 이면 작업지시서(admin-docs) '회수 할 현수막' 두 칸(광고내용·업체)이 짙은 보라 굵은 글씨 + 📦 회수요청 태그로 강조된다.
+     · 다시 누르면 해제(필드를 지운다 — 저장(save)으로 공용 DB 에도 함께 반영).
+     · admin-loc 화면 권한(canSeePage('loc') · 마스터는 항상)이 있으면 현장·사무실 누구나 체크 가능 */
+  function toggleReturnRequested(appId, on) {
+    var a = findApp(appId);
+    if (!a) return null;
+    if (!canSeePage('loc')) {
+      toast('권한 필요 — 회수 요청 표시는 게시위치 화면 권한이 있는 사용자만 처리할 수 있습니다. 현재: ' + accessRoleLabel(), true);
+      return null;
+    }
+    var next = (on === undefined) ? !(a.returnRequested === true) : !!on;
+    if (next) a.returnRequested = true; else delete a.returnRequested;
+    audit('회수', a.id + ' ' + a.company + ' 회수 요청 ' + (next ? '표시' : '해제'));
+    save(); renderLoc();
+    try { renderAdmin(); } catch (e) { }
+    try { if (typeof renderWorkOrder === 'function') renderWorkOrder(); } catch (e2) { }
+    toast(a.company + ' — ' + (next ? '📦 회수 요청으로 표시했습니다. 작업지시서 회수 칸에 강조됩니다.' : '📦 회수 요청 표시를 해제했습니다.'));
+    return next;
   }
   /* 인쇄(A4 세로) — 게시위치 설치코스만 종이로 */
   function printLoc(id) {
@@ -23958,11 +23984,17 @@
         var rmTxt = ct ? ((ct.app && ct.app.text) || '') : (ra ? (ra.text || '') : '');
         var rmAdv = advOfApp(ct ? ct.app : ra);
         var rmNmTxt = rmAdv ? (rmAdv.name || '') : '';
+        /* r186 (2026-12-28 김재봉 님 지시 "광고 매니아 서산 포도 현수막 회수 요청. 회수 요청한 현수막은 작업 지시서에서 글씨 강조 부탁해.") —
+           회수 요청된 현수막(a.returnRequested === true)은 '회수 할 현수막' 두 칸(광고내용·업체)을 짙은 보라 굵은 글씨 + 📦 회수요청 태그로 강조한다 (화면·인쇄 공통).
+           · r185 한 줄 말줄임(nowrap/ellipsis)과 title 전체 원문(배지 + 원문)은 그대로 유지한다 */
+        var rmReq = !!(ra && ra.returnRequested === true);
+        var rmRetCls = rmReq ? ' wo-ret-cell' : '';
+        var rmReqTag = rmReq ? '<span class="wo-ret-tag">📦 회수요청</span>' : '';
         var rmCells = ct
           ? '<td class="wo-cell wo-cont-cell" title="' + esc('🔁 이어 게시 ' + rmTxt) + '"><span class="wo-cont-badge">🔁 이어 게시</span> <span class="wo-cont-t">' + esc(rmTxt) + '</span></td>' +
             '<td class="wo-cell wo-cont-cell" title="' + esc(rmNmTxt) + '"><span class="co wo-cont-t">' + esc(rmNmTxt) + '</span></td>'
-          : '<td class="wo-cell' + (ra ? '' : ' blank') + '"' + (ra ? ' title="' + esc(rmTxt) + '"' : '') + '>' + (ra ? esc(rmTxt) : '') + '</td>' +
-            '<td class="wo-cell' + (ra ? '' : ' blank') + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
+          : '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc((rmReq ? '📦 회수요청 ' : '') + rmTxt) + '"' : '') + '>' + (ra ? rmReqTag + esc(rmTxt) : '') + '</td>' +
+            '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
         /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
         var missPs = !!(pa && woMissingAt(pa, p.id, code));
         var psCls = (pa ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '');
@@ -23973,7 +24005,7 @@
         var psTagTxt = !pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : ''));
         var psTitle = pa ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         rows.push({ dong: codeLetter, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
-          assoc: woAssoc, cont: !!ct, miss: missPs, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
+          assoc: woAssoc, cont: !!ct, ret: rmReq, miss: missPs, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
           '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psTitle) + '"' : '') + '>' + (pa ? pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psNmTxt) + '"' : '') + '>' + (pa ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
@@ -24002,11 +24034,12 @@
     /* 게시동(A동·B동·C동…)이 바뀌는 줄에 굵은 구분선 — 화면·인쇄 모두 적용 (김재봉 님 지시 2026-11-22) */
     rows.forEach(function (r, i) {
       var lastOfDong = (i === rows.length - 1) || (rows[i + 1].dong !== r.dong) || (rows[i + 1].pid !== r.pid);
-      var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '');
+      var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '');
       cls = cls.trim();
       body += r.html.replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
         ' data-wo-day="' + r.day + '"' + (r.assoc ? ' data-wo-assoc="1"' : '') +
         (lastOfDong ? ' data-dong-end="1"' : '') + (r.marks ? ' data-bundle-end="1"' : '') + (r.cont ? ' data-cont="1"' : '') +
+        (r.ret ? ' data-wo-ret="1"' : '') +
         (r.miss ? ' data-wo-miss="1"' : '') + '>');
       (r.marks || []).forEach(function (mk) {
         body += woBundleMarkHTML(mk);
@@ -26572,7 +26605,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -27215,6 +27248,7 @@
       else setLocPrep(lpEl.getAttribute('data-locprep'));
       return;
     }
+    if (el.hasAttribute('data-locreturn')) { toggleReturnRequested(el.getAttribute('data-locreturn')); return; }
     if (el.hasAttribute('data-locprint')) { printLoc(el.getAttribute('data-locprint')); return; }
     if (el.hasAttribute('data-licopen')) {
       var lo = findApp(el.getAttribute('data-licopen'));
@@ -29669,6 +29703,9 @@
     woDongRank: function (name, letter) { return woDongRank(name, letter); },
     woBoardRank: function (pid) { return woBoardRankOf(boardById(pid)); },
     woMissingAt: function (appId, pid, code) { return woMissingAt(findApp(appId), pid, code); },
+    /* r186 — 회수 요청(returnRequested) 검증용 */
+    returnRequestedOf: function (id) { var a = findApp(id); return !!(a && a.returnRequested === true); },
+    toggleReturn: function (id, on) { return toggleReturnRequested(id, on); },
     woPrint: printWorkOrder,
     placements: function () { return db.placements.slice(); },
     /* 설치 구분·마이페이지 추첨 결과 폴더 검증용 (2026-12-02) */

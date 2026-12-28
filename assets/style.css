@@ -3704,3 +3704,32 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-wo #woTable col.wo-c-firm{width:120px}
   body.print-wo #woTable table.wo-main-tbl td.wo-cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r186 (2026-12-28) — 작업지시서(admin-docs.html) 회수 요청 현수막 강조
+   · 김재봉 님 지시 "광고 매니아 서산 포도 현수막 회수 요청. 회수 요청한 현수막은 작업 지시서에서 글씨 강조 부탁해."
+   · a.returnRequested === true 인 회수(철거) 건의 '회수 할 현수막' 두 칸(광고내용·업체)에
+     짙은 보라 글씨 #5b21b6 · 굵게(800) · 연한 보라 배경 #f3e8ff · 📦 회수요청 태그
+     (이어 게시 파랑 #1d4ed8 · 미입고 빨강 #dc2626 과 구별되는 색)
+   · 화면과 인쇄(@media print · body.print-wo) 공통 · r185 한 줄 말줄임(nowrap/ellipsis)과 title 유지
+   · 관리 화면 — 게시위치(admin-loc) 상세의 「📦 회수 요청」 토글 버튼(.loc-ret-btn) · 목록 배지(.li-ret)
+   ══════════════════════════════════════════════════════════════════════ */
+#woTable tbody tr td.wo-ret-cell{background:#f3e8ff !important;color:#5b21b6 !important;font-weight:800 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr td.wo-ret-cell .co{color:#5b21b6 !important;font-weight:800 !important}
+#woTable tbody tr td.wo-ret-cell .wo-ret-tag{display:inline-block;margin-right:4px;padding:0 5px;border:1px solid #7c3aed;border-radius:4px;
+  background:#ede9fe;color:#5b21b6;font-size:10px;font-weight:900;white-space:nowrap}
+#woTable tbody tr.wo-row-ret > td.wo-slot{box-shadow:inset 3px 0 0 #7c3aed}
+@media print{
+  body.print-wo #woTable tbody tr td.wo-ret-cell{background:#f3e8ff !important;color:#5b21b6 !important;font-weight:800 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr td.wo-ret-cell .co{color:#5b21b6 !important;font-weight:800 !important}
+  body.print-wo #woTable tbody tr td.wo-ret-cell .wo-ret-tag{color:#5b21b6 !important;border-color:#7c3aed !important;background:#ede9fe !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-row-ret > td.wo-slot{box-shadow:inset 3px 0 0 #7c3aed !important}
+}
+/* 관리 화면(게시위치) — 회수 요청 토글 버튼 · 목록 배지 */
+.loc-ret-btn{border:1px solid #c4b5fd;background:#faf5ff;color:#5b21b6;font-weight:800}
+.loc-ret-btn:hover{border-color:#8b5cf6;background:#f3e8ff;color:#4c1d95}
+.loc-ret-btn.on{border-color:#7c3aed;background:#7c3aed;color:#fff;font-weight:900}
+.loc-ret-btn.on:hover{border-color:#6d28d9;background:#6d28d9;color:#fff}
+.loc-ret-head{color:#5b21b6;font-weight:900}
+.loc-item.is-ret{border-left:4px solid #7c3aed}
+.loc-item .li-sub b.li-ret{color:#5b21b6;font-weight:900}

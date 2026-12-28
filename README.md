@@ -204,6 +204,14 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **인쇄**(`@media print` · `body.print-wo`): 같은 고정 레이아웃·한 줄 말줄임 유지(A4 가로 `[156, 333, 120, 333, 120]`). r184 플로팅·게시동 순서·강조 색은 그대로입니다.
 - 자세한 내용은 맨 아래 `r185 개정` 절과 `docs/releases-r185.md` 를 보세요.
 
+## 회수 요청 현수막 작업지시서 강조 (r186, 2026-12-28)
+
+- 2026-12-28 김재봉 님 지시 — `"광고 매니아 서산 포도 현수막 회수 요청. 회수 요청한 현수막은 작업 지시서에서 글씨 강조 부탁해."`
+- **회수 요청 표시(`a.returnRequested === true`)** — 작업지시서(`admin-docs.html`)의 **회수 할 현수막 두 칸(광고내용·업체)** 이 **짙은 보라 굵은 글씨 `#5b21b6` · `font-weight:800` · 연한 보라 배경 `#f3e8ff` · `📦 회수요청` 태그**(+ 게시대·단 칸 왼쪽 보라 띠)로 강조됩니다. 이어 게시 파랑 `#1d4ed8` · 미입고 빨강 `#dc2626` 과 구별되는 색이며, 화면·인쇄(`@media print` · `body.print-wo`) 공통이고 r185 한 줄 말줄임(…)·`title` 전체 원문은 그대로입니다.
+- **공용 DB 반영** — `lottery_state` 의 `2026-W50-56`(광고매니아 · `서산포도5년연속수출달성28톤` · 2026-12-21 주 · 게시중 · 6매)에 `returnRequested: true` 를 넣었습니다(version 311 → 312 · `version=eq.311` CAS PATCH · 다른 앱·다른 필드 무변경). 2026-12-28 작업지시서 회수 6자리 — **운산나들목B1 · 코아루삼거리(후문)B4 · 고북농협창고4 · 옥거리교차로A4 · 희망공원입구4 · 부석정류소앞1** — 이 강조됩니다.
+- **켜고 끄기** — 📍 게시위치(`admin-loc.html`) 상세의 **`📦 회수 요청` / `📦 회수 요청 해제`** 버튼(`data-locreturn`)으로 표시·해제합니다(게시위치 권한 `loc` 필요 · 해제하면 필드 삭제 · `save()` 로 공용 DB 저장 · 목록에도 `📦 회수요청` 배지).
+- 자세한 내용은 맨 아래 `r186 개정` 절과 `docs/releases-r186.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -804,3 +812,17 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261228r185` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r185.py` 로컬 **41/41 PASS** · `python3 verify_live_r185.py` 라이브 **31/31 PASS** — `docs/releases-r185.md` 참고.
+
+---
+
+## r186 개정 (2026-12-28) — 회수 요청 현수막 작업지시서 강조 (📦 회수요청)
+
+김재봉 님 지시 — `"광고 매니아 서산 포도 현수막 회수 요청. 회수 요청한 현수막은 작업 지시서에서 글씨 강조 부탁해."`.
+
+1. **데이터 필드** — 신청 객체 `a.returnRequested`(boolean). `true` 인 회수(철거) 건은 작업지시서 `renderWorkOrder()` 에서 회수 할 현수막 두 칸(광고내용·업체)에 `wo-ret-cell` · `📦 회수요청` 태그(`.wo-ret-tag`) · 행 `wo-row-ret` · `data-wo-ret="1"` 이 붙습니다. 회수 광고내용 `title` = `📦 회수요청 <원문>`, 업체 `title` = 업체명. 해제하면 필드를 지웁니다.
+2. **CSS** (`style.css` 맨 아래 r186 절) — `#woTable tbody tr td.wo-ret-cell{background:#f3e8ff !important;color:#5b21b6 !important;font-weight:800 !important}` · `.co` 도 같은 색·800 · `.wo-ret-tag{…border:1px solid #7c3aed;background:#ede9fe;color:#5b21b6;font-size:10px;font-weight:900;white-space:nowrap}` · `tr.wo-row-ret > td.wo-slot{box-shadow:inset 3px 0 0 #7c3aed}`. 같은 규칙을 `@media print` `body.print-wo` 에도 둡니다. r185 한 줄 말줄임·`title` 유지.
+3. **토글** — `toggleReturnRequested(appId, on)` · 게시위치(admin-loc) 상세의 `📦 회수 요청` / `📦 회수 요청 해제` 버튼(`data-locreturn`, `.loc-ret-btn.on`) · 상세 머리 `📦 회수 요청`(`.loc-ret-head`) · 목록 배지(`.li-ret` · `.is-ret`) · `audit('회수', …)` · `save()` · 검증 훅 `returnRequestedOf` · `toggleReturn`. 권한 `canSeePage('loc')`.
+4. **공용 DB** — `lottery_state` version **311 → 312** · 앱 `2026-W50-56`(광고매니아 `서산포도5년연속수출달성28톤`)에만 `returnRequested: true` · 2026-12-28 작업지시서 강조 6자리: 운산나들목B1 · 코아루삼거리(후문)B4 · 고북농협창고4 · 옥거리교차로A4 · 희망공원입구4 · 부석정류소앞1.
+5. **캐시 버스터** `20261228r186` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html`·`admin-loc.html` 안내 문구 갱신.
+
+검증: `python3 verify_r186.py` 로컬 **__LOCAL__ PASS** · `python3 verify_live_r186.py` 라이브 **__LIVE__ PASS** — `docs/releases-r186.md` 참고.
