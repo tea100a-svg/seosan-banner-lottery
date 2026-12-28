@@ -6,6 +6,7 @@
   · 배포 파일 — admin-docs.html/assets/app.js/style.css ?v=20261228r187 · r187 요일별 기본 주차 코드
   · 라이브 작업지시서(오늘 2026-12-28 월) https://tea100a-svg.github.io/seosan-banner-lottery/admin-docs.html
     — 선택 없이 기본 2026-12-28 주차 · #woDatePick 2026-12-28 · 제목 12월 28/29/30일 · 칩 이번 주 12-28 active
+  · 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(ui.woAll: true) — 580줄 · 2320칸 · 체크 해제 시 453줄 · 1812칸 · 다시 체크 580줄
   · 수동 선택 — 칩 2027-01-04 · 날짜 선택기 2026-12-21 · woSetWeek('') 해제 → 2026-12-28 복귀
   · woDefaultWeek 유닛 8일치 · r186 회귀(453줄 · 회수 요청 6행 12칸 보라 · 이어 게시 9 파랑 · 미입고 빨강) · 인쇄 유지
   · 공용 DB — version·해시 그대로(비GET 전부 차단)
@@ -94,7 +95,9 @@ STATE_JS = """() => ({
   ref: SEOSAN_VERIFY.woWeekRef(),
   head: SEOSAN_VERIFY.woHead(),
   chips: SEOSAN_VERIFY.woChips(),
-  roundPost: SEOSAN_VERIFY.round().ROUND.postStart
+  roundPost: SEOSAN_VERIFY.round().ROUND.postStart,
+  allChk: !!(document.querySelector('#woAllChk') && document.querySelector('#woAllChk').checked),
+  lines: String((document.querySelector('#woLines') || {}).textContent || '')
 })"""
 
 TABLE_JS = """() => {
@@ -142,6 +145,7 @@ def main():
         and "function woDefaultWeek(baseIso) {" in app
         and "function woWeekRef() {" in app
         and "function woWeekVal() { return weekStartOf(ui.woWeek || woDefaultWeek()); }" in app
+        and "woDay: '', woAll: true, offDay:" in app
         and "var rmReq = !!(ra && ra.returnRequested === true);" in app)
 
     row = rest()
@@ -177,15 +181,38 @@ def main():
             and [c['v'] for c in chips if c['active']] == ['2026-12-28'], chips)
         shot(pg, 'live_admin-docs_r187_default_20261228.png')
 
+        chk('라이브 「빈 게시대 포함(전체)」 #woAllChk 기본 체크 — true · 안내 줄에 "자동 제외" 없음',
+            s['allChk'] is True and '자동 제외' not in s['lines'], (s['allChk'], s['lines'][-80:]))
+
         t = pg.evaluate(TABLE_JS)
-        chk('라이브 r185·r186 회귀(2026-12-28 표) — fixed · 칸 폭 [%s] · 453줄 · 1812칸 · 두 줄 0 · title 불일치 0 · ellipsis 0 · 회수 요청 6행(12칸·태그 6) 보라 rgb(91,33,182)·800·배경 rgb(243,232,255) · 이어 게시 9 파랑 · 미입고 빨강'
+        chk('라이브 r185·r186 회귀(2026-12-28 표 · 빈 게시대 포함 기본) — fixed · 칸 폭 [%s] · 580줄 · 2320칸(비어있지 않은 칸 1676) · 두 줄 0 · title 불일치 0 · ellipsis 0 · 회수 요청 6행(12칸·태그 6) 보라 rgb(91,33,182)·800·배경 rgb(243,232,255) · 이어 게시 9 파랑 · 미입고 빨강'
             % (', '.join(map(str, t['colsW'])) if t else '-'),
-            t and t['layout'] == 'fixed' and t['colsW'] == [156, 377, 120, 377, 120] and t['rows'] == 453 and t['cells'] == 1812
+            t and t['layout'] == 'fixed' and t['colsW'] == [156, 377, 120, 377, 120] and t['rows'] == 580 and t['cells'] == 2320
+            and t['nonEmpty'] == 1676
             and t['nWrapped'] == 0 and t['styleBad'] == 0 and t['titleMissing'] == 0 and t['titleBad'] == 0
             and t['ret'] == 6 and t['retCells'] == 12 and t['retTags'] == 6
             and t['retColor'] == PURPLE and t['retFw'] == '800' and t['retBg'] == PURPLE_BG
             and len(t['cont']) == 9 and all(c == 'rgb(29, 78, 216)' for c in t['cont'])
             and len(t['miss']) >= 1 and all(c == 'rgb(220, 38, 38)' for c in t['miss']), t)
+        shot(pg, 'live_admin-docs_r187_default_allchk.png')
+
+        # 「빈 게시대 포함(전체)」 토글 — 체크 해제 → 빈 자리 제외(453줄) · 다시 체크 → 580줄
+        pg.click('#woAllChk')
+        pg.wait_for_timeout(500)
+        so = pg.evaluate(STATE_JS)
+        to = pg.evaluate(TABLE_JS)
+        chk('라이브 빈 게시대 토글(체크 해제 클릭) — #woAllChk false · 453줄 · 1812칸 · "빈 자리(철거·설치 모두 없음) 77면 자동 제외" · 회수 요청 6행 12칸',
+            so['allChk'] is False and to['rows'] == 453 and to['cells'] == 1812 and to['nWrapped'] == 0 and to['titleBad'] == 0
+            and '빈 자리(철거·설치 모두 없음) 77면 자동 제외' in so['lines'] and to['retCells'] == 12,
+            (so['allChk'], to['rows'], to['cells'], so['lines'][-90:]))
+        shot(pg, 'live_admin-docs_r187_allchk_off.png')
+        pg.click('#woAllChk')
+        pg.wait_for_timeout(500)
+        sc = pg.evaluate(STATE_JS)
+        tc = pg.evaluate(TABLE_JS)
+        chk('라이브 빈 게시대 토글(다시 체크 클릭) — #woAllChk true · 580줄 · 2320칸 복귀 · "자동 제외" 안내 사라짐',
+            sc['allChk'] is True and tc['rows'] == 580 and tc['cells'] == 2320 and '자동 제외' not in sc['lines'],
+            (sc['allChk'], tc['rows'], tc['cells']))
 
         # 수동 선택 — 칩 2027-01-04
         pg.click('#woWeekChips [data-woweek="2027-01-04"]')
@@ -208,10 +235,10 @@ def main():
         back = pg.evaluate("SEOSAN_VERIFY.woSetWeek('')")
         pg.wait_for_timeout(600)
         s4 = pg.evaluate(STATE_JS)
-        chk('라이브 수동 선택 해제(woSetWeek(\'\')) → 기본 2026-12-28 복귀 · #woDatePick 2026-12-28 · active 칩 이번 주 12-28 · 453줄 복귀',
+        chk('라이브 수동 선택 해제(woSetWeek(\'\')) → 기본 2026-12-28 복귀 · #woDatePick 2026-12-28 · active 칩 이번 주 12-28 · 580줄 복귀',
             back == '2026-12-28' and s4['week'] == '2026-12-28' and s4['head']['pick'] == '2026-12-28'
             and [c['v'] for c in s4['chips'] if c['active']] == ['2026-12-28']
-            and pg.evaluate("document.querySelectorAll('#woTable tbody tr:not(.wo-bundle-mark)').length") == 453, (back, s4))
+            and pg.evaluate("document.querySelectorAll('#woTable tbody tr:not(.wo-bundle-mark)').length") == 580, (back, s4))
 
         seven = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']
         want7 = ['2026-12-28', '2026-12-28', '2026-12-28', '2026-12-28', '2027-01-04', '2027-01-04', '2027-01-04', '2027-01-04']
@@ -227,7 +254,7 @@ def main():
         tp = pg.evaluate(TABLE_JS)
         chk('라이브 인쇄(@media print + body.print-wo · A4 가로 1062px) — 고정 레이아웃 [%s] · 두 줄 0 · title 일치 · 회수 요청 12칸 보라 강조 유지 · 플로팅 숨김'
             % (', '.join(map(str, tp['colsW'])) if tp else '-'),
-            tp and tp['layout'] == 'fixed' and tp['colsW'] == [156, 333, 120, 333, 120] and tp['nWrapped'] == 0
+            tp and tp['layout'] == 'fixed' and tp['colsW'] == [156, 333, 120, 333, 120] and tp['rows'] == 580 and tp['nWrapped'] == 0
             and tp['titleBad'] == 0 and tp['styleBad'] == 0 and tp['retCells'] == 12
             and tp['retColor'] == PURPLE and tp['retFw'] == '800'
             and pg.evaluate("getComputedStyle(document.querySelector('#woSplitFloat')).display") == 'none', tp)

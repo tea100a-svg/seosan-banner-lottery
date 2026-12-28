@@ -17,20 +17,22 @@
     woWeekVal() = weekStartOf(ui.woWeek || woDefaultWeek()) · 칩 4주 wRef 기준(지난 주/이번 주/다음 주) ·
     data-woweek 클릭 폴백 woDefaultWeek() · setDemoNow → renderWorkOrder · SEOSAN_VERIFY 훅(woDefaultWeek·woWeekRef·woChips·woSetWeek 해제)
  3) 회귀 — r186 회수 요청 강조 코드 · r185 한 줄 말줄임 · r184 플로팅·게시동 순서 그대로
- 4) admin-docs.html r187 안내 문구 · README r187 절 · docs/releases-r187.md
+ 4) 「빈 게시대 포함(전체)」 #woAllChk 기본 체크 — ui.woAll: true (사용자 추가 지시 "빈게시대표시 체크 기본값") · 토글 그대로
+ 5) admin-docs.html r187 안내 문구 · README r187 절 · docs/releases-r187.md
 [공용 DB — 읽기 전용 확인]
- 5) lottery_state version >= 312 · 2026-W50-56 returnRequested true 그대로
+ 6) lottery_state version >= 312 · 2026-W50-56 returnRequested true 그대로
 [동작 — Chromium, 로컬 서버, 공용 DB 응답 주입(비GET 전부 차단 · DB 무변경)]
- 6) woDefaultWeek 유닛 — 2026-12-01 ~ 2027-03-31 121일 전수(파이썬 독립 규칙과 대조) + 지정 9일(일~토 전 요일)
- 7) 오늘(2026-12-28 월) 기본 로드 — 날짜 선택 없이 2026-12-28 주차 · #woDatePick 2026-12-28 · 제목 12월 28/29/30일 ·
+ 7) woDefaultWeek 유닛 — 2026-12-01 ~ 2027-03-31 121일 전수(파이썬 독립 규칙과 대조) + 지정 9일(일~토 전 요일)
+ 8) 오늘(2026-12-28 월) 기본 로드 — 날짜 선택 없이 2026-12-28 주차 · #woDatePick 2026-12-28 · 제목 12월 28/29/30일 ·
     칩 4개(지난 주 12-21 · 이번 주 12-28(active) · 다음 주 01-04 · 01-11) · woWeekRef 2026-12-28
- 8) r186 회귀 — 2026-12-28 표 453줄 · 1812칸 · 두 줄 0 · title 불일치 0 · 회수 요청 6행(12칸) 보라 · 이어 게시 9행 파랑 · 미입고 빨강
- 9) 수동 선택 — 칩 클릭 2027-01-04 → 2027-01-04(active 01-04) · #woDatePick 변경 2026-12-21 → 2026-12-21 ·
+ 9) 「빈 게시대 포함(전체)」 기본 체크 — 2026-12-28 표 580줄 · 2320칸(빈 게시대 포함) · 두 줄 0 · title 불일치 0 · 회수 요청 6행(12칸) 보라 · 이어 게시 9행 파랑 · 미입고 빨강 ·
+    토글(클릭 해제 → 453줄 · 1812칸 · "빈 자리 77면 자동 제외" · 다시 클릭 → 580줄) · woSetAll(false/true) 훅
+10) 수동 선택 — 칩 클릭 2027-01-04 → 2027-01-04(active 01-04) · #woDatePick 변경 2026-12-21 → 2026-12-21 ·
     수동 선택은 다시 렌더해도 유지 · woSetWeek('') 해제 → 기본 2026-12-28 복귀
-10) 시연 기준일 7요일 시나리오(새 페이지 로드마다 날짜 고정) — 12-27 일→12-28 · 12-28 월→12-28 · 12-29 화→12-28 ·
+11) 시연 기준일 7요일 시나리오(새 페이지 로드마다 날짜 고정) — 12-27 일→12-28 · 12-28 월→12-28 · 12-29 화→12-28 ·
     12-30 수→12-28 · 12-31 목→01-04 · 01-01 금→01-04 · 01-02 토→01-04 · 01-03 일→01-04 —
     선택 없이 그 주차 · 날짜 선택기 · 제목 · active 칩(일~수 '이번 주', 목~토 '다음 주') · 콘솔 오류 0
-11) 콘솔 오류 0 · 공용 DB version·해시 변화 없음(읽기 전용)
+12) 콘솔 오류 0 · 공용 DB version·해시 변화 없음(읽기 전용)
 """
 import copy
 import datetime
@@ -142,9 +144,15 @@ def static_checks():
         and "var WO_SPLIT_OPEN_KEY = 'seosan.woSplitOpen';" in app and 'function renderWoFloat(d)' in app
         and "var WO_SPLIT_N = [6, 5, 4, 3];" in app
         and "'운산나들목': ['A', 'B']" in app and "'테크노밸리': ['C', 'A', 'B']" in app)
-    chk('admin-docs.html — 캐시 버스터 %s · r187 안내 문구(일·월·화·수는 이번 주, 목·금·토는 다음 주)' % VER,
+    chk('app.js — r187 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(ui.woAll: true) · 토글 핸들러(change · woSetAll) 그대로',
+        "woDay: '', woAll: true, offDay:" in app
+        and "/* r187 — 작업지시서 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(true) */" in app
+        and "onEl('#woAllChk', 'change', function () { ui.woAll = !!this.checked; renderWorkOrder(); });" in app
+        and "woSetAll: function (on) { ui.woAll = !!on; renderWorkOrder(); return ui.woAll; }," in app)
+    chk('admin-docs.html — 캐시 버스터 %s · r187 안내 문구(일·월·화·수는 이번 주, 목·금·토는 다음 주 · 빈 게시대 포함 기본 체크)' % VER,
         ('assets/app.js?v=' + VER) in hd and ('assets/style.css?v=' + VER) in hd
-        and '일·월·화·수는 이번 주' in hd and '목·금·토는 다음 주' in hd and '작업지시서가 기본으로 열리고' in hd)
+        and '일·월·화·수는 이번 주' in hd and '목·금·토는 다음 주' in hd and '작업지시서가 기본으로 열리고' in hd
+        and '<b>빈 게시대 포함(전체)</b>는 기본으로 체크되어' in hd)
     chk('README r187 절 · docs/releases-r187.md 존재', 'r187' in readme and VER in readme and len(reldoc) > 500 and 'r187' in reldoc,
         (len(reldoc), os.path.exists(rel)))
 
@@ -213,7 +221,9 @@ STATE_JS = """() => ({
   head: SEOSAN_VERIFY.woHead(),
   chips: SEOSAN_VERIFY.woChips(),
   roundPost: SEOSAN_VERIFY.round().ROUND.postStart,
-  chipEls: document.querySelectorAll('#woWeekChips [data-woweek]').length
+  chipEls: document.querySelectorAll('#woWeekChips [data-woweek]').length,
+  allChk: !!(document.querySelector('#woAllChk') && document.querySelector('#woAllChk').checked),
+  lines: String((document.querySelector('#woLines') || {}).textContent || '')
 })"""
 
 TABLE_JS = """() => {
@@ -296,14 +306,44 @@ def default_load(browser, base, row):
         chips)
     shot(pg, 'local_admin-docs_r187_default_20261228.png')
 
+    chk('「빈 게시대 포함(전체)」 #woAllChk 기본 체크 — 선택 없이 로드하면 체크됨(true) · 안내 줄에 "빈 자리 자동 제외" 없음',
+        s['allChk'] is True and '자동 제외' not in s['lines'], (s['allChk'], s['lines'][-80:]))
+
     t = pg.evaluate(TABLE_JS)
-    chk('r186 회귀(2026-12-28 표) — fixed · 453줄 · 1812칸 · 두 줄 0 · title 불일치 0 · ellipsis 벗어남 0 · 회수 요청 6행(12칸) · 이어 게시 9행 파랑 · 미입고 빨강',
-        t is not None and t['layout'] == 'fixed' and t['rows'] == 453 and t['cells'] == 1812
+    chk('r186 회귀(2026-12-28 표 · 빈 게시대 포함 기본) — fixed · 580줄 · 2320칸(빈 칸 644) · 비어있지 않은 칸 1676 · 두 줄 0 · title 불일치 0 · ellipsis 벗어남 0 · 회수 요청 6행(12칸) · 이어 게시 9행 파랑 · 미입고 빨강',
+        t is not None and t['layout'] == 'fixed' and t['rows'] == 580 and t['cells'] == 2320 and t['nonEmpty'] == 1676
         and t['nWrapped'] == 0 and t['styleBad'] == 0 and t['titleMissing'] == 0 and t['titleBad'] == 0
         and t['ret'] == 6 and t['retCells'] == 12
         and len(t['cont']) == 9 and all(c == 'rgb(29, 78, 216)' for c in t['cont'])
         and len(t['miss']) >= 1 and all(c == 'rgb(220, 38, 38)' for c in t['miss']),
-        (t and {k: t[k] for k in ('rows', 'cells', 'nWrapped', 'titleBad', 'ret', 'retCells')}, len(t['cont']) if t else None))
+        (t and {k: t[k] for k in ('rows', 'cells', 'nonEmpty', 'nWrapped', 'titleBad', 'ret', 'retCells')}, len(t['cont']) if t else None))
+    shot(pg, 'local_admin-docs_r187_default_allchk.png')
+
+    # ── 「빈 게시대 포함(전체)」 토글 — 사용자가 체크를 풀면 예전처럼 빈 자리 제외, 다시 체크하면 전체
+    pg.click('#woAllChk')
+    pg.wait_for_timeout(500)
+    so = pg.evaluate(STATE_JS)
+    to = pg.evaluate(TABLE_JS)
+    chk('빈 게시대 토글(체크 해제 클릭) — #woAllChk 해제(false) · 453줄 · 1812칸 · "빈 자리(철거·설치 모두 없음) 77면 자동 제외" · 회수 요청 6행(12칸) · 이어 게시 9 · 미입고 빨강',
+        so['allChk'] is False and to['rows'] == 453 and to['cells'] == 1812 and to['nonEmpty'] == 1676 and to['nWrapped'] == 0 and to['titleBad'] == 0
+        and '빈 자리(철거·설치 모두 없음) 77면 자동 제외' in so['lines']
+        and to['ret'] == 6 and to['retCells'] == 12 and len(to['cont']) == 9 and len(to['miss']) >= 1,
+        (so['allChk'], to['rows'], to['cells'], so['lines'][-90:]))
+    shot(pg, 'local_admin-docs_r187_allchk_off.png')
+
+    pg.click('#woAllChk')
+    pg.wait_for_timeout(500)
+    sc = pg.evaluate(STATE_JS)
+    tc = pg.evaluate(TABLE_JS)
+    chk('빈 게시대 토글(다시 체크 클릭) — #woAllChk 체크(true) · 580줄 · 2320칸 복귀 · "자동 제외" 안내 사라짐 · 두 줄 0',
+        sc['allChk'] is True and tc['rows'] == 580 and tc['cells'] == 2320 and tc['nWrapped'] == 0 and '자동 제외' not in sc['lines'],
+        (sc['allChk'], tc['rows'], tc['cells']))
+    off_h = pg.evaluate("SEOSAN_VERIFY.woSetAll(false)")
+    on_h = pg.evaluate("SEOSAN_VERIFY.woSetAll(true)")
+    pg.wait_for_timeout(300)
+    th = pg.evaluate(TABLE_JS)
+    chk('빈 게시대 훅 woSetAll(false)→false(453줄) · woSetAll(true)→true(580줄 복귀)',
+        off_h is False and on_h is True and th['rows'] == 580, (off_h, on_h, th['rows']))
 
     # ── 수동 선택 — 칩 클릭 2027-01-04
     pg.click('#woWeekChips [data-woweek="2027-01-04"]')
@@ -335,11 +375,11 @@ def default_load(browser, base, row):
     back = pg.evaluate("SEOSAN_VERIFY.woSetWeek('')")
     pg.wait_for_timeout(500)
     s4 = pg.evaluate(STATE_JS)
-    chk('수동 선택 해제(woSetWeek(\'\')) → 기본 주 2026-12-28 복귀 · #woDatePick 2026-12-28 · active 칩 이번 주 12-28 · 453줄 표 복귀',
+    chk('수동 선택 해제(woSetWeek(\'\')) → 기본 주 2026-12-28 복귀 · #woDatePick 2026-12-28 · active 칩 이번 주 12-28 · 580줄 표(빈 게시대 포함 기본) 복귀',
         back == '2026-12-28' and s4['week'] == '2026-12-28' and s4['head']['pick'] == '2026-12-28'
         and s4['head']['title'] == '12월 28일 / 12월 29일 / 12월 30일  작업지시서'
         and [c['v'] for c in s4['chips'] if c['active']] == ['2026-12-28']
-        and pg.evaluate("document.querySelectorAll('#woTable tbody tr:not(.wo-bundle-mark)').length") == 453, (back, s4))
+        and pg.evaluate("document.querySelectorAll('#woTable tbody tr:not(.wo-bundle-mark)').length") == 580, (back, s4))
     chk('admin-docs 콘솔 오류 0', len(errs) == 0, errs[:4])
     ctx.close()
 

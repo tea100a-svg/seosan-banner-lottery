@@ -3761,7 +3761,7 @@
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
     locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', woLow: false, woSplitSel: '', woSplitOpen: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
-    theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',
+    theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: true, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',   /* r187 — 작업지시서 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(true) */
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
     submitting: false, modalNoBackdrop: false, noticeForced: false, noticeEditId: '',
