@@ -198,7 +198,7 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 ## 작업지시서 업체명·광고내용 한 줄 잘림(…) 처리 (r185, 2026-12-28)
 
 - 2026-12-28 김재봉 님 지시 — `"작업지시서 업체명·광고내용 긴 경우 두 줄로 줄바꿈되지 않고 한 줄 잘림 처리"`.
-- **업체명·광고내용 네 칸(회수·게시 각각 광고내용·업체) 한 줄 말줄임** — 표를 `table-layout:fixed` + `<colgroup>` 폭(**게시대·단 156px · 업체 120px · 광고내용 나머지 균등**)으로 고정하고 `td.wo-cell` 에 `white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:0` 을 적용했습니다(화면·인쇄 공통). 2026-12-28 기준 두 줄로 넘어가던 27줄(40~41px)이 모두 한 줄(24~25px)로 정리됐습니다(두 줄 셀 0 · `오스카55플란트치과의원` 25칸 `…` 말줄임).
+- **업체명·광고내용 네 칸(회수·게시 각각 광고내용·업체) 한 줄 말줄임** — 표를 `table-layout:fixed` + `<colgroup>` 폭(**게시대·단 156px · 업체 120px · 광고내용 나머지 균등**)으로 고정하고 `td.wo-cell` 에 `white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:0` 을 적용했습니다(화면·인쇄 공통). 2026-12-28 기준 두 줄로 넘어가던 25줄(40~41px · 회수 업체 칸 `오스카55플란트치과의원` 25칸)이 모두 한 줄(24~25px)로 정리됐습니다(두 줄 0줄 · `오스카55플란트치과의원` 25칸 `…` 말줄임).
 - **배지 유지** — `🔁 이어 게시` · `직접설치` · `입고시 협회` · `⚠️ 미입고` 배지는 셀 맨 앞에 그대로 남고 뒤의 글자만 잘립니다.
 - **전체 원문 `title`** — 비어 있지 않은 업체명·광고내용 칸 1676개 전부에 `title`(배지 + 원문)을 넣어 마우스 호버로 전체 원문을 볼 수 있습니다(빈 칸은 title 없음).
 - **인쇄**(`@media print` · `body.print-wo`): 같은 고정 레이아웃·한 줄 말줄임 유지(A4 가로 `[156, 333, 120, 333, 120]`). r184 플로팅·게시동 순서·강조 색은 그대로입니다.
@@ -803,4 +803,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **인쇄** — `@media print` · `body.print-wo` 에서도 고정 레이아웃 · 한 줄 말줄임 유지. r184 플로팅·📦 경계선·파란/빨간 글씨 규칙 그대로.
 5. **캐시 버스터** `20261228r185` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r185.py` 로컬 **41/41 PASS** · `python3 verify_live_r185.py` 라이브 **PASS** — `docs/releases-r185.md` 참고.
+검증: `python3 verify_r185.py` 로컬 **41/41 PASS** · `python3 verify_live_r185.py` 라이브 **31/31 PASS** — `docs/releases-r185.md` 참고.

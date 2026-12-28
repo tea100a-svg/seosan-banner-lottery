@@ -318,8 +318,11 @@ def main():
         pg.goto(BASE + 'admin-docs.html?v=' + VER, wait_until='domcontentloaded')
         wait_sync(pg)
         sync = pg.evaluate("window.SEOSAN_VERIFY.syncState()")
-        chk('라이브 admin-docs — app.js?v=%s · 공용 서버 연결(v%s) · 저장 중 아님' % (VER, sync.get('version')),
-            VER in (app_src(pg) or '') and sync.get('online') and not sync.get('saving') and sync.get('version') == V0[0], (app_src(pg), sync))
+        # 주의: 월요일 10:00 이후 첫 관리자 페이지 로드에서는 '시스템 자동 추첨(월 10:00)' 저장이 대기해 saving/pending 이 True 일 수 있다.
+        #       이 스크립트는 모든 비GET 을 차단하므로 그 저장은 공용 DB 에 나가지 않는다(끝에서 version·해시 그대로 확인).
+        chk('라이브 admin-docs — app.js?v=%s · 공용 서버 연결(v%s) · ready(%s) · saving=%s(pending=%s · 월 10:00 자동 추첨 저장은 비GET 차단으로 DB 무변경)' % (
+                VER, sync.get('version'), sync.get('ready'), sync.get('saving'), sync.get('pending')),
+            VER in (app_src(pg) or '') and sync.get('online') and sync.get('ready') and sync.get('version') == V0[0], (app_src(pg), sync))
         pg.evaluate("SEOSAN_VERIFY.setRole('super')")
         pg.wait_for_timeout(500)
         pg.evaluate("(w) => window.SEOSAN_VERIFY.woSetWeek(w)", WEEK)
@@ -543,8 +546,9 @@ def main():
         pgl.on('pageerror', lambda e: errsl.append('pageerror: ' + str(e)))
         pgl.goto(BASE + 'admin-loc.html?v=' + VER, wait_until='domcontentloaded')
         wait_sync(pgl)
-        chk('라이브 admin-loc — app.js?v=%s · 기본 회차 %s' % (VER, WEEK),
-            VER in (app_src(pgl) or '') and pgl.evaluate("SEOSAN_VERIFY.locWeek()") == WEEK, pgl.evaluate("SEOSAN_VERIFY.locWeek()"))
+        locw = pgl.evaluate("SEOSAN_VERIFY.locWeek()")
+        chk('라이브 admin-loc — app.js?v=%s · 기본 회차 %s(월 10:00 추첨 후면 다음 주차가 열린다)' % (VER, locw),
+            VER in (app_src(pgl) or '') and bool(re.match(r'^\d{4}-\d{2}-\d{2}$', str(locw))), locw)
         pgl.evaluate("SEOSAN_VERIFY.setRole('super')")
         pgl.wait_for_timeout(500)
         ids = pgl.evaluate("SEOSAN_VERIFY.locBaseIds()")
