@@ -4357,6 +4357,7 @@
     try { if (PAGE === 'apply' || PAGE === 'apply-event') { renderApply(); } } catch (e) { }
     try { if (PAGE === 'board-schedule') renderBoardSchedulePage(); } catch (e) { }
     try { if (PAGE === 'admin-loc') renderLoc(); } catch (e) { }
+    try { if (PAGE === 'admin-docs') renderWorkOrder(); } catch (e) { }   /* r187 — 시연 기준일을 바꾸면 작업지시서 기본 주차도 함께 바뀐다 */
     return getNowISO();
   }
   /* 🗓️ 이번 주 목요일 공휴일 토글 — 시연 즉시 일정(금요일 이동·14:00 입고)이 바뀐다 */
@@ -23595,8 +23596,31 @@
     return Number(p[1]) + '월 ' + Number(p[2]) + '일';
   }
   /* 게시 주간의 월·화·수 설치일 (게시 시작일 이후 첫 월요일 기준) */
-  /* 작업지시서 게첨 주 — 날짜 선택(admin-docs.html)으로 바꿀 수 있다 (2026-11-23 김재봉 님 지시) */
-  function woWeekVal() { return weekStartOf(ui.woWeek || ROUND.postStart); }
+  /* 작업지시서 게첨 주 — 날짜 선택(admin-docs.html)으로 바꿀 수 있다 (2026-11-23 김재봉 님 지시)
+     r187 (2026-12-28 김재봉 님 지시 — "작업지시서는 목,금,토 다음주 / 일,월,화,수 이번주 출력")
+     · 사용자가 날짜 선택기(#woDatePick)나 주차 칩(#woWeekChips)으로 직접 고른 주(ui.woWeek)가 있으면 그 주를 쓰고,
+       직접 고른 적이 없으면(ui.woWeek 없음) 오늘(또는 시연 기준일 getNowISO) 요일 규칙으로 기본 주를 정한다.
+       일(0)·월(1)·화(2)·수(3) → 이번 주(오늘이 속한 주, 일요일은 내일 시작하는 주) 월요일
+       목(4)·금(5)·토(6) → 다음 주 월요일 */
+  function woWeekdayOf(iso) {
+    var p = String(iso || '').split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return isNaN(d.getTime()) ? 1 : d.getDay();
+  }
+  /* 요일별 오프셋(일→토): 일 +1 · 월 0 · 화 -1 · 수 -2 · 목 +4 · 금 +3 · 토 +2 — 결과는 늘 월요일(게첨 주 시작일) */
+  var WO_DEFAULT_OFF = [1, 0, -1, -2, 4, 3, 2];
+  function woDefaultWeek(baseIso) {
+    var base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseIso || '')) ? String(baseIso) : getNowISO();
+    var off = WO_DEFAULT_OFF[woWeekdayOf(base)];
+    if (off === undefined) return weekStartOf(base);
+    return addDays(base, off);
+  }
+  /* 주차 칩의 '이번 주' 기준 월요일 — 일요일은 내일 시작하는 주, 월~토는 오늘이 속한 주의 월요일 */
+  function woWeekRef() {
+    var today = getNowISO();
+    return woWeekdayOf(today) === 0 ? addDays(today, 1) : weekStartOf(today);
+  }
+  function woWeekVal() { return weekStartOf(ui.woWeek || woDefaultWeek()); }
   function postWeekDays(week) {
     var d = woWeekVal(), i = 0;
     if (week) d = weekStartOf(week);
@@ -23860,11 +23884,14 @@
     if ($('#woWeekLabel')) $('#woWeekLabel').textContent = periodTxt(wkS) + ' (' + weekKpiLabel(wkS) + ')';
     if ($('#woDatePick')) $('#woDatePick').value = wkS;
     if ($('#woWeekChips')) {
+      /* r187 — 주차 칩은 '이번 주' 기준(woWeekRef: 월~토 오늘이 속한 주의 월요일 · 일요일은 내일 시작하는 주)으로
+         지난 주·이번 주·다음 주·그다음 주 4주를 놓는다. 기본 선택 주(woDefaultWeek)는 일~수엔 '이번 주' 칩, 목~토엔 '다음 주' 칩이다. */
+      var wRef = woWeekRef();
       var wOpts = [
-        { v: addDays(ROUND.postStart, -7), t: weekKpiLabel(addDays(ROUND.postStart, -7)), tag: '지난 주 · ' },
-        { v: ROUND.postStart, t: weekKpiLabel(ROUND.postStart), tag: '이번 주 · ' },
-        { v: addDays(ROUND.postStart, 7), t: weekKpiLabel(addDays(ROUND.postStart, 7)), tag: '' },
-        { v: addDays(ROUND.postStart, 14), t: weekKpiLabel(addDays(ROUND.postStart, 14)), tag: '' }
+        { v: addDays(wRef, -7), t: weekKpiLabel(addDays(wRef, -7)), tag: '지난 주 · ' },
+        { v: wRef, t: weekKpiLabel(wRef), tag: '이번 주 · ' },
+        { v: addDays(wRef, 7), t: weekKpiLabel(addDays(wRef, 7)), tag: '다음 주 · ' },
+        { v: addDays(wRef, 14), t: weekKpiLabel(addDays(wRef, 14)), tag: '' }
       ];
       $('#woWeekChips').innerHTML = wOpts.map(function (o) {
         return '<button class="chip' + (o.v === wkS ? ' active' : '') + '" data-woweek="' + o.v + '" type="button">' +
@@ -26940,7 +26967,7 @@
       toast('시연 기준일을 ' + dIso + '(' + WEEK_DAYS[new Date(dIso + 'T10:00:00').getDay()] + ')로 바꿨습니다.');
       return;
     }
-    if (el.hasAttribute('data-woweek')) { ui.woWeek = weekStartOf(el.getAttribute('data-woweek') || ROUND.postStart); renderWorkOrder(); return; }
+    if (el.hasAttribute('data-woweek')) { ui.woWeek = weekStartOf(el.getAttribute('data-woweek') || woDefaultWeek()); renderWorkOrder(); return; }
     if (el.hasAttribute('data-byeoljiweek')) {
       ui.byeoljiWeek = el.getAttribute('data-byeoljiweek') || '';
       ui.byeoljiAppId = '';
@@ -29674,7 +29701,15 @@
     /* 작업지시서 검증용 */
     woData: woData,
     woWeek: function () { return woWeekVal(); },
-    woSetWeek: function (s) { ui.woWeek = weekStartOf(s || ROUND.postStart); renderWorkOrder(); return woWeekVal(); },
+    /* r187 — 요일별 기본 주차 검증용 훅 */
+    woDefaultWeek: function (iso) { return woDefaultWeek(iso || getNowISO()); },
+    woWeekRef: function () { return woWeekRef(); },
+    woSetWeek: function (s) { ui.woWeek = s ? weekStartOf(s) : ''; renderWorkOrder(); return woWeekVal(); },
+    woChips: function () {
+      return Array.prototype.map.call(document.querySelectorAll('#woWeekChips [data-woweek]'), function (b) {
+        return { v: b.getAttribute('data-woweek'), t: b.textContent.trim(), active: b.classList.contains('active') };
+      });
+    },
     woHead: function () {
       return { title: String($('#woDate') ? $('#woDate').textContent : ''),
         week: String($('#woWeekLabel') ? $('#woWeekLabel').textContent : ''),
