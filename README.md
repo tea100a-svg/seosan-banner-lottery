@@ -851,4 +851,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **빈 게시대 표시 기본 체크** — `ui.woAll: false` → **`true`** (`#woAllChk` 「빈 게시대 포함(전체)」 기본 체크 · 2026-12-28 기준 580줄 · 2320칸 · 체크 해제 시 453줄 · 1812칸 · `빈 자리 77면 자동 제외` · 토글 그대로).
 6. **캐시 버스터** `20261228r187` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html` 안내 문구 갱신 · 공용 DB `lottery_state` 는 건드리지 않았습니다(v312 그대로).
 
-검증: `python3 verify_r187.py` 로컬 **30/30 PASS** · `python3 verify_live_r187.py` 라이브 **PENDING PASS** — `docs/releases-r187.md` 참고.
+검증: `python3 verify_r187.py` 로컬 **30/30 PASS** · `python3 verify_live_r187.py` 라이브 **19/19 PASS** — `docs/releases-r187.md` 참고.

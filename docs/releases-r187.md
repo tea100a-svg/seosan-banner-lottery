@@ -96,7 +96,15 @@ var wOpts = [
   - 수동 선택: 칩 01-04 클릭 → 2027-01-04(제목 1월 4/5/6일) · `#woDatePick` 2026-12-21 → 2026-12-21 · 다시 렌더해도 유지 · `woSetWeek('')` → 기본 2026-12-28 복귀
   - 시연 기준일 요일 시나리오(새 페이지 로드): 12-27(일)·12-28(월)·12-29(화)·12-30(수) → **2026-12-28**(이번 주 칩 active) / 12-31(목)·2027-01-01(금)·01-02(토) → **2027-01-04**(다음 주 칩 active) / 01-03(일) → **2027-01-04**(이번 주 칩 active) · 콘솔 오류 0
   - 읽기 전용: 검증 중 공용 DB 쓰기 차단 · version 312 · state 해시 그대로
-- 라이브: `python3 seosan-banner-lottery/_deploy/verify_live_r187.py` — **PENDING** (배포 후 기재)
+- 라이브(GitHub Pages · 2026-12-28): `python3 seosan-banner-lottery/_deploy/verify_live_r187.py` — **19/19 PASS**
+  - 배포 파일: `admin-docs.html` · `assets/app.js` · `style.css` 모두 `?v=20261228r187` · 구버전(`20261228r186`) 없음 · r187 안내 문구 · r187 코드
+  - 라이브 `admin-docs.html` 오늘(2026-12-28 월): 선택 없이 **2026-12-28** 주차 · `#woDatePick` 2026-12-28 · 제목 `12월 28일 / 12월 29일 / 12월 30일 작업지시서` · 칩 `지난 주 12-21 · 이번 주 12-28(active) · 다음 주 01-04 · 01-11`
+  - 「빈 게시대 포함(전체)」 기본 체크: `#woAllChk` true · **580줄 · 2320칸** · 비어있지 않은 칸 1676 · 두 줄 0 · title 불일치 0 · 회수 요청 6행 12칸 보라 · 이어 게시 9 파랑 · 미입고 빨강
+  - 빈 게시대 토글: 체크 해제 클릭 → 453줄 · 1812칸 · `빈 자리 77면 자동 제외` / 다시 체크 → 580줄 · 2320칸
+  - 수동 선택: 칩 01-04 → 2027-01-04 · `#woDatePick` 2026-12-21 → 2026-12-21 · `woSetWeek('')` → 2026-12-28 복귀 · 580줄
+  - `woDefaultWeek` 유닛 8일치 일치 · 인쇄(A4 가로 1062px `[156, 333, 120, 333, 120]` · 두 줄 0 · 회수 요청 12칸 보라 · 플로팅 숨김) · 콘솔 오류 0
+  - 읽기 전용: 검증 중 공용 DB 쓰기 2건 차단 · version 312 · state 해시 그대로
+- 증거 스크린샷: `seosan-banner-lottery/evidence/r187/` — `live_admin-docs_r187_default_20261228.png` · `live_admin-docs_r187_default_allchk.png` · `live_admin-docs_r187_allchk_off.png` · `live_admin-docs_r187_print.png` · `local_*` · `r187_local_verify.log` · `r187_live_verify.log`
 
 ## 5) 캐시 버스터 · 문서
 
