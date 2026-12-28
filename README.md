@@ -825,4 +825,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **공용 DB** — `lottery_state` version **311 → 312** · 앱 `2026-W50-56`(광고매니아 `서산포도5년연속수출달성28톤`)에만 `returnRequested: true` · 2026-12-28 작업지시서 강조 6자리: 운산나들목B1 · 코아루삼거리(후문)B4 · 고북농협창고4 · 옥거리교차로A4 · 희망공원입구4 · 부석정류소앞1.
 5. **캐시 버스터** `20261228r186` (전 페이지 33개 · `?v=` 97곳) · `admin-docs.html`·`admin-loc.html` 안내 문구 갱신.
 
-검증: `python3 verify_r186.py` 로컬 **__LOCAL__ PASS** · `python3 verify_live_r186.py` 라이브 **__LIVE__ PASS** — `docs/releases-r186.md` 참고.
+검증: `python3 verify_r186.py` 로컬 **36/36 PASS** · `python3 verify_live_r186.py` 라이브 **18/18 PASS** — `docs/releases-r186.md` 참고.

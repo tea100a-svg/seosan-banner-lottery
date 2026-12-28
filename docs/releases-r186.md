@@ -89,7 +89,7 @@ var rmReqTag = rmReq ? '<span class="wo-ret-tag">📦 회수요청</span>' : '';
 
 ## 5) 검증 결과
 
-- 로컬: `python3 seosan-banner-lottery/multipage/verify_r186.py` — **__LOCAL__ PASS**
+- 로컬: `python3 seosan-banner-lottery/multipage/verify_r186.py` — **36/36 PASS**
   - 정적: 캐시 버스터 33개 · 97곳 `20261228r186` · 구버전 0 · app.js/style.css/html/README/docs 규칙 확인
   - 공용 DB: v312 · `2026-W50-56` 만 `returnRequested: true` · 6자리 그대로
   - 동작(2026-12-28 작업지시서 · 라이브 상태 주입): 453줄 · 1812칸 · 두 줄 0 · title 불일치 0 ·
@@ -98,7 +98,7 @@ var rmReqTag = rmReq ? '<span class="wo-ret-tag">📦 회수요청</span>' : '';
     `toggleReturn(id,false)` → 2행(강조 사라짐) → 다시 true → 8행
   - 게시위치: 2026-12-21 회차 → 버튼 on/off · 필드 삭제/저장 · 목록 배지 · 권한 없는 역할 거부
   - 콘솔 오류 0 · 공용 DB version 312 · 해시 그대로(읽기 전용)
-- 라이브: `python3 seosan-banner-lottery/_deploy/verify_live_r186.py` — **__LIVE__ PASS** (GitHub Pages `admin-docs.html` · 2026-12-28 작업지시서 회수 6자리 강조 · 인쇄 스타일 · 콘솔 오류 0)
+- 라이브: `python3 seosan-banner-lottery/_deploy/verify_live_r186.py` — **18/18 PASS** (GitHub Pages `admin-docs.html` · 2026-12-28 작업지시서 회수 6자리 강조 · 인쇄 스타일 · 콘솔 오류 0)
 
 ## 6) 캐시 버스터 · 문서
 
