@@ -241,6 +241,15 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **캐시 버스터** `20261229r190` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 - 자세한 내용은 맨 아래 `r190 개정` 절과 `docs/releases-r190.md` 를 보세요.
 
+## 게시위치 입고확인 시 접수 상태 '입고완료' 반영 (r191, 2026-12-29)
+
+- 2026-12-29 김재봉 님 지시 — `"내가 홈피에서 입고 완료 눌렀는데 아직도 입고 대기로 뜨는거야? 문제점 파악"` → `"응 난 게시위치에서 입고완료 눌렀어"`.
+- **원인** — `게시위치(admin-loc.html)`의 `toggleLocDelivered(id)` 가 `a.delivered` 만 바꾸고 `a.status` 를 그대로 두어 입고 확인 뒤에도 접수 상태가 `'입고대기'` 로 남았습니다. `confirmDeliver()` 도 `a.round === ROUND.id` 로 판단해 이번 주(2026-12-28)·다음 주(2027-01-04) 건이 `'게시중'` 이 되는 문제가 있었습니다.
+- **수정** — 입고 확인을 켜면 `deliveredQty = awardedOf(a) || qtyOf(a)` 를 채우고 `applyDeliveredStatus(a)` 로 `입고대기`·`잔여석확정` → **`입고완료`**(지난 주 게첨 건만 `게시중`, 이번 주·다음 주는 `입고완료`). 배정된 모든 자리에 게첨사진이 다 있으면 r188 `photoReconcileAppStatus` 가 **`게시중`** 으로 승격합니다. 해제하면 `입고완료` → **`입고대기`** 복원(`게시중`·`게시종료` 유지 · 사진 승격 건은 `photoPromotedFrom` 도 `입고대기` 로). `confirmDeliver(ids)` 도 같은 `applyDeliveredStatus` 를 씁니다.
+- **공용 DB** — `lottery_state` version **324 → 325** (CAS). `delivered === true && status === '입고대기'` 이던 **45건**(2026-12-28 35 · 2027-01-04 4 · 2027-01-25 3 · 2027-02-01 3)을 `'입고완료'` 로 정리(다른 필드·건 무변경).
+- **캐시 버스터** `20261229r191` (전 페이지 33개 · `?v=` 97곳) · `admin-loc.html` 안내 문구 갱신.
+- 자세한 내용은 맨 아래 `r191 개정` 절과 `docs/releases-r191.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -914,3 +923,18 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 6. **캐시 버스터** `20261229r190` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r190.py` 로컬 **31/31 PASS** · `python3 verify_live_r190.py` 라이브 **17/17 PASS** — `docs/releases-r190.md` 참고.
+
+---
+
+## r191 개정 (2026-12-29) — 게시위치 입고확인 시 접수 상태를 '입고완료'로 반영
+
+김재봉 님 지시 — `"내가 홈피에서 입고 완료 눌렀는데 아직도 입고 대기로 뜨는거야? 문제점 파악"` → `"응 난 게시위치에서 입고완료 눌렀어"`.
+
+1. **입고 확인 ↔ 상태 동기화** (`app.js` · `deliveredStatusOf(a)` · `applyDeliveredStatus(a)` · `toggleLocDelivered(id)`) — 게시위치의 **📦 입고확인**을 켜면 `deliveredQty = awardedOf(a) || qtyOf(a)` 를 채우고 `입고대기`·`잔여석확정` 상태를 **`입고완료`** 로 바꿉니다. 게첨 주가 지난 주인 건만 곧바로 `게시중`, 이번 주(예: 2026-12-28)·다음 주(2027-01-04) 건은 `입고완료` 로 둡니다(아직 안 걸린 자리가 있어 `게시중` 으로 오해되지 않게). 해제하면 `입고완료` → **`입고대기`** 로 복원하고 `게시중`·`게시종료` 는 유지합니다(사진으로 승격된 건은 `photoPromotedFrom` 도 `입고대기` 로 보정).
+2. **r188 자동 승격과 호환** — `applyDeliveredStatus` 는 상태를 `입고완료` 로 바꾼 뒤 `photoReconcileAppStatus(week)` 를 호출합니다. `PHOTO_PRE_POST_STATUS = ['입고대기', '입고완료', '잔여석확정', '승인']` 이라 입고대기·입고완료 모두 배정된 전 자리에 게첨사진이 다 있으면 **`게시중`** 으로 승격되고, 사진을 지우면 원래 상태로 돌아옵니다.
+3. **`confirmDeliver(ids)`** — `a.round === ROUND.id ? '입고완료' : '게시중'` 대신 `applyDeliveredStatus(a)` 를 써서 게첨 주 기준으로 이번 주·다음 주 입고 확인 → `입고완료`, 지난 주 → `게시중` 으로 일관됩니다.
+4. **화면** — `admin-loc.html` 안내 문구에 입고확인 시 접수 상태도 `입고완료` 로 바뀌고(다시 누르면 `입고대기` 복원) 전 자리 사진 시 `게시중` 자동 승격을 명시. `admin-deliver.html` 은 입고 확인된 `입고완료` 건에 `게시 시작` 버튼이 나오고, `mypage.html`·`mypage-detail.html` 은 `입고 완료 · 게시 대기` 배지로 표시됩니다.
+5. **공용 DB** — `lottery_state` version **324 → 325** (CAS). `delivered === true && status === '입고대기'` 이던 45건(2026-12-28 35 · 2027-01-04 4 · 2027-01-25 3 · 2027-02-01 3)만 `status = '입고완료'` 로 변경(다른 필드·건 무변경).
+6. **캐시 버스터** `20261229r191` (전 페이지 33개 · `?v=` 97곳).
+
+검증: `python3 verify_r191.py` 로컬 **38/38 PASS** · `python3 verify_live_r191.py` 라이브 **18/18 PASS** — `docs/releases-r191.md` 참고.
