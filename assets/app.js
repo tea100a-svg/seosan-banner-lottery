@@ -22014,6 +22014,29 @@
     toast(a.company + ' 게첨 사전준비를 ' + (a.locPrep ? '완료로 체크했습니다.' : '해제했습니다.'));
     return a.locPrep;
   }
+  /* r191 (2026-12-29 김재봉 님 지시 "내가 홈피에서 입고 완료 눌렀는데 아직도 입고 대기로 뜨는거야? 문제점 파악") —
+     입고 확인(delivered)과 접수 건 상태(status)를 서로 맞춘다.
+     · 입고 확인을 켜면: deliveredQty 를 채우고, 입고대기·잔여석확정 → 입고완료.
+       게첨 주가 지난 주(이미 게첨 기간이 지난 주)인 건만 곧바로 게시중. 이번 주(예: 12.28)·다음 주는
+       '입고완료'로 두고, 배정된 모든 자리에 게첨사진이 다 올라온 건만 r188 규칙(photoReconcileAppStatus)이 '게시중'으로 승격한다.
+     · 입고 확인을 해제하면: 입고완료 → 입고대기로 되돌린다(게시중·게시종료는 유지).
+       사진으로 승격된 건(photoPromotedFrom = '입고완료')은 되돌림 기준도 '입고대기'로 바꿔 둔다. */
+  function deliveredStatusOf(a) {
+    var wk = weekStartOf((a && (a.start || a.week || a.postStart)) || ROUND.postStart);
+    return (wk < weekStartOf(getNowISO())) ? '게시중' : '입고완료';
+  }
+  function applyDeliveredStatus(a) {
+    if (!a) return false;
+    var st = String(a.status || '');
+    if (st !== '입고대기' && st !== '잔여석확정') return false;
+    a.status = deliveredStatusOf(a);
+    if (a.status === '입고완료') {
+      var wk = weekStartOf(a.start || a.week || a.postStart || ROUND.postStart);
+      /* r188 — 배정된 모든 자리에 게첨사진이 이미 있으면 '게시중'으로 승격(photoPromotedFrom = '입고완료') */
+      try { photoReconcileAppStatus(wk); } catch (e) { }
+    }
+    return true;
+  }
   /* 게시위치 — 단수별 배정 건에서 바로 입고확인 (입고 화면과 같은 데이터) */
   function toggleLocDelivered(id) {
     var a = findApp(id);
@@ -22025,8 +22048,16 @@
     }
     a.delivered = !a.delivered;
     a.deliveredAt = a.delivered ? nowStamp() : null;
-    /* r178 — 입고 확인을 해제하면 자리별 미입고 표시도 깔끔히 지운다 */
-    if (!a.delivered) delete a.missingSlots;
+    if (a.delivered) {
+      a.deliveredQty = awardedOf(a) || qtyOf(a);
+      applyDeliveredStatus(a);
+    } else {
+      /* r178 — 입고 확인을 해제하면 자리별 미입고 표시도 깔끔히 지운다 */
+      delete a.missingSlots;
+      /* r191 — 입고완료 → 입고대기 복원(게시중·게시종료는 유지 · 사진 승격 건은 되돌림 기준도 입고대기로) */
+      if (a.status === '입고완료') a.status = '입고대기';
+      else if (a.status === '게시중' && a.photoPromotedFrom === '입고완료') a.photoPromotedFrom = '입고대기';
+    }
     audit('입고', a.id + ' ' + a.company + ' 입고확인 ' + (a.delivered ? '완료' : '해제') + ' (' + accessRoleLabel() + ')');
     save();
     renderLoc();
@@ -22642,7 +22673,9 @@
       a.deliveredQty = awardedOf(a) || qtyOf(a);
       /* r178 — 새로 입고확인한 건의 예전 자리별 미입고 표시는 깔끔히 지운다 */
       delete a.missingSlots;
-      a.status = (a.round === ROUND.id) ? '입고완료' : '게시중';
+      /* r191 — 회차 번호(a.round === ROUND.id) 대신 게첨 주 기준: 이번 주·다음 주의 입고 확인은 '입고완료'
+         (배정된 모든 자리에 게첨사진이 다 있으면 r188 규칙으로 '게시중' 승격 · 지난 주 건만 곧바로 '게시중') */
+      applyDeliveredStatus(a);
       n += 1;
       audit('입고', a.id + ' ' + a.company + ' 현수막 ' + a.deliveredQty + '매 실물 입고 확인 — ' + placementName(a.assignedTo || a.p1));
     });
