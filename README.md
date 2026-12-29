@@ -232,6 +232,15 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 - **캐시 버스터** `20261228r188` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 - 자세한 내용은 맨 아래 `r188 개정` 절과 `docs/releases-r188.md` 를 보세요.
 
+## 작업지시서·게시위치 '🔁 이어 게시' 표시 — 설치(게시) 칸으로 이동 + 게시위치 출력 (r190, 2026-12-29)
+
+- 2026-12-29 김재봉 님 지시 — `"이어게시는 철거쪽이 아니라 설치쪽에 있어야는거 아니니?"` · `"기왕 표시 하는거 게시위치 페이지에도 출력해줘"`.
+- **작업지시서(`admin-docs.html`)** — 이어 게시 줄(`tr.wo-row-cont`)의 '회수 할 현수막' 두 칸은 빈 칸(`td.wo-cont-blank`)으로 비우고, '게시 할 현수막' 두 칸(광고내용·업체)에 `🔁 이어 게시` 배지 + 파란 글씨 `#1d4ed8` + `title="🔁 이어 게시 <원문>"` 을 표시합니다. r183 파란 글씨 · r185 한 줄 말줄임 · r186 `📦 회수요청` 보라 · `⚠️ 미입고` 빨강과 그대로 공존하며, 인쇄(`@media print` · `body.print-wo`)에도 유지됩니다.
+- **게시위치(`admin-loc.html`)** — 작업지시서 `woData` 와 같은 기준(`woSameBanner` · 직전 주차 같은 게시대·같은 단)으로 `locContinueKeysOf()` 가 자리별 이어 게시를 판정합니다. 왼쪽 목록에 `🔁 이어 게시 N매`(`li-cont`), 상세 상단 요약에 `🔁 이어 게시 N매`(`loc-cont-head`), 설치코스 표의 해당 행에 `🔁 이어 게시` 배지(`.loc-cont-mark`) + 게시장소 파란 글씨 + 행 배경(`#f4f7fd`)을 표시하고 인쇄(`@media print` · `body.print-loc`)에도 그대로 나옵니다.
+- **실데이터** — 2026-12-28 작업지시서 이어 게시 9행(광고랜드 7 · 이십일세기 2), 2026-12-21 14행, 2027-01-04 1행. 게시위치: 2027-01-04 돌체디자인 1매 · 2026-12-28 광고랜드 7매 / 이십일세기 2매(7매 중 부분 2매) · 2026-12-21 4건 14매.
+- **캐시 버스터** `20261229r190` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+- 자세한 내용은 맨 아래 `r190 개정` 절과 `docs/releases-r190.md` 를 보세요.
+
 ## 참고
 
 - 시연용 프로토타입입니다. 실제 접수·추첨·입금·입고와 연결되지 않습니다.
@@ -890,3 +899,18 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261229r189` (전 페이지 33개 · `?v=` 97곳).
 
 검증: `python3 verify_r189.py` 로컬 **25/25 PASS** · `python3 verify_live_r189.py` 라이브 **12/12 PASS** — `docs/releases-r189.md` 참고.
+
+---
+
+## r190 개정 (2026-12-29) — '🔁 이어 게시' 표시를 설치(게시) 칸으로 이동 + 게시위치(admin-loc) 출력
+
+김재봉 님 지시 — `"이어게시는 철거쪽이 아니라 설치쪽에 있어야는거 아니니?"` · `"기왕 표시 하는거 게시위치 페이지에도 출력해줘"`.
+
+1. **작업지시서 — 이어 게시를 게시(설치) 칸으로** (`app.js` · `renderWorkOrder()`) — `ct`(이어 게시) 줄의 '회수 할 현수막' 두 칸은 빈 칸 `<td class="wo-cell blank wo-cont-blank"></td>` 로 비우고, '게시 할 현수막' 두 칸(광고내용·업체)에 `🔁 이어 게시` 배지(`span.wo-cont-badge`) + 광고내용·업체 + 파란 글씨 `#1d4ed8` + `title="🔁 이어 게시 <원문>"` 을 표시합니다. `psShow = pa || (ct && ct.app) || null` 로 게시분이 없을 때도 이어 게시된 현수막을 보여 줍니다. 셀 클래스에 `wo-cont-cell`(배경 #f4f7fd)이 붙고, r183 `wo-miss-cell`(빨강)이 겹치면 빨강이 이기고 배지·태그는 함께 남습니다. r186 `wo-ret-cell`(보라) · r185 한 줄 말줄임 그대로.
+2. **게시위치 — 이어 게시 판정** (`app.js` · `LOC_PREV_POST_STATUS = ['게시중','입고완료','게시종료']` · `locPrevWeekPostList(wk)` · `locContinueKeysOf(a, wk, prevList, rowsAt)` · `locContinuePlaceTxt(keys)`) — 직전 주차(7일 전) 게시분 중 이번 주 같은 게시대(`pid`)·같은 단(`slot`)에 같은 광고내용·업체(`woSameBanner`)인 자리를 이어 게시로 봅니다(한쪽 단이 비면 게시대 전체 · 고장 게시대 제외 · 배정된 접수 건만). 작업지시서 `woData` 와 같은 기준입니다.
+3. **게시위치 — 화면 표시** — 왼쪽 목록 `· 🔁 이어 게시 N매`(`b.li-cont` · `#1d4ed8` · `data-loccont` · `.is-cont` · `title` 에 자리 이름) · 상세 상단 요약 `🔁 이어 게시 N매`(`b.loc-cont-head`) · 설치코스 표 해당 행 `tr.loc-row-cont` · `data-loccont="1"` · 게시장소 `span.loc-cont-mark` 배지 + 파란 글씨 `#1d4ed8` + 행 배경 `#f4f7fd` + 왼쪽 파란 띠. 검증 훅 `locContinue(id, wk)` · `locPrevPostN(wk)`.
+4. **CSS** (`style.css` 맨 아래 r190 절) — 작업지시서 `tr.wo-row-cont > td.wo-cont-blank`(흰 바탕) · `td.wo-cont-cell`(#f4f7fd) · `.wo-cont-badge`(파랑 #1d4ed8 · 테두리 #93b4f5 · 배경 #e8efff) / 게시위치 `.li-cont` · `.loc-cont-head` · `.loc-table tr.loc-row-cont td` · `td.loc-place b` · `.loc-cont-mark` — 같은 규칙을 `@media print` `body.print-wo` · `body.print-loc` 에도 둡니다.
+5. **안내 문구** — `admin-docs.html` 상단 설명(게시 할 현수막 칸에 배지 + 파란 글씨 · 회수 칸 비움) · `admin-loc.html` 안내 상자(목록 🔁 이어 게시 N매 · 설치코스 표 배지).
+6. **캐시 버스터** `20261229r190` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
+
+검증: `python3 verify_r190.py` 로컬 **PASS** · `python3 verify_live_r190.py` 라이브 **PASS** — `docs/releases-r190.md` 참고.

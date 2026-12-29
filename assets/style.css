@@ -3764,3 +3764,38 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-wo #woTable tbody tr td.wo-photo-cell .wo-photo-tag{color:#0f766e !important;border-color:#0f766e !important;background:#ccfbf1 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.print-loc .loc-photo-badge{background:#ccfbf1 !important;color:#0f766e !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r190 (2026-12-29) — '🔁 이어 게시' 표시를 철거(회수) 칸 → 설치(게시) 칸으로 이동 + 게시위치(admin-loc) 출력
+   · 김재봉 님 지시 — "이어게시는 철거쪽이 아니라 설치쪽에 있어야는거 아니니?
+     기왕 표시 하는거 게시위치 페이지에도 출력해줘"
+   · 작업지시서(admin-docs) — 이어 게시 줄(tr.wo-row-cont)의 '회수 할 현수막' 두 칸은 빈 칸(td.wo-cont-blank),
+     '게시 할 현수막' 두 칸(td.wo-cont-cell)에 🔁 이어 게시 배지(.wo-cont-badge) + 파란 글씨 #1d4ed8
+   · 게시위치(admin-loc) — 왼쪽 목록 🔁 이어 게시 N매(.li-cont) · 상세 요약(.loc-cont-head) ·
+     설치코스 표 해당 행(tr.loc-row-cont) 게시장소 배지(.loc-cont-mark) + 파란 글씨 #1d4ed8
+   · 화면·인쇄(@media print · body.print-wo · body.print-loc) 공통
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 작업지시서: 이어 게시 줄 — 회수 칸은 빈 칸, 게시 칸에 🔁 이어 게시 배지 + 파란 글씨 ── */
+#woTable tbody tr.wo-row-cont > td.wo-cont-blank{background:#ffffff !important}
+#woTable tbody tr.wo-row-cont > td.wo-cont-cell{background:#f4f7fd !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr.wo-row-cont > td.wo-cont-cell .wo-cont-badge{display:inline-block;margin-right:4px;padding:0 6px;border-radius:5px;border:1px solid #93b4f5;background:#e8efff;color:#1d4ed8;font-size:10px;font-weight:800;white-space:nowrap}
+@media print{
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-blank{background:#ffffff !important}
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell{background:#f4f7fd !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell .wo-cont-badge{color:#1d4ed8 !important;border-color:#93b4f5 !important;background:#e8efff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* ── 게시위치(admin-loc): 이어 게시 — 목록 배지 · 상세 요약 · 설치코스 표 행 ── */
+.loc-item .li-sub b.li-cont{color:#1d4ed8;font-weight:900}
+.loc-cont-head{color:#1d4ed8;font-weight:900}
+.loc-table tr.loc-row-cont td{background:#f4f7fd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.loc-table tr.loc-row-cont td.loc-place b{color:#1d4ed8}
+.loc-table tr.loc-row-cont > td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
+.loc-cont-mark{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;border:1px solid #93b4f5;background:#e8efff;color:#1d4ed8;font-size:10px;font-weight:900;line-height:1.5;white-space:nowrap;vertical-align:middle}
+@media print{
+  body.print-loc .loc-table tr.loc-row-cont td{background:#f4f7fd !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-loc .loc-table tr.loc-row-cont td.loc-place b{color:#1d4ed8 !important}
+  body.print-loc .loc-table tr.loc-row-cont > td:first-child{box-shadow:inset 3px 0 0 #1d4ed8 !important}
+  body.print-loc .loc-cont-mark{color:#1d4ed8 !important;border-color:#93b4f5 !important;background:#e8efff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

@@ -21361,6 +21361,50 @@
   }
   function locMissingN(a) { return locMissingRowsOf(a).length; }
   function locMissingPlaceTxt(a) { return locMissingRowsOf(a).map(locPlaceTxt).join(', '); }
+  /* r190 (2026-12-29 김재봉 님 지시 — "이어게시는 철거쪽이 아니라 설치쪽에 있어야는거 아니니? 기왕 표시 하는거 게시위치 페이지에도 출력해줘") —
+     게시위치(admin-loc) 이어 게시 판정 — 작업지시서(woData)와 같은 기준:
+       직전 주차(7일 전)에 게시된 현수막(게시중·입고완료·게시종료)이 이번 주 같은 게시대(pid)·같은 단(slot)에
+       같은 광고내용·업체(woSameBanner)로 다시 게시되면 그 자리는 '이어 게시'(철거 제외).
+       · 한쪽 단이 비어 있으면 게시대 전체와 맞춘다(woData 와 같은 규칙)
+       · 작업지시서처럼 고장 게시대는 제외 · 배정된 접수 건(awardedPlacesOf)의 자리만 본다 */
+  var LOC_PREV_POST_STATUS = ['게시중', '입고완료', '게시종료'];
+  function locPrevWeekPostList(wk) {
+    var prevWk = addDays(weekStartOf(wk || locWeekStart()), -7);
+    var out = [];
+    db.apps.forEach(function (b) {
+      if (!b || LOC_PREV_POST_STATUS.indexOf(b.status) < 0) return;
+      if (weekStartOf(b.start || ROUND.postStart) !== prevWk) return;
+      awardedPlacesOf(b).forEach(function (pl) {
+        if (!pl || !pl.pid || !boardById(pl.pid)) return;
+        out.push({ pid: pl.pid, slot: String(pl.slot || woSlotOf(b, pl.pid) || ''), app: b });
+      });
+    });
+    return out;
+  }
+  function locContinueKeysOf(a, wk, prevList, rowsAt) {
+    /* 반환 { 'pid:slot': { pid, slot, place, prev } } — 이어 게시 자리만 */
+    var out = {};
+    if (!a || !awardedPlacesOf(a).length) return out;
+    var list = prevList || locPrevWeekPostList(wk || locWeekStart());
+    if (!list.length) return out;
+    var rows = rowsAt || locRowsOf(a);
+    rows.forEach(function (r) {
+      var p = boardById(r.pid);
+      if (p && p.broken) return;
+      for (var i = 0; i < list.length; i++) {
+        var x = list[i];
+        if (x.app === a || x.pid !== r.pid) continue;
+        if (!woSameBanner(a, x.app)) continue;
+        if (r.slot && x.slot && r.slot !== x.slot) continue;
+        out[locSlotKeyOf(r)] = { pid: r.pid, slot: r.slot, place: locPlaceTxt(r), prev: x.app };
+        break;
+      }
+    });
+    return out;
+  }
+  function locContinuePlaceTxt(keys) {
+    return Object.keys(keys || {}).map(function (k) { return keys[k].place; }).join(', ');
+  }
   function locWeekStart() { return weekStartOf(ui.locWeek || locDefaultWeek()); }
   /* r174 (2026-12-26 김재봉 님 지시 — "게시위치는 다음주 준비하는 페이지야. 다음주가 기본위치 / 일요일은 이번주가 기본위치")
      · 게시위치(admin-loc)를 열면 기본으로 여는 회차 = 내일이면 게사를 시작하는 다음 게첨 주(월요일 시작 주차 기준 +7일)
@@ -21844,6 +21888,8 @@
     var locListRows = 0;
     list.forEach(function (a) { locListRows += locRowsOf(a).length; });
     var locCum = 0;
+    /* r190 — 이어 게시 판정용 직전 주차 게시분 목록 (목록 전체에서 한 번만 모은다) */
+    var prevPost = locPrevWeekPostList(wk);
     $('#locList').innerHTML = list.length ? list.map(function (a, i) {
       var rows = locRowsOf(a);
       locCum += rows.length;
@@ -21861,11 +21907,15 @@
       var retLb = a.returnRequested === true ? ' · <b class="li-ret">📦 회수요청</b>' : '';
       var missTxt = partial ? ' · <b class="li-miss">⚠️ ' + esc(locMissingPlaceTxt(a)) + '</b>' : '';
       var photoTxt = phDoneN ? ' · <b class="li-photo">📷 게시완료 ' + phDoneN + '/' + rows.length + '</b>' : '';
-      return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (partial ? ' is-partial' : '') + (a.returnRequested === true ? ' is-ret' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '" data-locmissingn="' + missN + '">' +
+      /* r190 — 이어 게시 자리(직전 주차 같은 자리에 같은 현수막) — 왼쪽 목록 배지 🔁 이어 게시 N매 */
+      var contKeys = locContinueKeysOf(a, wk, prevPost, rows);
+      var contN = Object.keys(contKeys).length;
+      var contTxt = contN ? ' · <b class="li-cont" title="' + esc('직전 주차 같은 자리에 같은 현수막이 이어 게시됩니다 — 철거 대상 아님 · ' + locContinuePlaceTxt(contKeys)) + '">🔁 이어 게시 ' + contN + '매</b>' : '';
+      return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (partial ? ' is-partial' : '') + (a.returnRequested === true ? ' is-ret' : '') + (contN ? ' is-cont' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '" data-locmissingn="' + missN + '" data-loccont="' + contN + '">' +
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="' + tagCls + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +
-        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + photoTxt + prep + retLb + missTxt + '</span>' +
+        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + contTxt + photoTxt + prep + retLb + missTxt + '</span>' +
         '</button>';
     }).join('') : '<div class="empty">' + (ui.locMissOnly ? '미입고 · 부분입고 건이 없습니다.' : '조건에 맞는 배정·접수 건이 없습니다.') + '</div>';
     renderLocDetail();
@@ -21886,8 +21936,12 @@
     /* r186 — 회수 요청(returnRequested) 표시 · 토글 버튼 (admin-loc 상세 → 작업지시서 회수 칸 강조) */
     var retOn = (a.returnRequested === true);
     var retHead = retOn ? ' · <b class="loc-ret-head">📦 회수 요청</b>' : '';
+    /* r190 — 이어 게시 자리(직전 주차 같은 자리에 같은 현수막) — 상세 요약 · 행 표시 */
+    var contKeys = locContinueKeysOf(a, wkLoc, null, rows);
+    var contN = Object.keys(contKeys).length;
+    var contHead = contN ? ' · <b class="loc-cont-head" title="' + esc('직전 주차 같은 자리에 같은 현수막이 이어 게시됩니다 — 철거 대상 아님 · ' + locContinuePlaceTxt(contKeys)) + '">🔁 이어 게시 ' + contN + '매</b>' : '';
     var head = '<div class="loc-detail-head"><div><b>' + esc(a.company) + ' · ' + esc(a.text || '') + ' 의 설치코스</b>' +
-      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(effectiveAppStatus(a, wkLoc) || a.status) + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
+      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(effectiveAppStatus(a, wkLoc) || a.status) + contHead + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
@@ -21909,6 +21963,8 @@
         var row5 = ((i + 1) % 5 === 0);
         var slotKey = locSlotKeyOf(r);
         var isMiss = a.delivered && missKeys.indexOf(slotKey) >= 0;
+        /* r190 — 이 자리가 이어 게시 자리인가 (직전 주차 같은 게시대·같은 단에 같은 현수막) */
+        var cont = !!contKeys[slotKey];
         /* r188 — 이 자리(게시대·동)에 게첨사진이 1장 이상 있으면 입고대기 대신 '📷 게시완료' */
         var phDone = a.status !== '게시종료' && hasPhotoForSlot(wkLoc, r.pid, r.slot);
         var dlvTd;
@@ -21925,11 +21981,11 @@
         } else {
           dlvTd = '<button class="btn sm primary" type="button" data-locdeliver="' + esc(a.id) + '">📦 입고확인</button>';
         }
-        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + (isMiss ? ' loc-row-missing' : '') + (phDone ? ' loc-row-photo' : '') + '">' +
+        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + (isMiss ? ' loc-row-missing' : '') + (phDone ? ' loc-row-photo' : '') + (cont ? ' loc-row-cont' : '') + '"' + (cont ? ' data-loccont="1"' : '') + '>' +
           '<td class="mono"><button type="button" class="loc-rowtoggle" data-locaddrrow="' + i + '" title="이 행의 주소·위치설명 보기/숨기기" aria-label="주소 보기">' +
             (rowOn ? '▾' : '▸') + '</button> ' + (i + 1) + '</td>' +
           '<td><span class="loc-day-tag">' + esc(r.day) + '</span></td>' +
-          '<td class="loc-place"><b>' + esc(locPlaceTxt(r)) + '</b>' + (assigned ? '' : ' <span class="sm">(신청)</span>') + (isMiss ? ' <span class="loc-miss-mark">⚠️ 미입고</span>' : '') + '</td>' +
+          '<td class="loc-place"><b>' + esc(locPlaceTxt(r)) + '</b>' + (assigned ? '' : ' <span class="sm">(신청)</span>') + (cont ? ' <span class="loc-cont-mark">🔁 이어 게시</span>' : '') + (isMiss ? ' <span class="loc-miss-mark">⚠️ 미입고</span>' : '') + '</td>' +
           '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td class="loc-addr"><span class="loc-addr-dong">' + esc(locDongTxt(r)) + '</span><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
@@ -24199,8 +24255,11 @@
         /* r185 (2026-12-28 김재봉 님 지시) — 업체명·광고내용이 길어도 두 줄로 줄바꿈되지 않게 한 줄 말줄임(…) 처리.
            · 표는 table-layout:fixed + colgroup 폭, 셀(.wo-cell)은 white-space:nowrap;overflow:hidden;text-overflow:ellipsis (style.css)
            · 마우스 호버 시 전체 원문을 볼 수 있게 title 에 배지 + 원문을 넣는다 */
-        var rmTxt = ct ? ((ct.app && ct.app.text) || '') : (ra ? (ra.text || '') : '');
-        var rmAdv = advOfApp(ct ? ct.app : ra);
+        /* r190 (2026-12-29 김재봉 님 지시 "이어게시는 철거쪽이 아니라 설치쪽에 있어야는거 아니니?") —
+           이어 게시 현수막은 철거(회수) 대상이 아니다 → '회수 할 현수막' 두 칸은 비우고,
+           '게시 할 현수막' 두 칸(광고내용·업체)에 🔁 이어 게시 배지 + 파란 글씨(#1d4ed8)로 표시한다. */
+        var rmTxt = ra ? (ra.text || '') : '';
+        var rmAdv = advOfApp(ra);
         var rmNmTxt = rmAdv ? (rmAdv.name || '') : '';
         /* r186 (2026-12-28 김재봉 님 지시 "광고 매니아 서산 포도 현수막 회수 요청. 회수 요청한 현수막은 작업 지시서에서 글씨 강조 부탁해.") —
            회수 요청된 현수막(a.returnRequested === true)은 '회수 할 현수막' 두 칸(광고내용·업체)을 짙은 보라 굵은 글씨 + 📦 회수요청 태그로 강조한다 (화면·인쇄 공통).
@@ -24209,24 +24268,27 @@
         var rmRetCls = rmReq ? ' wo-ret-cell' : '';
         var rmReqTag = rmReq ? '<span class="wo-ret-tag">📦 회수요청</span>' : '';
         var rmCells = ct
-          ? '<td class="wo-cell wo-cont-cell" title="' + esc('🔁 이어 게시 ' + rmTxt) + '"><span class="wo-cont-badge">🔁 이어 게시</span> <span class="wo-cont-t">' + esc(rmTxt) + '</span></td>' +
-            '<td class="wo-cell wo-cont-cell" title="' + esc(rmNmTxt) + '"><span class="co wo-cont-t">' + esc(rmNmTxt) + '</span></td>'
+          ? '<td class="wo-cell blank wo-cont-blank"></td>' +
+            '<td class="wo-cell blank wo-cont-blank"></td>'
           : '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc((rmReq ? '📦 회수요청 ' : '') + rmTxt) + '"' : '') + '>' + (ra ? rmReqTag + esc(rmTxt) : '') + '</td>' +
             '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
         /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
         var missPs = !!(pa && woMissingAt(pa, p.id, code));
-        var psCls = (pa ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '') + (phDone ? ' wo-photo-cell' : '');
+        /* r190 — 이어 게시 자리는 '게시 할 현수막' 칸(광고내용·업체)에 배지 + 파란 글씨 (ct 인데 이번 주 게시분이 없으면 이어 게시된 전주 현수막을 그대로 보여 준다) */
+        var psShow = pa || (ct && ct.app) || null;
+        var psCls = (psShow ? '' : ' blank') + (missPs ? ' wo-miss-cell' : '') + (phDone ? ' wo-photo-cell' : '') + (ct ? ' wo-cont-cell' : '');
         /* r185 — 게시 할 현수막 칸(광고내용·업체)도 한 줄 말줄임 + 전체 원문 title */
-        var psTxt = pa ? (pa.text || '') : '';
-        var psAdv = pa ? advOfApp(pa) : null;
+        var psTxt = psShow ? (psShow.text || '') : '';
+        var psAdv = psShow ? advOfApp(psShow) : null;
         var psNmTxt = psAdv ? (psAdv.name || '') : '';
-        var psTagTxt = (phDone ? '📷 게시완료 ' : '') + (!pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : '')));
-        var psTitle = pa ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
+        var psTagTxt = (ct ? '🔁 이어 게시 ' : '') + (phDone ? '📷 게시완료 ' : '') + (!pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : '')));
+        var psTitle = psShow ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
+        var psCoTitle = psShow ? ((ct ? '🔁 이어 게시 ' : '') + psNmTxt) : '';
         rows.push({ dong: codeLetter, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
           assoc: woAssoc, cont: !!ct, ret: rmReq, miss: missPs, photo: phDone, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
-          '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psTitle) + '"' : '') + '>' + (pa ? (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
-          '<td class="wo-cell' + psCls + '"' + (pa ? ' title="' + esc(psNmTxt) + '"' : '') + '>' + (pa ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psCoTitle) + '"' : '') + '>' + (psShow ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
           '</tr>' });
       });
     });
@@ -29632,6 +29694,16 @@
         missing: locMissingRowsOf(a).map(function (r) { return { key: locSlotKeyOf(r), place: locPlaceTxt(r), day: r.day }; }) };
     },
     locMissFilter: function (on) { if (on !== undefined) ui.locMissOnly = !!on; renderLoc(); return !!ui.locMissOnly; },
+    /* r190 — 게시위치 이어 게시 검증용 훅 — 건별 이어 게시 자리 키 · 직전 주차 게시분 수 */
+    locContinue: function (id, wk) {
+      var a = findApp(id);
+      if (!a) return {};
+      var keys = locContinueKeysOf(a, wk || locWeekStart());
+      var out = {};
+      Object.keys(keys).forEach(function (k) { out[k] = { pid: keys[k].pid, slot: keys[k].slot, place: keys[k].place, prev: keys[k].prev && keys[k].prev.id }; });
+      return out;
+    },
+    locPrevPostN: function (wk) { return locPrevWeekPostList(wk).length; },
     locMissedCount: function () { return locMissedCount(); },
     locPartialOf: function (id) { var a = findApp(id); return a ? { n: locMissingN(a), places: locMissingPlaceTxt(a) } : null; },
     drawLines: function () { return (ui.lastDrawLines || []).slice(); },
