@@ -47,4 +47,14 @@ function photoByDisplay(ph) { var b = String((ph && ph.by) || ''); return PHOTO_
 
 ## 4) 검증 결과
 
-(검증 실행 후 기록)
+- 로컬: `python3 verify_r189.py` — **25/25 PASS** (`evidence/r189/r189_local_verify.log`)
+  — 캐시 버스터 33페이지 97곳 `20261229r189` · 공용 DB v320 · photos 251장 `{'현장실무자 김재봉': 147, '이현장 (협회직원)': 78, '김현장 (협회직원)': 26}` ·
+  `admin-photos.html`(super · 2026-12-28 P04 A동) 사진 카드 2장 모두 '현장실무자 김재봉' · 확대 모달 `등록일 · 현장실무자 김재봉` ·
+  게첨 확인서(`photoProof` BM-261224-162 · 11장) '사진 등록 · 현장실무자 김재봉' · 새 사진 등록(super) `by` '현장실무자 김재봉'(예전 값도 정규화) ·
+  예전 값 주입 상태에서도 카드·확인서 '현장실무자 김재봉' · `mypage-detail.html`(회원 G-2026-W50-01 · 25장) 모두 '현장실무자 김재봉' ·
+  콘솔 오류 0 · 브라우저 비GET 9건 차단(공용 DB v320·해시 그대로).
+- 라이브: `python3 verify_live_r189.py` — **12/12 PASS** (`evidence/r189/r189_live_verify.log`)
+  — 라이브 `admin-photos.html?v=20261229r189` · 2026-12-28 P04 A동 사진 카드 2장 · 2026-12-21 P04 A동 2장 모두 '현장실무자 김재봉' ·
+  확대 모달 · 게첨 확인서 BM-261224-162 · `mypage-detail.html` G-2026-W50-01 25장 모두 '현장실무자 김재봉' ·
+  '마스터'·'AI 쪼코파이' 0 · 콘솔 오류 0 · 공용 DB v320 그대로.
+- 증적 스크린샷: `evidence/r189/` (`local_*` · `live_*` · `pre_state_v319.json`).

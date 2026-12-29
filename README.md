@@ -889,4 +889,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **공용 DB** — `lottery_state` version **319 → 320** (CAS `?version=eq.319`). `state.photos` 251장 중 `by='마스터'` 105장 + `by='AI 쪼코파이'` 42장 = **147장**을 `'현장실무자 김재봉'` 으로 변경. 시연 샘플 `'이현장 (협회직원)'` 78장 · `'김현장 (협회직원)'` 26장과 `state.apps` 등 다른 데이터는 그대로.
 5. **캐시 버스터** `20261229r189` (전 페이지 33개 · `?v=` 97곳).
 
-검증: `python3 verify_r189.py` 로컬 **N/N PASS** · `python3 verify_live_r189.py` 라이브 **N/N PASS** — `docs/releases-r189.md` 참고.
+검증: `python3 verify_r189.py` 로컬 **25/25 PASS** · `python3 verify_live_r189.py` 라이브 **12/12 PASS** — `docs/releases-r189.md` 참고.

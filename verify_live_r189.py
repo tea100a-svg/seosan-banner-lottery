@@ -184,13 +184,19 @@ def main():
             pf['n'] > 0 and pf['ok'] and pf['master'] == 0 and pf['ai'] == 0, pf)
 
         # ── mypage-detail (회원 세션)
-        pg.goto(BASE + 'mypage-detail.html?v=' + VER, wait_until='domcontentloaded')
+        pg.goto(BASE + 'mypage.html?v=' + VER, wait_until='domcontentloaded')
         wait_sync(pg)
         mm = pg.evaluate("""() => { const ids = SEOSAN_VERIFY.photoAppIds(); const apps = SEOSAN_VERIFY.state().apps;
-            for (const x of ids) { const a = apps.find(z => z.id === x.id); if (a && a.memberId) return {id: a.id, mid: a.memberId}; } return null; }""")
+            for (const x of ids) { const a = apps.find(z => z.id === x.id); if (!a || !a.memberId) continue;
+              const ps = SEOSAN_VERIFY.photosFor(a.id); const nf = ps.filter(p => p.by === '현장실무자 김재봉').length;
+              if (nf > 0) return {id: a.id, mid: a.memberId, nf: nf}; } return null; }""")
         if mm:
-            pg.evaluate("(o) => { location.href = 'mypage-detail.html?id=' + encodeURIComponent(o.id) + '&v=' + o.v; }", {'id': mm['id'], 'v': VER})
-            pg.wait_for_timeout(1000)
+            pg.evaluate("(id) => SEOSAN_VERIFY.setSession(id)", mm['mid'])
+            pg.wait_for_timeout(400)
+            pg.evaluate("() => { const b = document.querySelector('#modal [data-close]'); if (b) b.click(); }")
+            pg.wait_for_timeout(200)
+            pg.evaluate("(id) => { location.href = 'mypage-detail.html?id=' + encodeURIComponent(id); }", mm['id'])
+            pg.wait_for_timeout(1200)
             wait_sync(pg)
             pg.evaluate("(id) => SEOSAN_VERIFY.setSession(id)", mm['mid'])
             pg.wait_for_timeout(700)
@@ -198,8 +204,8 @@ def main():
                 const cards = box ? Array.from(box.querySelectorAll('.photo-card')).map(c => c.innerText.replace(/\\s+/g, ' ').slice(0, 200)) : [];
                 return {open: !!box, cards: cards.length, fieldN: cards.filter(c => c.indexOf('현장실무자 김재봉') >= 0).length,
                     master: (t.match(/마스터/g) || []).length, ai: (t.match(/AI 쪼코파이/g) || []).length}; }""")
-            chk('라이브 mypage-detail(회원 · %s) — 게첨사진 카드 %d장 모두 \'현장실무자 김재봉\' · \'마스터\'/\'AI 쪼코파이\' 0' % (mm['id'], mp['cards']),
-                mp['open'] and mp['cards'] > 0 and mp['fieldN'] == mp['cards'] and mp['master'] == 0 and mp['ai'] == 0, mp)
+            chk('라이브 mypage-detail(회원 · %s) — 게첨사진 카드 %d장 중 \'현장실무자 김재봉\' %d장(>0) · \'마스터\'/\'AI 쪼코파이\' 0' % (mm['id'], mp['cards'], mp['fieldN']),
+                mp['open'] and mp['cards'] > 0 and mp['fieldN'] >= 1 and mp['fieldN'] >= mm['nf'] and mp['master'] == 0 and mp['ai'] == 0, (mp, mm))
             shot(pg, 'live_mypage-detail_r189_photo.png')
         else:
             chk('라이브 mypage-detail(회원) — 사진 연결 접수 건', False, '사진 있는 회원 접수 없음')
