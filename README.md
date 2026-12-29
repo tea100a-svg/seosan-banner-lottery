@@ -913,4 +913,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **안내 문구** — `admin-docs.html` 상단 설명(게시 할 현수막 칸에 배지 + 파란 글씨 · 회수 칸 비움) · `admin-loc.html` 안내 상자(목록 🔁 이어 게시 N매 · 설치코스 표 배지).
 6. **캐시 버스터** `20261229r190` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r190.py` 로컬 **PASS** · `python3 verify_live_r190.py` 라이브 **PASS** — `docs/releases-r190.md` 참고.
+검증: `python3 verify_r190.py` 로컬 **31/31 PASS** · `python3 verify_live_r190.py` 라이브 **17/17 PASS** — `docs/releases-r190.md` 참고.
