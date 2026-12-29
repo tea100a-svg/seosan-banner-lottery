@@ -13404,7 +13404,7 @@
     return samplePhotoSvg({ place: o.place || '', dong: o.dong || '', text: o.text || '', at: o.at || ph.at || '', seed: o.seed || 1 });
   }
   function photoMeta(ph) {
-    return { id: ph.id, week: weekStartOf(ph.week), pid: ph.pid, dong: String(ph.dong || ''), at: ph.at || '', by: ph.by || '',
+    return { id: ph.id, week: weekStartOf(ph.week), pid: ph.pid, dong: String(ph.dong || ''), at: ph.at || '', by: photoByDisplay(ph),
       uploadedAt: ph.uploadedAt || ph.at || '', expiresAt: photoExpireISO(ph), daysLeft: photoDaysLeft(ph),
       archived: photoArchived(ph), bytes: photoBytesOf(ph), quality: Number(ph.quality) || 0,
       name: ph.name || '', w: ph.w || 0, h: ph.h || 0, sample: !!ph.sample,
@@ -13689,7 +13689,13 @@
     return out;
   }
   function photoCanEdit() { return currentAccessRole() === 'super' || canSeePage('photos'); }
-  function photoByLabel() { return currentAccessRole() === 'super' ? '마스터' : (accessRoleLabel() + ' · ' + ((accessOfficer() || {}).name || '팀원')); }
+  /* r189 — 게첨사진 등록자 표기. 최고권한(super)으로 올린 사진도 화면에는 '마스터' 대신 '현장실무자 김재봉'으로 남긴다
+     (2026-12-29 김재봉 님 지시: "내가 너랑 올린건 현장실무자 김재봉으로"). 예전에 '마스터'·'AI 쪼코파이'로 저장된 사진도
+     photoByDisplay() 가 화면에서 같은 이름으로 보여 준다. */
+  var PHOTO_BY_FIELD = '현장실무자 김재봉';
+  var PHOTO_BY_LEGACY = ['마스터', 'AI 쪼코파이'];
+  function photoByLabel() { return currentAccessRole() === 'super' ? PHOTO_BY_FIELD : (accessRoleLabel() + ' · ' + ((accessOfficer() || {}).name || '팀원')); }
+  function photoByDisplay(ph) { var b = String((ph && ph.by) || ''); return PHOTO_BY_LEGACY.indexOf(b) >= 0 ? PHOTO_BY_FIELD : b; }
   function addPhotoRecord(o) {
     o = o || {};
     var at = o.at || nowStamp();
@@ -13697,7 +13703,7 @@
     var url = String(o.url || '') || (path ? photoStorageUrl(path) : '');
     var ph = {
       id: photoNextId(), week: weekStartOf(o.week || photoWeekOf()), pid: o.pid || ui.photoPid,
-      dong: String(o.dong == null ? ui.photoDong : o.dong), at: at, uploadedAt: o.uploadedAt || at, by: o.by || photoByLabel(),
+      dong: String(o.dong == null ? ui.photoDong : o.dong), at: at, uploadedAt: o.uploadedAt || at, by: photoByDisplay({ by: o.by }) || photoByLabel(),
       name: o.name || '게첨사진.png', w: o.w || 0, h: o.h || 0, sample: !!o.sample,
       bytes: o.bytes || (o.data ? photoDataUrlByteLength(o.data) : 0), quality: Number(o.quality) || 0,
       expiresAt: o.expiresAt || photoExpireISO({ at: at })
@@ -13863,7 +13869,7 @@
         '<div class="summary" style="margin-top:12px"><dl>' +
           '<dt>게시대</dt><dd>' + esc((p ? p.name : '게시대') + ' ' + photoDongLabel(ph.pid, ph.dong)) + '</dd>' +
           '<dt>게첨 기간</dt><dd><b>' + esc(periodTxt(ph.week)) + '</b></dd>' +
-          '<dt>등록일</dt><dd>' + esc(ph.at || '—') + ' · ' + esc(ph.by || '') + '</dd>' +
+          '<dt>등록일</dt><dd>' + esc(ph.at || '—') + ' · ' + esc(photoByDisplay(ph)) + '</dd>' +
           '<dt>사진 제목</dt><dd>' + esc(ph.name || '게첨사진') + ' · ' + esc(photoSizeTxt(photoBytesOf(ph))) + '</dd>' +
           '<dt>회원 노출 종료</dt><dd>' + esc(photoExpireISO(ph) || '—') + ' (등록일로부터 3개월 · 이후 협회 보관함 보관)</dd>' +
         '</dl></div>' +
@@ -13973,7 +13979,7 @@
         '<tr><th>신청 업체</th><td>' + esc(a.company || '—') + '</td><th>실제 광고주</th><td>' + esc(advOfApp(a).name || '—') + '</td></tr>' +
         '<tr><th>현수막 문구</th><td colspan="3">' + esc(a.text || '—') + '</td></tr>' +
         '<tr><th>게첨 기간</th><td>' + esc(dfmt(a.start || ROUND.postStart) + ' ~ ' + dfmt(roundPostEnd(a))) + '</td>' +
-          '<th>사진 등록</th><td>' + esc((ph.at || '') + ' · ' + (ph.by || '')) + '</td></tr>' +
+          '<th>사진 등록</th><td>' + esc((ph.at || '') + ' · ' + photoByDisplay(ph)) + '</td></tr>' +
       '</table>' +
       '<div class="pp-photo"><img src="' + photoDataOf(ph) + '" alt="게첨사진"></div>' +
       '<div class="pp-foot">위 사진은 위 접수 건의 현수막이 지정게시대에 게첨된 현장 사진입니다. · (사)충청남도옥외광고협회 서산시지부 · <b>시연용</b></div>' +
@@ -14097,7 +14103,7 @@
     return '<div class="photo-card' + (ph.sample ? ' sample' : '') + (arch ? ' archived' : '') + '">' +
       '<div class="pc-img" data-photoview="' + esc(ph.id) + '" role="button" tabindex="0" title="클릭하면 확대 보기"><img src="' + photoDataOf(ph) + '" alt="' + esc(cell) + ' 게첨사진" loading="lazy"></div>' +
       '<div class="pc-meta"><b>' + esc(cell) + '</b>' +
-        '<span>' + esc(ph.at || '') + ' · ' + esc(ph.by || '') + '</span>' +
+        '<span>' + esc(ph.at || '') + ' · ' + esc(photoByDisplay(ph)) + '</span>' +
         '<span style="font-weight:700;color:var(--navy3)">' + esc(periodTxt(ph.week)) + '</span>' +
         '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + photoRetainBadgeHTML(ph) +
           (arch ? '<span class="sm">등록 ' + esc(String(ph.uploadedAt || ph.at || '').slice(0, 10)) + ' · 보관함</span>'
@@ -14286,7 +14292,7 @@
       if (to && d > to) return false;
       if (q) {
         var p = boardById(ph.pid);
-        var t = [(p ? p.name : ''), photoDongLabel(ph.pid, ph.dong), ph.name || '', ph.by || '', ph.id].join(' ').toLowerCase();
+        var t = [(p ? p.name : ''), photoDongLabel(ph.pid, ph.dong), ph.name || '', photoByDisplay(ph), ph.id].join(' ').toLowerCase();
         if (t.indexOf(q) < 0) return false;
       }
       return true;

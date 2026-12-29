@@ -876,3 +876,17 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 6. **캐시 버스터** `20261228r188` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 검증).
 
 검증: `python3 verify_r188.py` 로컬 **49/49 PASS** · `python3 verify_live_r188.py` 라이브 **23/23 PASS** — `docs/releases-r188.md` 참고.
+
+---
+
+## r189 개정 (2026-12-29) — 게첨사진 등록자 '마스터' → '현장실무자 김재봉'
+
+김재봉 님 지시 — `"홈페이지 사진 내려 받을 때 올린사람 마스터로 표기 되잖아. 그럼 홈페이지에 마스터가 관여하는것 처럼 보임.."` · `"내가 너랑 올린건 현장실무자 김재봉으로"`.
+
+1. **등록자 표기** (`app.js` · `PHOTO_BY_FIELD = '현장실무자 김재봉'` · `PHOTO_BY_LEGACY = ['마스터', 'AI 쪼코파이']` · `photoByLabel()` · `photoByDisplay(ph)`) — 최고권한(super)으로 게첨사진을 올리면 `by` 가 `'현장실무자 김재봉'` 으로 저장됩니다. `addPhotoRecord()` 는 `by: photoByDisplay({ by: o.by }) || photoByLabel()` 로 예전 값(`'마스터'`·`'AI 쪼코파이'`)이 들어와도 `'현장실무자 김재봉'` 으로 정규화합니다. 다른 직책은 기존처럼 `직책 · 이름` 입니다.
+2. **표시 전부** — `photoMeta(ph)`(검증 훅 `photosOf`·`photosFor`·`photoZipPlan`) · `previewPhoto(id)` 확대 보기 모달(`등록일 · 등록자`) · `photoProofPageHTML(a, ph)` 게첨 확인서 A4(`사진 등록 · 등록일 · 등록자`) · `photoCardHTML(ph, …)` 사진 카드(관리자·보관함·마이페이지) · `photoArchiveFiltered()` 검색어가 `photoByDisplay(ph)` 를 씁니다. 파일명(`downloadPhoto`·`photoFileName`·`photoZipEntryName`·`photoZipFileName`)에는 등록자가 없어 변경 없음.
+3. **역할 이름은 그대로** — `admin-photos.html` 안내 문구(`협회직원 · 마스터`) · 좌측 메뉴 `마스터 관리` · 권한 토스트·역할 배지 등은 손대지 않았습니다(게첨사진 등록자 표기만 변경).
+4. **공용 DB** — `lottery_state` version **319 → 320** (CAS `?version=eq.319`). `state.photos` 251장 중 `by='마스터'` 105장 + `by='AI 쪼코파이'` 42장 = **147장**을 `'현장실무자 김재봉'` 으로 변경. 시연 샘플 `'이현장 (협회직원)'` 78장 · `'김현장 (협회직원)'` 26장과 `state.apps` 등 다른 데이터는 그대로.
+5. **캐시 버스터** `20261229r189` (전 페이지 33개 · `?v=` 97곳).
+
+검증: `python3 verify_r189.py` 로컬 **N/N PASS** · `python3 verify_live_r189.py` 라이브 **N/N PASS** — `docs/releases-r189.md` 참고.
