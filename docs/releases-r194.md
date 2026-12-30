@@ -79,7 +79,7 @@ rows.forEach(function (r) {
   합성(b) 사진 없던 동(용장리 1대 · 5행)에 사진을 하나 넣으면 그 동 전체가 숨음(136행 · 숨김 444) → 빼면 141행 ·
   **합성(c) 📦 회수요청 자리(운산나들목B1)의 게시대·동 사진 1장을 메모리에서 빼면 그 행이 다시 보이고 보라 rgb(91,33,182)/배경 rgb(243,232,255) · 📦 회수요청 태그 그대로** → 되돌리면 141행 ·
   콘솔 오류 0 · 비GET 3건 차단 · 공용 DB v327 해시 그대로.
-- 라이브: `python3 verify_live_r194.py` — **25/25 PASS** (`evidence/r194/r194_live_verify.log`)
+- 라이브: `python3 verify_live_r194.py` — **27/27 PASS** (`evidence/r194/r194_live_verify.log`)
   — 라이브 `admin-docs.html` · `app.js` `?v=20261230r194`(구버전 `20261230r193`/`20261230r192`/`20261229r191` 없음) · r194 코드·안내 문구 · 공용 DB v327 ·
   oracle 대조(580행 게시완료·dongPhoto·미입고 불일치 0/0/0 · dongPhoto 440행) · 게시대·동 단위 판정(사진 있는 동 90개 · 사진 없는 동 28개) ·
   대표 예시 오사삼거리 15/15 · 테크노밸리 주거지역 10/10 · 테크노밸리 상업지역 5/5 숨김(빈자리 포함) ·
@@ -88,7 +88,7 @@ rows.forEach(function (r) {
   「게시 완료 보기」 클릭 580행/📷 389/이어 게시 9 · 숨겼던 빈자리 4곳 복원 · **📦 회수요청 6행 복원(보라 강조)** · 이어 게시 회수 칸 복원(oracle 일치) ·
   구분선 118행 · 다시 끄기 141행 복귀 · 묶음 분할 6등분 숨김 3개/보기 18개 · 인쇄(보기 상태 580행 · 경계선 18 · 이어 게시 파랑/회수요청 보라) ·
   2026-12-21 숨김 487 · 표시 93 · 2027-01-04 숨김 0(580행) · 콘솔 오류 0 · 비GET 2건 차단 · 공용 DB v327 해시 그대로.
-- 증적 스크린샷: `evidence/r194/` — `local_admin-docs_r194_default_hidden.png`(기본 숨김 141행) · `local_admin-docs_r194_default_miss_only.png`(⚠️ 미입고 1행만 남음) · `local_admin-docs_r194_checked_show.png`(게시 완료 보기 580행) · `local_admin-docs_r194_checked_ret.png`(📦 회수요청 6행 보라 복원) · `local_admin-docs_r194_checked_cont.png`(이어 게시 회수 칸 복원) · `local_admin-docs_r194_split6_hidden.png`(6등분 경계) · `local_admin-docs_r194_print_hidden.png`(인쇄) · `local_admin-docs_r194_20261221_hidden.png` · `live_admin-docs_r194_default_hidden.png` · `live_admin-docs_r194_checked_show.png` · `live_admin-docs_r194_checked_cont.png` · `live_admin-docs_r194_split6_hidden.png` · `live_admin-docs_r194_print.png` · `r194_local_verify.log` · `r194_live_verify.log`.
+- 증적 스크린샷: `evidence/r194/` — `local_admin-docs_r194_default_hidden.png`(기본 숨김 141행) · `local_admin-docs_r194_default_miss_only.png`(⚠️ 미입고 1행만 남음) · `local_admin-docs_r194_checked_show.png`(게시 완료 보기 580행) · `local_admin-docs_r194_checked_ret.png`(📦 회수요청 6행 보라 복원) · `local_admin-docs_r194_checked_cont.png`(이어 게시 회수 칸 복원) · `local_admin-docs_r194_split6_hidden.png`(6등분 경계) · `local_admin-docs_r194_print_hidden.png`(인쇄) · `local_admin-docs_r194_20261221_hidden.png` · `live_admin-docs_r194_default_hidden.png` · `live_admin-docs_r194_checked_show.png` · `live_admin-docs_r194_checked_ret.png` · `live_admin-docs_r194_checked_cont.png` · `live_admin-docs_r194_split6_hidden.png` · `live_admin-docs_r194_print.png` · `r194_local_verify.log` · `r194_live_verify.log`.
 
 ## 5) 검증
 
