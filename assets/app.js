@@ -24285,6 +24285,10 @@
         var woAssoc = !!(pa && pm && pm.k !== 'direct');
         /* r188 — 이 자리(게시대·동)에 게첨사진이 있으면 '게시 할 현수막' 앞에 📷 게시완료 태그 (게시종료 주차 제외) */
         var phDone = !!(pa && effectiveSlotStatus(pa, { pid: p.id, slot: code }, wkS) === PHOTO_DONE_STATUS);
+        /* r193 (2026-12-30 김재봉 님 지시 "완료게시대는 빈자리포함 게시대동전체가 완료 되야지..ㅋㅋ") —
+           게시대·동(pid + 동 글자) 단위 게시완료 판정: 이번 주차 게첨사진(state.photos — 게시대·동 단위)이 그 게시대·동에 있으면(r188 hasPhotoForSlot)
+           배정된 자리뿐 아니라 철거·설치가 없는 빈자리 줄까지 그 게시대·동 전체를 기본 숨김한다. */
+        var dongPhoto = hasPhotoForSlot(wkS, p.id, code);
         var pmTag = !pm ? '' : (pm.k === 'direct' ? '<span class="wo-inst">직접설치</span>'
           : (pm.k === 'pending' ? '<span class="wo-inst pend">입고시 협회</span>' : ''));
         /* r185 (2026-12-28 김재봉 님 지시) — 업체명·광고내용이 길어도 두 줄로 줄바꿈되지 않게 한 줄 말줄임(…) 처리.
@@ -24331,7 +24335,7 @@
         var psTitle = psShow ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         var psCoTitle = psShow ? ((ct ? '🔁 이어 게시 ' : '') + psNmTxt) : '';
         rows.push({ dong: codeLetter, code: code, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
-          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
+          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, dongPhoto: dongPhoto, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psCoTitle) + '"' : '') + '>' + (psShow ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
@@ -24362,18 +24366,22 @@
        · 체크하면(ui.woShowPhotoDone) 숨기지 않고 모두 표시한다.
        · ⚠️ 미입고(miss — 이번 주 게시분이 아직 입고되지 않은 자리) · 📦 회수요청(ret · returnRequested — 별도 회수 요청 철거 대상) 자리는 게시완료여도 숨기지 않는다.
        · 같은 자리에 일반 철거(회수) 대상이 남아 있어도 현장에서 전주 철거 + 금주 설치가 함께 끝나 게첨사진이 올라온 것이므로 숨긴다.
+       · r193 (2026-12-30 김재봉 님 지시 "완료게시대는 빈자리포함 게시대동전체가 완료 되야지..ㅋㅋ") —
+         숨김 판정을 행(자리) 단위에서 게시대·동(pid + 동 글자 · dongPhoto = hasPhotoForSlot(wkS, pid, code)) 단위로 넓힌다:
+         게첨사진이 올라온 게시대·동은 배정된 자리뿐 아니라 빈자리(철거·설치 모두 없는 줄)까지 그 동 전체를 숨긴다(⚠️ 미입고 · 📦 회수요청 줄만 예외로 표시).
+         어느 게시대·동 전체가 일반 배정·빈자리뿐이고 예외가 없으면 그 동의 모든 줄이 사라진다.
        · 요약(철거·회수 · 설치 · 설치 요약)과 묶음 분할 목표(전체 협회설치 매수 · 누적)는 전체 행 기준 그대로 — 숨긴 행도 누적 계산에 포함하고,
          경계가 숨긴 행에 닿으면 그 경계선은 그리지 않는다(보이는 행에 닿는 경계선만 표시).
        · 게시동 굵은 구분선(wo-dong-end)은 보이는 행 기준으로 다시 계산 — 숨긴 행 때문에 선이 빠지거나 엉키지 않게 한다. */
     var showPhotoDone = !!ui.woShowPhotoDone;
     var photoHiddenN = 0;
     rows.forEach(function (r) {
-      r.hide = !showPhotoDone && !!r.photo && !r.miss && !r.ret;
+      r.hide = !showPhotoDone && !!r.dongPhoto && !r.miss && !r.ret;
       if (r.hide) photoHiddenN += 1;
     });
     var vrows = rows.filter(function (r) { return !r.hide; });
     WO_LAST_PLAN = rows.map(function (r) {
-      return { pid: r.pid, dong: r.dong, code: r.code, day: r.day, assoc: r.assoc, photo: r.photo, hide: r.hide, ret: r.ret, miss: r.miss,
+      return { pid: r.pid, dong: r.dong, code: r.code, day: r.day, assoc: r.assoc, photo: r.photo, dongPhoto: r.dongPhoto, hide: r.hide, ret: r.ret, miss: r.miss,
         cont: r.cont, marks: (r.marks || []).length };
     });
     if (photoHiddenN) $('#woInfo').textContent += ' · 게시 완료 ' + photoHiddenN + '건 숨김';
@@ -29489,6 +29497,7 @@
     photoAddRaw: function (o) { return photoMeta(addPhotoRecord(o || {})); },
     /* r188 — 게첨사진 게시완료 판정 검증용 훅 */
     photoSlotDone: function (week, pid, slot) { return hasPhotoForSlot(week, pid, slot); },
+    photoCacheClear: function () { photoSlotCacheClear(); },   /* r193 — 게시대·동 단위 숨김 합성 검증용(사진 목록을 메모리에서 고친 뒤 캐시 비우기) */
     photoSlotProgress: function (id, week) { var a = findApp(id); return a ? appSlotPhotoProgress(a, week) : null; },
     effectiveSlot: function (appId, pid, slot, week) { var a = findApp(appId); return a ? effectiveSlotStatus(a, { pid: pid, slot: slot }, week) : null; },
     effectiveApp: function (id, week) { var a = findApp(id); return a ? effectiveAppStatus(a, week) : null; },
