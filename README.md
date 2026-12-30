@@ -981,3 +981,17 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **캐시 버스터** `20261230r194` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · v327 그대로).
 
 검증: `python3 verify_r194.py` 로컬 **57/57 PASS** · `python3 verify_live_r194.py` 라이브 **27/27 PASS** — `docs/releases-r194.md` 참고.
+
+---
+
+## r195 개정 (2026-12-30) — 작업지시서 원클릭 완료 버튼 (✅ 철거완료 · ✅ 확인완료 · ↩️ 완료취소)
+
+김재봉 님 승인 — `"버튼 / 빈게시대는 확인버튼?"` · `"사실 그제 한서대 철거 안했거등"` · `"ㅇㅋ"` (11:05).
+
+1. **데이터 모델** (`app.js`) — `db.woDone[wkS][dongKey] = { kind: 'remove' | 'empty', at: ISO }` (`dongKey = p.id + '|' + codeLetter`, 1대 게시대는 `P24|`). 시드 2곳 · 부팅(`initCore`) · `sbApplyRemote` 에서 기본값·정규화. `save()` 로 localStorage 사본 + 공용 DB `lottery_state` 스냅샷(JSON)에 db 와 함께 저장되고, 새로고침 시 `row.state` 에서 복원됩니다.
+2. **대상 판정 · 숨김** (`renderWorkOrder()`) — 각 행에 `dongKey · hasInstall: !!(pa || ct) · hasRemove: !!ra` 를 두고 게시대·동 단위로 집계: `eligible = !hasDongPhoto && !hasInstall` · `kind = hasRemove ? 'remove' : 'empty'`. 회수만 있는 동은 **✅ 철거완료**, 빈 동은 **✅ 확인완료** 버튼이 붙고, 설치·이어게시 있는 동과 게첨사진 있는 동에는 붙지 않습니다. 완료된 동은 `r.hide = !showPhotoDone && (!!r.dongPhoto || r.isManualDone) && !r.miss;` 로 기본 숨김(빈자리 포함, `#woInfo` 「게시 완료 N건 숨김」에 합산). `woRowPlan()` 에 `dongKey · hasInstall · hasRemove · woDoneEligible · woDoneKind · isManualDone` 추가.
+3. **버튼 · 클릭** — 그 동의 첫 번째 보이는 행 「게시 할 현수막」 광고내용 칸(td index 3)에 작은 인라인 버튼 1개(`.wo-done-btn remove|empty|undo` · `data-wodone="1" data-wodonekey data-wodonekind` · `type="button"`). 클릭 → `woDoneToggle(key, kind)` → `db.woDone[wkS][key] = { kind, at }` → `save()` → `renderWorkOrder()`. 「게시 완료 보기」 체크 시 완료 동 버튼은 **↩️ 완료취소**로 바뀌고, 누르면 `delete db.woDone[wkS][key]` 후 미완료 복원. `@media print · body.print-wo` 에서 `.wo-done-btn{display:none !important}`.
+4. **실데이터** (공용 DB v327 · 2026-12-28 주차) — 전체 게시대·동 118개 중 대상 19개(**✅ 철거완료 6** — 한서대입구 · 세무서사거리 수석A · 오토밸리입구A · 대산종합시장A · 화곡삼거리B · 독곶사거리 · **✅ 확인완료 13** — 용장리 · 원터삼거리 · 성우가든앞 · 부석중학교 · 고잠교차로 · 무장고가교 · 다이모스삼거리 · 오스카빌후문A · 대산종합시장B · 화천리육교 · 무장리입구 · 삼길포 · 기은LG@입구) · 제외: 설치·이어게시 있는 동 9개 · 게첨사진 있는 동 90개 · 대상 동 행 95행 · 기본 표시/숨김은 r194 와 동일 141/439.
+5. **캐시 버스터** `20261230r195` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · v327 그대로).
+
+검증: `python3 verify_r195.py` 로컬 **77/77 PASS** · `python3 verify_live_r195.py` 라이브 — `docs/releases-r195.md` 참고.

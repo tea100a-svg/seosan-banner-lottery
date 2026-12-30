@@ -6533,6 +6533,7 @@
       eventApprovers: [],
       penalties: [],
       reclaimed: {},
+      woDone: {},                /* r195 — 작업지시서 수동 완료(✅ 철거완료 · ✅ 확인완료) — db.woDone[wkS][pid|동글자] = { kind, at } */
       customPlaces: [],
       removedPlaces: [],
       placeRenames: {},
@@ -6682,6 +6683,7 @@
       penalties: SEED_PENALTIES.map(function (p) { var o = {}; for (var k in p) { o[k] = p[k]; } return o; }),
       pwResetRequests: [],       /* r161 — 회원 비밀번호 재설정 요청(아이디+등록 이메일 확인) */
       reclaimed: { P59: 2, P21: 1 },
+      woDone: {},                /* r195 — 작업지시서 수동 완료(✅ 철거완료 · ✅ 확인완료) */
       customPlaces: [],
       removedPlaces: [],
       placeRenames: {},
@@ -24151,6 +24153,50 @@
   }
 
   var WO_LAST_PLAN = null;   /* r192 — 마지막 renderWorkOrder() 의 행 계획(숨김 포함) — 검증 훅 woRowPlan 용 */
+  /* r195 — 게시 할 현수막 칸(광고내용) 안의 자리표시자. 게첨사진도 없고 이번 주 설치·이어게시도 없는 게시대·동의
+     첫 번째 보이는 행에만 ✅ 철거완료 / ✅ 확인완료(또는 ↩️ 완료취소) 버튼으로 바뀐다. */
+  var WO_DONE_SLOT = '<span class="wo-done-slot"></span>';
+  function woDoneSlotHTML(html, btn) { return html.indexOf(WO_DONE_SLOT) >= 0 ? html.replace(WO_DONE_SLOT, btn) : html; }
+  /* r195 — 원클릭 완료 버튼 HTML (완료 상태면 ↩️ 완료취소) */
+  function woDoneBtnHTML(r) {
+    var key = esc(r.dongKey);
+    if (r.isManualDone) {
+      return '<button type="button" class="wo-done-btn undo" data-wodone="1" data-wodonekey="' + key + '" data-wodonekind="' + esc(r.woDoneKind || '') + '" title="완료를 취소하고 이 동을 다시 작업지시서에 표시합니다">↩️ 완료취소</button>';
+    }
+    var kind = r.woDoneKind === 'remove' ? 'remove' : 'empty';
+    var label = kind === 'remove' ? '✅ 철거완료' : '✅ 확인완료';
+    var title = kind === 'remove'
+      ? '회수(철거)만 있고 새로 게시할 현수막이 없는 동 — 현장에서 철거를 마쳤으면 누르세요. 완료 처리되어 목록에서 숨겨집니다.'
+      : '회수·설치가 모두 없는 빈 동 — 현장에서 이상 없음을 확인했으면 누르세요. 완료 처리되어 목록에서 숨겨집니다.';
+    return '<button type="button" class="wo-done-btn ' + kind + '" data-wodone="1" data-wodonekey="' + key + '" data-wodonekind="' + kind + '" title="' + esc(title) + '">' + label + '</button>';
+  }
+  /* r195 (2026-12-30 김재봉 님 승인 "버튼 / 빈게시대는 확인버튼?" · "사실 그제 한서대 철거 안했거등" · "ㅇㅋ") —
+     db.woDone[wkS][dongKey] = { kind: 'remove' | 'empty', at: ISO } · 공용 DB(lottery_state)에 db 와 함께 저장된다 */
+  function woDoneMap(wk) {
+    if (!db.woDone || typeof db.woDone !== 'object' || Array.isArray(db.woDone)) db.woDone = {};
+    var m = db.woDone[wk];
+    if (!m || typeof m !== 'object' || Array.isArray(m)) m = (db.woDone[wk] = {});
+    return m;
+  }
+  function woDoneToggle(key, kind) {
+    if (!key) return null;
+    var wkS = woWeekVal();
+    var m = woDoneMap(wkS);
+    if (m[key]) {
+      delete m[key];
+      if (!Object.keys(m).length) { try { delete db.woDone[wkS]; } catch (e) { } }
+      save();
+      renderWorkOrder();
+      toast('완료를 취소했습니다 — 다시 작업지시서에 표시됩니다.');
+      return null;
+    }
+    var k = (kind === 'remove') ? 'remove' : 'empty';
+    m[key] = { kind: k, at: new Date().toISOString() };
+    save();
+    renderWorkOrder();
+    toast(k === 'remove' ? '철거완료 처리했습니다 — 목록에서 숨겼습니다. (「게시 완료 보기」에서 확인·취소)' : '확인완료 처리했습니다 — 목록에서 숨겼습니다. (「게시 완료 보기」에서 확인·취소)');
+    return m[key];
+  }
   function renderWorkOrder() {
     if (!has('woTable')) return;
     var wkS = woWeekVal();
@@ -24335,9 +24381,10 @@
         var psTitle = psShow ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         var psCoTitle = psShow ? ((ct ? '🔁 이어 게시 ' : '') + psNmTxt) : '';
         rows.push({ dong: codeLetter, code: code, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
+          dongKey: p.id + '|' + codeLetter, hasInstall: !!(pa || ct), hasRemove: !!ra,
           assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, dongPhoto: dongPhoto, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
-          '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
+          '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : WO_DONE_SLOT) + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psCoTitle) + '"' : '') + '>' + (psShow ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
           '</tr>' });
       });
@@ -24377,26 +24424,57 @@
        · 게시동 굵은 구분선(wo-dong-end)은 보이는 행 기준으로 다시 계산 — 숨긴 행 때문에 선이 빠지거나 엉키지 않게 한다. */
     var showPhotoDone = !!ui.woShowPhotoDone;
     var photoHiddenN = 0;
+    /* r195 (2026-12-30 김재봉 님 승인 "버튼 / 빈게시대는 확인버튼?" · "사실 그제 한서대 철거 안했거등" · "ㅇㅋ") —
+       작업지시서 원클릭 완료 버튼 — 게시대·동(pid + 동 글자 · dongKey) 단위 판정:
+       · 게첨사진이 없고(hasDongPhoto 거짓) 이번 주 설치(pa)·이어게시(ct)도 없는 동만 버튼 대상(!hasDongPhoto && !hasInstall)
+       · 회수할 현수막(ra)이 1건이라도 있으면 '✅ 철거완료'(kind remove) · 없으면 '✅ 확인완료'(kind empty)
+       · 수동 완료(db.woDone[wkS][dongKey]) 동은 기본 숨김 — r.hide = !showPhotoDone && (dongPhoto || isManualDone) && !miss
+       · 「게시 완료 보기」를 체크해 다시 볼 때는 버튼이 '↩️ 완료취소'로 바뀌고, 누르면 db.woDone[wkS][dongKey] 를 지운다. */
+    var doneWk = (db.woDone && typeof db.woDone === 'object' && db.woDone[wkS] && typeof db.woDone[wkS] === 'object') ? db.woDone[wkS] : null;
+    var dongAgg = {};
     rows.forEach(function (r) {
-      r.hide = !showPhotoDone && !!r.dongPhoto && !r.miss;   /* r194 — 📦 회수요청(ret)도 게시완료 동이면 숨김 */
+      var g = dongAgg[r.dongKey] || (dongAgg[r.dongKey] = { photo: false, install: false, remove: false });
+      if (r.dongPhoto) g.photo = true;
+      if (r.hasInstall) g.install = true;
+      if (r.hasRemove) g.remove = true;
+    });
+    Object.keys(dongAgg).forEach(function (k) {
+      var g = dongAgg[k];
+      g.eligible = !g.photo && !g.install;
+      g.kind = g.remove ? 'remove' : 'empty';
+      g.done = !!(g.eligible && doneWk && doneWk[k]);
+    });
+    rows.forEach(function (r) {
+      var g = dongAgg[r.dongKey] || null;
+      r.woDoneEligible = !!(g && g.eligible);
+      r.woDoneKind = r.woDoneEligible ? g.kind : '';
+      r.isManualDone = !!(g && g.done);
+      r.hide = !showPhotoDone && (!!r.dongPhoto || r.isManualDone) && !r.miss;   /* r194 게시완료 동 숨김 + r195 수동 완료 동 숨김 */
       if (r.hide) photoHiddenN += 1;
     });
     var vrows = rows.filter(function (r) { return !r.hide; });
     WO_LAST_PLAN = rows.map(function (r) {
       return { pid: r.pid, dong: r.dong, code: r.code, day: r.day, assoc: r.assoc, photo: r.photo, dongPhoto: r.dongPhoto, hide: r.hide, ret: r.ret, miss: r.miss,
-        cont: r.cont, marks: (r.marks || []).length };
+        cont: r.cont, marks: (r.marks || []).length,
+        dongKey: r.dongKey, hasInstall: r.hasInstall, hasRemove: r.hasRemove,
+        woDoneEligible: r.woDoneEligible, woDoneKind: r.woDoneKind, isManualDone: r.isManualDone };
     });
     if (photoHiddenN) $('#woInfo').textContent += ' · 게시 완료 ' + photoHiddenN + '건 숨김';
     /* 게시동(A동·B동·C동…)이 바뀌는 줄에 굵은 구분선 — 화면·인쇄 모두 적용 (김재봉 님 지시 2026-11-22) */
+    var woDoneBtnPlaced = {};
     vrows.forEach(function (r, i) {
       var lastOfDong = (i === vrows.length - 1) || (vrows[i + 1].dong !== r.dong) || (vrows[i + 1].pid !== r.pid);
       var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '') + (r.photo ? ' wo-row-photo' : '');
       cls = cls.trim();
-      body += r.html.replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
+      /* r195 — 완료 버튼은 그 동의 첫 번째 보이는 행의 '게시 할 현수막' 광고내용 칸에만 */
+      var doneBtn = '';
+      if (r.woDoneEligible && !woDoneBtnPlaced[r.dongKey]) { woDoneBtnPlaced[r.dongKey] = true; doneBtn = woDoneBtnHTML(r); }
+      body += woDoneSlotHTML(r.html, doneBtn).replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
         ' data-wo-day="' + r.day + '"' + (r.assoc ? ' data-wo-assoc="1"' : '') +
         (lastOfDong ? ' data-dong-end="1"' : '') + (r.marks ? ' data-bundle-end="1"' : '') + (r.cont ? ' data-cont="1"' : '') +
         (r.ret ? ' data-wo-ret="1"' : '') +
-        (r.miss ? ' data-wo-miss="1"' : '') + (r.photo ? ' data-wo-photo="1"' : '') + '>');
+        (r.miss ? ' data-wo-miss="1"' : '') + (r.photo ? ' data-wo-photo="1"' : '') +
+        (r.woDoneEligible ? ' data-wo-done="' + r.woDoneKind + '"' + (r.isManualDone ? ' data-wo-done-done="1"' : '') : '') + '>');
       (r.marks || []).forEach(function (mk) {
         body += woBundleMarkHTML(mk);
       });
@@ -26965,7 +27043,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -27251,6 +27329,8 @@
     if (el.hasAttribute('data-offcancel')) { cancelOfficial(el.getAttribute('data-offcancel')); return; }
     if (el.hasAttribute('data-theme')) { ui.theme = el.getAttribute('data-theme') || ''; ui.statusPage = 0; renderStatus(); return; }
     if (el.hasAttribute('data-woday')) { ui.woDay = el.getAttribute('data-woday') || ''; renderWorkOrder(); return; }
+    /* r195 — 작업지시서 원클릭 완료(✅ 철거완료 · ✅ 확인완료) / ↩️ 완료취소 */
+    if (el.hasAttribute('data-wodone')) { woDoneToggle(el.getAttribute('data-wodonekey') || '', el.getAttribute('data-wodonekind') || ''); return; }
     /* r184 — 작업지시서 묶음 분할표 플로팅 펼침/접힘 (화면 최상단 우측 토글) */
     if (el.hasAttribute('data-woftoggle')) { e.preventDefault(); setWoFloatOpen(!(ui.woSplitOpen === true)); return; }
     /* r182 — 묶음 등분 선택(해제·6등분·5등분·4등분·3등분) — 켜진 칩을 다시 누르면 해제 */
@@ -28971,6 +29051,7 @@
     if (!Array.isArray(db.apps)) db.apps = [];
     if (!Array.isArray(db.draws)) db.draws = [];
     if (!db.audit) db.audit = [];
+    if (!db.woDone || typeof db.woDone !== 'object' || Array.isArray(db.woDone)) db.woDone = {};   /* r195 — 작업지시서 수동 완료 저장분 */
     if (!db.penalties) db.penalties = [];
     if (!Array.isArray(db.pwResetRequests)) db.pwResetRequests = [];   /* r161 — 비밀번호 재설정 요청 */
     if (!Array.isArray(db.members)) db.members = [];
@@ -29240,6 +29321,7 @@
     if (!db.draws) db.draws = [];
     if (!db.audit) db.audit = [];
     if (!db.reclaimed || typeof db.reclaimed !== 'object') db.reclaimed = {};
+    if (!db.woDone || typeof db.woDone !== 'object' || Array.isArray(db.woDone)) db.woDone = {};   /* r195 — 작업지시서 수동 완료 저장분 */
     if (!db.penalties) db.penalties = [];
     if (!Array.isArray(db.pwResetRequests)) db.pwResetRequests = [];   /* r161 — 회원 비밀번호 재설정 요청 */
     if (!db.seq) db.seq = 200;
@@ -30080,6 +30162,8 @@
     woSetShowPhotoDone: function (on) { ui.woShowPhotoDone = !!on; renderWorkOrder(); return !!ui.woShowPhotoDone; },
     woShowPhotoDoneChecked: function () { return !!($('#woShowPhotoDoneChk') && $('#woShowPhotoDoneChk').checked); },
     woRowPlan: function () { return WO_LAST_PLAN || []; },
+    /* r195 — 작업지시서 원클릭 완료(✅ 철거완료 · ✅ 확인완료) 저장분(db.woDone) 검증용 */
+    woDoneMap: function () { return JSON.parse(JSON.stringify(db.woDone || {})); },
     /* r180 — 설치 요약 · 묶음(박스) 분할표 검증용 */
     woSummary: function () { return woInstallSummary(woData()); },
     woSplit: function (total, n, k) { return woSplitNum(total, n, k); },

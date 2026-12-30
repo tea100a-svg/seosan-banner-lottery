@@ -3819,3 +3819,26 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell .co{color:#5b21b6 !important;font-weight:800 !important}
   body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell .wo-cont-badge{border-color:#c4b5fd !important;background:#ede9fe !important;color:#5b21b6 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r195 (2026-12-30) — 작업지시서(admin-docs.html) 원클릭 완료 버튼 ✅ 철거완료 · ✅ 확인완료 · ↩️ 완료취소
+   · 김재봉 님 승인 — "버튼 / 빈게시대는 확인버튼?" · "사실 그제 한서대 철거 안했거등" · "ㅇㅋ"
+   · 게첨사진이 없고 이번 주 설치·이어게시도 없는 게시대·동의 '게시 할 현수막' 광고내용 칸에 작은 인라인 버튼
+     - 회수만 있는 동 → ✅ 철거완료(.wo-done-btn.remove · 파랑) · 빈 동 → ✅ 확인완료(.wo-done-btn.empty · 초록)
+     - 「게시 완료 보기」 체크로 다시 볼 때 완료된 동은 ↩️ 완료취소(.wo-done-btn.undo · 회색)
+   · table-layout:fixed 한 줄 말줄임(.wo-cell) 안에서 깨지지 않게 작은 글씨·인라인 · 인쇄(@media print · body.print-wo)에는 나오지 않는다
+   ══════════════════════════════════════════════════════════════════════ */
+#woTable .wo-done-btn{display:inline-block;max-width:100%;margin:0;padding:1px 7px;border:1px solid #86efac;border-radius:5px;
+  background:#f0fdf4;color:#15803d;font-family:inherit;font-size:10.5px;font-weight:800;line-height:1.55;white-space:nowrap;
+  cursor:pointer;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable .wo-done-btn:hover{background:#dcfce7;border-color:#4ade80;color:#166534}
+#woTable .wo-done-btn.remove{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+#woTable .wo-done-btn.remove:hover{background:#dbeafe;border-color:#60a5fa;color:#1e40af}
+#woTable .wo-done-btn.undo{border-color:#cbd5e1;background:#f8fafc;color:#475569}
+#woTable .wo-done-btn.undo:hover{background:#e2e8f0;border-color:#94a3b8;color:#334155}
+#woTable tbody tr[data-wo-done-done="1"] > td.wo-slot{box-shadow:inset 3px 0 0 #94a3b8}
+@media print{
+  .wo-done-btn{display:none !important}
+  body.print-wo .wo-done-btn{display:none !important}
+  body.print-wo #woTable .wo-done-slot{display:none !important}
+}
