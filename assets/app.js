@@ -3761,7 +3761,7 @@
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
     locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', woLow: false, woSplitSel: '', woSplitOpen: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
-    theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: true, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',   /* r187 — 작업지시서 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(true) */
+    theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: true, woShowPhotoDone: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',   /* r187 — 작업지시서 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(true) · r192 — 「게시 완료 보기」 #woShowPhotoDoneChk 기본 미체크(false) = 게시 완료 숨김 */
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
     submitting: false, modalNoBackdrop: false, noticeForced: false, noticeEditId: '',
@@ -24150,6 +24150,7 @@
       '</div>';
   }
 
+  var WO_LAST_PLAN = null;   /* r192 — 마지막 renderWorkOrder() 의 행 계획(숨김 포함) — 검증 훅 woRowPlan 용 */
   function renderWorkOrder() {
     if (!has('woTable')) return;
     var wkS = woWeekVal();
@@ -24196,6 +24197,7 @@
       (ui.woDay ? ' · ' + ui.woDay + '요일만' : '');
     if ($('#woAllChk')) $('#woAllChk').checked = !!ui.woAll;
     if ($('#woLowChk')) $('#woLowChk').checked = !!ui.woLow;
+    if ($('#woShowPhotoDoneChk')) $('#woShowPhotoDoneChk').checked = !!ui.woShowPhotoDone;   /* r192 — 게시 완료 보기(기본 미체크) */
 
     var plist = db.placements.filter(function (p) {
       if (ui.woDay && p.day !== ui.woDay) return false;
@@ -24300,9 +24302,20 @@
         var rmReq = !!(ra && ra.returnRequested === true);
         var rmRetCls = rmReq ? ' wo-ret-cell' : '';
         var rmReqTag = rmReq ? '<span class="wo-ret-tag">📦 회수요청</span>' : '';
+        /* r192 (2026-12-30 김재봉 님 지시 "그래도 있어야지, 내가 때든지 이어붙이든지 판단을 하지.") —
+           이어 게시(ct) 줄도 '회수 할 현수막' 두 칸에 전주 현수막(ct.app)을 그대로 보여 준다 (r190 의 빈 칸 wo-cont-blank 폐기).
+           · 회수 칸에도 🔁 이어 게시(유지) 배지(.wo-cont-badge) + 파란 글씨(#1d4ed8 · tr.wo-row-cont) + 배경 #f4f7fd(td.wo-cont-cell) — 철거 대상이 아니라 유지하는 것임을 한눈에.
+           · 전주 현수막에 📦 회수요청(returnRequested)이 겹치면 r186 보라 강조(td.wo-ret-cell)를 우선하고 태그 둘 다 남긴다. */
+        var ctApp = ct ? (ct.app || null) : null;
+        var ctRet = !!(ctApp && ctApp.returnRequested === true);
+        var ctTxt = ctApp ? (ctApp.text || '') : '';
+        var ctAdv = ctApp ? advOfApp(ctApp) : null;
+        var ctNmTxt = ctAdv ? (ctAdv.name || '') : '';
+        var ctCellCls = 'wo-cell' + (ctApp ? ' wo-cont-cell' : ' blank') + (ctRet ? ' wo-ret-cell' : '');
+        var ctRmTag = (ctRet ? '<span class="wo-ret-tag">📦 회수요청</span>' : '') + (ctApp ? '<span class="wo-cont-badge">🔁 이어 게시(유지)</span>' : '');
         var rmCells = ct
-          ? '<td class="wo-cell blank wo-cont-blank"></td>' +
-            '<td class="wo-cell blank wo-cont-blank"></td>'
+          ? '<td class="' + ctCellCls + '"' + (ctApp ? ' title="' + esc('🔁 이어 게시(유지) ' + ctTxt) + '"' : '') + '>' + (ctApp ? ctRmTag + esc(ctTxt) : '') + '</td>' +
+            '<td class="' + ctCellCls + '"' + (ctApp ? ' title="' + esc('🔁 이어 게시(유지) ' + ctNmTxt) + '"' : '') + '>' + (ctApp ? '<span class="co">' + esc(ctNmTxt) + '</span>' : '') + '</td>'
           : '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc((rmReq ? '📦 회수요청 ' : '') + rmTxt) + '"' : '') + '>' + (ra ? rmReqTag + esc(rmTxt) : '') + '</td>' +
             '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
         /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
@@ -24317,8 +24330,8 @@
         var psTagTxt = (ct ? '🔁 이어 게시 ' : '') + (phDone ? '📷 게시완료 ' : '') + (!pm ? '' : (pm.k === 'direct' ? '직접설치 ' : (pm.k === 'pending' ? '입고시 협회 ' : '')));
         var psTitle = psShow ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         var psCoTitle = psShow ? ((ct ? '🔁 이어 게시 ' : '') + psNmTxt) : '';
-        rows.push({ dong: codeLetter, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
-          assoc: woAssoc, cont: !!ct, ret: rmReq, miss: missPs, photo: phDone, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
+        rows.push({ dong: codeLetter, code: code, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
+          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : '') + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psCoTitle) + '"' : '') + '>' + (psShow ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
@@ -24344,9 +24357,29 @@
         }
       });
     }
+    /* r192 (2026-12-30 김재봉 님 지시 "작업 지시서에서 게시 완료된 목록, 숨김 기본으로 하고 게시 완료 보여줄지 체크박스 만들어 줘.") —
+       게시 완료된 자리(📷 게시완료 · phDone)는 기본으로 숨긴다(#woShowPhotoDoneChk · ui.woShowPhotoDone 기본 false).
+       · 체크하면(ui.woShowPhotoDone) 숨기지 않고 모두 표시한다.
+       · ⚠️ 미입고(miss — 이번 주 게시분이 아직 입고되지 않은 자리) · 📦 회수요청(ret · returnRequested — 별도 회수 요청 철거 대상) 자리는 게시완료여도 숨기지 않는다.
+       · 같은 자리에 일반 철거(회수) 대상이 남아 있어도 현장에서 전주 철거 + 금주 설치가 함께 끝나 게첨사진이 올라온 것이므로 숨긴다.
+       · 요약(철거·회수 · 설치 · 설치 요약)과 묶음 분할 목표(전체 협회설치 매수 · 누적)는 전체 행 기준 그대로 — 숨긴 행도 누적 계산에 포함하고,
+         경계가 숨긴 행에 닿으면 그 경계선은 그리지 않는다(보이는 행에 닿는 경계선만 표시).
+       · 게시동 굵은 구분선(wo-dong-end)은 보이는 행 기준으로 다시 계산 — 숨긴 행 때문에 선이 빠지거나 엉키지 않게 한다. */
+    var showPhotoDone = !!ui.woShowPhotoDone;
+    var photoHiddenN = 0;
+    rows.forEach(function (r) {
+      r.hide = !showPhotoDone && !!r.photo && !r.miss && !r.ret;
+      if (r.hide) photoHiddenN += 1;
+    });
+    var vrows = rows.filter(function (r) { return !r.hide; });
+    WO_LAST_PLAN = rows.map(function (r) {
+      return { pid: r.pid, dong: r.dong, code: r.code, day: r.day, assoc: r.assoc, photo: r.photo, hide: r.hide, ret: r.ret, miss: r.miss,
+        cont: r.cont, marks: (r.marks || []).length };
+    });
+    if (photoHiddenN) $('#woInfo').textContent += ' · 게시 완료 ' + photoHiddenN + '건 숨김';
     /* 게시동(A동·B동·C동…)이 바뀌는 줄에 굵은 구분선 — 화면·인쇄 모두 적용 (김재봉 님 지시 2026-11-22) */
-    rows.forEach(function (r, i) {
-      var lastOfDong = (i === rows.length - 1) || (rows[i + 1].dong !== r.dong) || (rows[i + 1].pid !== r.pid);
+    vrows.forEach(function (r, i) {
+      var lastOfDong = (i === vrows.length - 1) || (vrows[i + 1].dong !== r.dong) || (vrows[i + 1].pid !== r.pid);
       var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '') + (r.photo ? ' wo-row-photo' : '');
       cls = cls.trim();
       body += r.html.replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
@@ -24358,6 +24391,10 @@
         body += woBundleMarkHTML(mk);
       });
     });
+    if (!vrows.length) {
+      body = '<tr class="wo-empty-row" data-wo-empty="1"><td colspan="5">표시할 자리가 없습니다 — 게시 완료 ' + photoHiddenN +
+        '건은 숨김 상태입니다(게시 완료 보기를 체크하면 함께 보입니다).</td></tr>';
+    }
 
     $('#woLines').innerHTML =
       '<div>· 철거(회수) : 총 <b>' + rc.total + '매</b> ( 월 ' + rc.byDay['월'] + '매, 화 ' + rc.byDay['화'] + '매, 수 ' + rc.byDay['수'] + '매 )' + woContNote(d, rc) + '</div>' +
@@ -28427,6 +28464,7 @@
     onEl('#btnWoPrint', 'click', printWorkOrder);
     onEl('#woAllChk', 'change', function () { ui.woAll = !!this.checked; renderWorkOrder(); });
     if ($('#woLowChk')) onEl('#woLowChk', 'change', function () { ui.woLow = !!this.checked; renderWorkOrder(); });
+    if ($('#woShowPhotoDoneChk')) onEl('#woShowPhotoDoneChk', 'change', function () { ui.woShowPhotoDone = !!this.checked; renderWorkOrder(); });   /* r192 — 게시 완료 보기(기본 꺼짐 = 게시 완료 숨김) */
 
     onEl('#btnReset', 'click', function () {
       openModal({
@@ -30027,6 +30065,10 @@
     woSetAll: function (on) { ui.woAll = !!on; renderWorkOrder(); return ui.woAll; },
     woSetLow: function (on) { ui.woLow = !!on; renderWorkOrder(); return ui.woLow; },
     woLowChecked: function () { return !!($('#woLowChk') && $('#woLowChk').checked); },
+    /* r192 — 게시 완료 숨김 · 게시 완료 보기 체크박스 검증용 */
+    woSetShowPhotoDone: function (on) { ui.woShowPhotoDone = !!on; renderWorkOrder(); return !!ui.woShowPhotoDone; },
+    woShowPhotoDoneChecked: function () { return !!($('#woShowPhotoDoneChk') && $('#woShowPhotoDoneChk').checked); },
+    woRowPlan: function () { return WO_LAST_PLAN || []; },
     /* r180 — 설치 요약 · 묶음(박스) 분할표 검증용 */
     woSummary: function () { return woInstallSummary(woData()); },
     woSplit: function (total, n, k) { return woSplitNum(total, n, k); },

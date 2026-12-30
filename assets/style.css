@@ -3799,3 +3799,23 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-loc .loc-table tr.loc-row-cont > td:first-child{box-shadow:inset 3px 0 0 #1d4ed8 !important}
   body.print-loc .loc-cont-mark{color:#1d4ed8 !important;border-color:#93b4f5 !important;background:#e8efff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r192 (2026-12-30) — 작업지시서(admin-docs.html) 게시 완료 숨김 기본 + 게시 완료 보기 체크박스 · 이어 게시 회수 칸 복원
+   · 김재봉 님 지시 — "쪼코야, 작업 지시서에서 게시 완료된 목록, 숨김 기본으로 하고 게시 완료 보여줄지 체크박스 만들어 줘."
+     · "그래도 있어야지, 내가 때든지 이어붙이든지 판단을 하지."
+   · 숨김은 renderWorkOrder() 가 숨긴 행을 아예 그리지 않으므로(화면·인쇄 body.print-wo 공통) 별도 인쇄 숨김 규칙이 필요 없다.
+   · 이어 게시(tr.wo-row-cont) 줄의 '회수 할 현수막' 두 칸 — r190 빈 칸(wo-cont-blank) 대신 td.wo-cont-cell + .wo-cont-badge
+     (🔁 이어 게시(유지)) + 파란 글씨 #1d4ed8 (tr.wo-row-cont > td 규칙 그대로).
+   · 전주 현수막에 📦 회수요청(returnRequested)이 겹치면 r186 보라 강조 우선 — r190 wo-cont-cell 배경(#f4f7fd)보다
+     우선하도록 td.wo-cont-cell.wo-ret-cell 규칙을 둔다.
+   ══════════════════════════════════════════════════════════════════════ */
+#woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell{background:#f3e8ff !important;color:#5b21b6 !important;font-weight:800 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell .co{color:#5b21b6 !important;font-weight:800 !important}
+#woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell .wo-cont-badge{border-color:#c4b5fd;background:#ede9fe;color:#5b21b6}
+#woTable tbody tr.wo-empty-row > td{padding:26px 10px !important;text-align:center;color:#5b7291;font-weight:700;font-size:12.5px}
+@media print{
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell{background:#f3e8ff !important;color:#5b21b6 !important;font-weight:800 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell .co{color:#5b21b6 !important;font-weight:800 !important}
+  body.print-wo #woTable tbody tr.wo-row-cont > td.wo-cont-cell.wo-ret-cell .wo-cont-badge{border-color:#c4b5fd !important;background:#ede9fe !important;color:#5b21b6 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
