@@ -967,4 +967,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **검증 훅** — `woRowPlan()` 에 `dongPhoto` 추가 · `photoCacheClear()` 추가(메모리 합성 검증용).
 5. **캐시 버스터** `20261230r193` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · v326 그대로).
 
-검증: `python3 verify_r193.py` 로컬 **53/53 PASS** · `python3 verify_live_r193.py` 라이브 **LIVE_RESULT_PLACEHOLDER** — `docs/releases-r193.md` 참고.
+검증: `python3 verify_r193.py` 로컬 **53/53 PASS** · `python3 verify_live_r193.py` 라이브 **26/26 PASS** — `docs/releases-r193.md` 참고.
