@@ -945,7 +945,7 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 
 김재봉 님 지시 — `"쪼코야, 작업 지시서에서 개시 완료된 목록, 숨김 기본으로 하고 개시 완료 보여줄지 체크박스 만들어 줘."` · `"그래도 있어야지, 내가 때든지 이어붙이든지 판단을 하지."`
 
-1. **게시 완료 숨김 기본** (`app.js` · `renderWorkOrder()` · `ui.woShowPhotoDone = false`) — 작업지시서(`admin-docs.html`)를 열면 계첨사진이 올라온 **`📷 게시완료` 자리(`phDone`)는 기본으로 숨김**. `r.hide = !showPhotoDone && !!r.photo && !r.miss && !r.ret;` 로 숨긴 행은 아예 그리지 않아 화면·인쇄(`body.print-wo` · `@media print`) 공통입니다. ⚠️ **미입고**(`miss`) · 📦 **회수요청**(`returnRequested` · `ret`) 자리는 게시완료여도 숨기지 않습니다(일반 철거 대상이 같은 자리에 있어도 게첨사진이 올라왔으면 전주 철거 + 금주 설치 완료로 숨김).
+1. **게시 완료 숨김 기본** (`app.js` · `renderWorkOrder()` · `ui.woShowPhotoDone = false`) — 작업지시서(`admin-docs.html`)를 열면 게첨사진이 올라온 **`📷 게시완료` 자리(`phDone`)는 기본으로 숨김**. `r.hide = !showPhotoDone && !!r.photo && !r.miss && !r.ret;` 로 숨긴 행은 아예 그리지 않아 화면·인쇄(`body.print-wo` · `@media print`) 공통입니다. ⚠️ **미입고**(`miss`) · 📦 **회수요청**(`returnRequested` · `ret`) 자리는 게시완료여도 숨기지 않습니다(일반 철거 대상이 같은 자리에 있어도 게첨사진이 올라왔으면 전주 철거 + 금주 설치 완료로 숨김).
 2. **「게시 완료 보기」 체크박스** (`admin-docs.html` `.bulkbar` · `#woShowPhotoDoneChk` · `#woAllChk` 바로 뒤) — 기본 미체크, 체크하면 게시 완료 자리까지 모두 표시, 끄면 다시 숨김. 상단 안내 문구에 한 줄 반영. `#woInfo` 에 ` · 게시 완료 N건 숨김` 표시.
 3. **요약·묶음 분할·구분선** — `철거(회수)`·`설치`·`설치 요약` 집계와 📦 묶음 분할 목표(`woInstallSummary().assoc.byDay` 전체 협회설치 매수)는 전체 행 기준 그대로(숨긴 행도 누적에 포함 · 경계가 숨긴 행에 닿으면 그 경계선은 표시하지 않음). **게시동 굵은 구분선(`wo-dong-end`)은 보이는 행(`vrows`) 기준으로 다시 계산**. 보이는 행이 없으면 `tr.wo-empty-row` 안내 한 줄.
 4. **이어 게시 회수 칸 복원** — r190 에서 빈 칸(`wo-cont-blank`)으로 비웠던 이어 게시 줄의 `회수 할 현수막` 두 칸에 **전주 현수막(`ct.app`)** + **`🔁 이어 게시(유지)` 배지(`span.wo-cont-badge`) + 파란 글씨 `#1d4ed8` + 배경 `#f4f7fd` + `title="🔁 이어 게시(유지) <원문>"`** + 한 줄 말줄임을 다시 표시합니다. 게시 칸의 `🔁 이어 게시` 표시(r190)와 `이어 게시 N매는 회수 제외` 요약은 그대로. r186 `📦 회수요청` 이 겹치면 `td.wo-cont-cell.wo-ret-cell`(보라 `#5b21b6` · 배경 `#f3e8ff`)이 우선하고 두 태그를 함께 남깁니다.
@@ -953,4 +953,4 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 6. **검증 훅** — `woSetShowPhotoDone(on)` · `woShowPhotoDoneChecked()` · `woRowPlan()`.
 7. **캐시 버스터** `20261230r192` (전 페이지 33개 · `?v=` 97곳) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
-검증: `python3 verify_r192.py` 로컬 **45/45 PASS** · `python3 verify_live_r192.py` 라이브 **PASS** — `docs/releases-r192.md` 참고.
+검증: `python3 verify_r192.py` 로컬 **45/45 PASS** · `python3 verify_live_r192.py` 라이브 **23/23 PASS** — `docs/releases-r192.md` 참고.
