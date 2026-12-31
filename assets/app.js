@@ -113,7 +113,7 @@
   var SB_SESSION_KEY = 'seosan-banner-session';   /* 이 기기의 로그인 세션(공유하지 않음) */
   var SB_SYNC_OFF_KEY = 'seosan-sb-sync-off';     /* '1' 이면 공용 서버 동기화를 끈다(자동 검증 격리용) */
   var SB_ACTOR_KEY = 'seosan-sb-actor';           /* 감사 기록 작성자 표시 덮어쓰기(검증용) */
-  var SB_POLL_MS = 9000;
+  var SB_POLL_MS = 30000;   /* r197 — 9초 → 30초 (아일랜드 DB 왕복 절감 · 탭이 숨겨진 동안은 건너뛰고, 돌아오면 visibilitychange 로 즉시 확인) */
   var SYNC = { enabled: true, ready: false, online: false, version: 0, updatedAt: '', updatedBy: '',
     saving: false, pending: false, lastJson: '', pollTimer: null, pollBusy: false,
     auditQ: [], auditBusy: false, auditSeq: 0, auditFail: 0, pendingRender: false, creating: false };
@@ -6428,6 +6428,46 @@
      · 회원 = 「연락처」 시트 구분 '회원' 가입업체((공문) 중복 병합) · 설치 = 「접수대장」+「입력」 대조.
      · 파일이 없으면 예전 시연 데이터로 그대로 동작한다(안전 장치). */
   var EXCEL_SEED = (typeof window !== 'undefined' && window.SEED_EXCEL) ? window.SEED_EXCEL : null;
+  /* r197 — data-excel-seed.js(약 1.45MB)는 이제 모든 페이지에서 미리 받지 않는다.
+     · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
+     · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
+       ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r197';
+  var EXCEL_SEED_LOADING = null;
+  function loadExcelSeed(cb) {
+    if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
+    if (!EXCEL_SEED_LOADING) {
+      EXCEL_SEED_LOADING = new Promise(function (resolve) {
+        try {
+          var sc = document.createElement('script');
+          sc.src = EXCEL_SEED_SRC;
+          sc.async = true;
+          sc.setAttribute('data-lazy', 'excel-seed');
+          sc.onload = function () {
+            EXCEL_SEED = (typeof window !== 'undefined' && window.SEED_EXCEL) ? window.SEED_EXCEL : null;
+            resolve(excelSeedReady());
+          };
+          sc.onerror = function () { resolve(false); };
+          (document.head || document.documentElement).appendChild(sc);
+        } catch (e) { resolve(false); }
+      });
+    }
+    if (cb) EXCEL_SEED_LOADING.then(function (ok) { cb(ok); });
+    return EXCEL_SEED_LOADING;
+  }
+  /* 엑셀 실데이터 모드인가 — 시드 파일을 안 받은 상태에서도 원격·저장 상태의 excelSeedRev 로 판별한다
+     (시연용 데이터 모드와 구분: 시연 회원·행사 접수 보강을 실제 데이터에 섞지 않기 위한 기준). */
+  function excelModeOn() {
+    return excelSeedReady() || !!(typeof db !== 'undefined' && db && Number(db.excelSeedRev) > 0);
+  }
+  function needExcelSeedForLocal() {
+    var saved = null;
+    try { saved = load(); } catch (e) { saved = null; }
+    if (!saved) return true;   /* 원격도 저장값도 없음 → 엑셀 실데이터로 시작(종전과 같음) */
+    if (Number(saved.excelSeedRev || 0) > 0 &&
+        (Number(saved.seedVersion || 14) < 15 || Number(saved.excelSeedRev || 0) < EXCEL_SEED_REV || Number(saved.drawBackfillRev || 0) < DRAW_BACKFILL_REV)) return true;
+    return false;
+  }
   var EXCEL_STAFF_IDS = ['M-2004', 'M-2005'];   /* 협회직원은 2명만 남긴다 */
   var EXCEL_SEED_REV = 9;   /* 엑셀 데이터 리로딩 개정 번호 — 올리면 브라우저 저장값도 다시 적재
                                · rev 8 (2026-12-01): 접수번호를 한 가지 규칙(2026-W49-A-0001 · 공문 G-2026-W49-001)으로 통일
@@ -7225,7 +7265,7 @@
     });
     /* r164 — 현재 게첨주 이하 주차 요약은 엑셀 실데이터 기준(EXCEL_SEED.drawArchive)으로 되돌린다.
        (백필이 시연 낙첨·시드로 덮어썼던 값 — 이제 그 구간에는 시연 접수가 없으니 실제 값 pool·won·seats·빈 시드) */
-    if (Array.isArray(EXCEL_SEED.drawArchive) && Array.isArray(db.drawArchive)) {
+    if (EXCEL_SEED && Array.isArray(EXCEL_SEED.drawArchive) && Array.isArray(db.drawArchive)) {
       var realAr = {};
       EXCEL_SEED.drawArchive.forEach(function (d) { if (d && d.week) realAr[weekStartOf(d.week)] = d; });
       db.drawArchive.forEach(function (d) {
@@ -7274,8 +7314,8 @@
     /* 마스터가 지운 회원은 어떤 시드·보강 로직에서도 다시 살리지 않는다 (2026-12-01) */
     applyDeletedMembers(db);
     /* 엑셀 실제 데이터 모드에서는 시연 회원을 다시 채우지 않는다
-       (2026-11-30 — 매번 로드마다 지운 회원이 되살아나던 문제) */
-    if (!excelSeedReady()) {
+       (2026-11-30 — 매번 로드마다 지운 회원이 되살아나던 문제) — r197: 시드 파일을 안 받아도 excelSeedRev 로 판별 */
+    if (!excelModeOn()) {
       SEED_MEMBERS.forEach(function (m) {
         var hit = false;
         db.members.forEach(function (x) { if (x.id === m.id) hit = true; });
@@ -22708,7 +22748,7 @@
         $('#payRound')._bound = true;
         $('#payRound').addEventListener('change', function () {
           ui.pdWeek = $('#payRound').value || '';
-          renderAdmin();
+          renderPayDeliver();   /* r197 — 이 표만 다시 그린다(검색·필터 반응 속도) */
         });
       }
     }
@@ -22718,7 +22758,7 @@
         $('#pdStatus')._bound = true;
         $('#pdStatus').addEventListener('change', function () {
           ui.pdStatus = $('#pdStatus').value || '';
-          renderAdmin();
+          renderPayDeliver();   /* r197 — 이 표만 다시 그린다 */
         });
       }
     }
@@ -28714,7 +28754,7 @@
     onEl('#btnPdMissed', 'click', runMissedDelivery);
     onEl('#btnPdPrint', 'click', function () { pdPrint(); });
     /* 입금 확인 실시간 검색 (2026-11-23 김재봉 님 지시) — r196 부터 입금 · 입고 공용 검색 */
-    onEl('#paySearch', 'input', function () { ui.payq = this.value; renderAdmin(); });
+    onEl('#paySearch', 'input', function () { ui.payq = this.value; renderPayDeliver(); });   /* r197 — 입금·입고 표만 갱신 */
     /* 마이페이지 실시간 검색 — 위임 처리(목록을 다시 그려도 입력이 이어진다) */
     document.addEventListener('input', function (e) {
       var t = e.target;
@@ -28758,7 +28798,7 @@
       t.value = '';
       applyPastSearch();
     });
-    onEl('#paySearch', 'compositionend', function () { ui.payq = this.value; renderAdmin(); });
+    onEl('#paySearch', 'compositionend', function () { ui.payq = this.value; renderPayDeliver(); });
     if ($('#btnOffAdd')) onEl('#btnOffAdd', 'click', function () { registerOfficial(); });
     /* 하단 상시 고정 바 — 주간접수와 같은 위치·동작 (2026-11-30) */
     if ($('#offFootPrev')) onEl('#offFootPrev', 'click', function () {
@@ -28816,21 +28856,26 @@
           '<button class="btn danger" id="btnResetGo" type="button">초기화</button>',
         after: function () {
           onEl('#btnResetGo', 'click', function () {
-            try { localStorage.removeItem(STORE_KEY); } catch (e) { }
-            db = seedDatabase(); hydrate(); save();
-            ui.ranks = { 1: [], 2: [], 3: [] }; ui.rank = 1; ui.designatedOnly = false;
-            ui.step = 1; ui.day = ''; ui.dong = ''; ui.q = ''; ui.daySim = null; ui.pDay = ''; ui.pDong = ''; ui.pq = '';
-            ui.mapDong = '';
-            ui.theme = ''; ui.pTheme = ''; ui.fcTheme = ''; ui.fcDay = ''; ui.fcDong = '';
-            ui.themeSel = {}; ui.themeSearch = '';
-            if ($('#thName')) $('#thName').value = '';
-            if ($('#thDesc')) $('#thDesc').value = '';
-            if ($('#thSearch')) $('#thSearch').value = '';
-            if ($('#statusSearch')) $('#statusSearch').value = '';
-            closeModal();
-            renderAuth();
-            renderStatus(); renderApply(); renderFirst(); renderMypage(); renderAdmin();
-            toast('데모 데이터를 초기 상태로 되돌렸습니다.');
+            function doResetGo() {
+              try { localStorage.removeItem(STORE_KEY); } catch (e) { }
+              db = seedDatabase(); hydrate(); save();
+              ui.ranks = { 1: [], 2: [], 3: [] }; ui.rank = 1; ui.designatedOnly = false;
+              ui.step = 1; ui.day = ''; ui.dong = ''; ui.q = ''; ui.daySim = null; ui.pDay = ''; ui.pDong = ''; ui.pq = '';
+              ui.mapDong = '';
+              ui.theme = ''; ui.pTheme = ''; ui.fcTheme = ''; ui.fcDay = ''; ui.fcDong = '';
+              ui.themeSel = {}; ui.themeSearch = '';
+              if ($('#thName')) $('#thName').value = '';
+              if ($('#thDesc')) $('#thDesc').value = '';
+              if ($('#thSearch')) $('#thSearch').value = '';
+              if ($('#statusSearch')) $('#statusSearch').value = '';
+              closeModal();
+              renderAuth();
+              renderStatus(); renderApply(); renderFirst(); renderMypage(); renderAdmin();
+              toast('데모 데이터를 초기 상태로 되돌렸습니다.');
+            }
+            /* r197 — 초기화(시드 적재)는 명시적 도구일 때만 엑셀 시드를 지연 로드해 쓴다 */
+            if (excelSeedReady()) doResetGo();
+            else { toast('기준 데이터를 불러오는 중입니다…'); loadExcelSeed(function () { doResetGo(); }); }
           });
         }
       });
@@ -29495,6 +29540,7 @@
   function sbBoot() {
     if (sbSyncDisabled()) {
       SYNC.enabled = false;
+      if (needExcelSeedForLocal()) { loadExcelSeed(function () { initCore(null); }); return; }
       initCore(null);
       return;
     }
@@ -29512,11 +29558,18 @@
     } catch (e) { }
     var begun = false;
     var guard = setTimeout(function () { begin({ mode: 'local' }); }, 5000);
+    function runInit(pre) {
+      try { initCore(pre); } catch (e) { try { console.info('[r158] 초기화 오류 — ' + (e && e.message)); } catch (e2) { } }
+    }
     function begin(pre) {
       if (begun) return;
       begun = true;
       clearTimeout(guard);
-      try { initCore(pre); } catch (e) { try { console.info('[r158] 초기화 오류 — ' + (e && e.message)); } catch (e2) { } }
+      /* r197 — data-excel-seed.js 는 정말 필요할 때만(첫 시드·저장값 없음·옛 개정 적재) 지연 로드한다.
+         공용 DB 상태(remote)나 최신 저장값(local)이 있으면 이 파일 없이 바로 시작한다. */
+      var needSeed = (pre && pre.mode === 'seed') || (pre && pre.mode === 'local' && needExcelSeedForLocal());
+      if (needSeed && !excelSeedReady()) { loadExcelSeed(function () { runInit(pre); }); return; }
+      runInit(pre);
     }
     sbFetch(SB_STATE_EP + '?id=eq.' + SB_MAIN + '&select=state,version,updated_at,updated_by', {}, 4500).then(function (r) {
       if (begun) return;
@@ -29599,7 +29652,7 @@
     if (!memberById(db.session)) db.session = null;
     /* 이전 저장 데이터 호환 — 행사 심사 시드 5건(심사중 3건 포함) 보장
        (엑셀 실제 데이터 모드에서는 시연 행사 접수를 다시 넣지 않는다 · 2026-11-30) */
-    if (!excelSeedReady()) (function () {
+    if (!excelModeOn()) (function () {
       var hasMap = {};
       (db.apps || []).forEach(function (a) { hasMap[a.id] = a; });
       eventAppsSeed().forEach(function (sa) {
@@ -29641,7 +29694,7 @@
   /* 시연 데이터 — 행사 심사(찬성·반려 투표)를 바로 해 볼 수 있는 '행사심사중' 건이
      하나도 없으면 시연용 1건을 넣는다 (2026-11-23 김재봉 님 지시 "찬성,반려버튼이 없어") */
   function ensureEventDemoApp() {
-    if (excelSeedReady()) return false;      /* 엑셀 실제 데이터 모드 — 시연 행사 접수를 넣지 않는다 */
+    if (excelModeOn()) return false;         /* 엑셀 실제 데이터 모드 — 시연 행사 접수를 넣지 않는다 (r197: 시드 파일 없이도 판별) */
     var has = db.apps.some(function (a) { return a.eventApp && a.status === '행사심사중'; });
     if (has) return false;
     var seed = eventAppsSeed()[0];
@@ -29789,6 +29842,10 @@
   window.SEOSAN_VERIFY = {
     state: function () { return db; },
     syncState: function () { return { enabled: SYNC.enabled, ready: SYNC.ready, online: SYNC.online, version: SYNC.version, updatedAt: SYNC.updatedAt, updatedBy: SYNC.updatedBy, saving: SYNC.saving, pending: SYNC.pending, auditQ: SYNC.auditQ.length, pendingRender: !!SYNC.pendingRender, lastJsonLen: (SYNC.lastJson || '').length }; },
+    /* r197 — 지연 로드 · 폴링 검증용 */
+    perfState: function () { return { pollMs: SB_POLL_MS, hidden: !!document.hidden, pollTimer: !!SYNC.pollTimer, excelLoaded: excelSeedReady(), excelMode: excelModeOn(), excelScript: !!document.querySelector('script[data-lazy="excel-seed"]'), excelSrc: EXCEL_SEED_SRC, excelLoading: !!EXCEL_SEED_LOADING, apps: (db && db.apps) ? db.apps.length : 0, members: (db && db.members) ? db.members.length : 0, seedRev: db ? db.excelSeedRev : null, seedVersion: db ? db.seedVersion : null, bootExcel: !!BOOT_EXCEL_RELOADED }; },
+    loadExcelSeed: function () { return loadExcelSeed(); },
+    pollTry: function (force) { var was = SYNC.pollBusy; sbPollOnce(force === undefined ? false : !!force); return { busyBefore: was, busyAfter: SYNC.pollBusy, hidden: !!document.hidden, ms: SB_POLL_MS }; },
     syncNow: function () { sbPollOnce(true); return true; },
     /* r161 — 비밀번호 초기화·재설정 검증용 (김재봉 님 지시 "이메일로 비번재설정") */
     pwCan: function () { return canManageMemberPw(); },
@@ -30349,7 +30406,13 @@
     cancelKind: function (id, kind) { return cancelWin(id, kind); },
     openCancelKind: function (id, kind) { openCancel(id, kind); return { open: !!($('#modal') && $('#modal').classList.contains('open')), title: String($('#modalTitle') ? $('#modalTitle').textContent : ''), body: String($('#modalBody') ? $('#modalBody').innerHTML : ''), foot: String($('#modalFoot') ? $('#modalFoot').innerHTML : '') }; },
     penaltyCount: function () { return penaltyList().length; },
-    seed: function () { db = seedDatabase(); hydrate(); normalizeWaitNos(); save(); renderAuth(); renderStatus(); renderApply(); renderFirst(); renderMypage(); renderAdmin(); return db; },
+    seed: function () {
+      var doSeed = function () { db = seedDatabase(); hydrate(); normalizeWaitNos(); save(); renderAuth(); renderStatus(); renderApply(); renderFirst(); renderMypage(); renderAdmin(); };
+      if (excelSeedReady()) { doSeed(); return 'seeded'; }
+      loadExcelSeed(function () { doSeed(); });
+      return 'loading-seed';
+    },
+    _seedOld: function () { db = seedDatabase(); hydrate(); normalizeWaitNos(); save(); renderAuth(); renderStatus(); renderApply(); renderFirst(); renderMypage(); renderAdmin(); return db; },
 
     /* 4단계 순서 · 지망 선택 · 위치지정 검증용 */
     step: function () { return ui.step; },
