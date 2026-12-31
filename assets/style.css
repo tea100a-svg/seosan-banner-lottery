@@ -3907,3 +3907,15 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-pd #pdPrintWrap table.pd-print-table tr.pd-p-cancel td{color:#64748b}
   body.print-pd #pdPrintWrap .pd-print-foot{font-size:8px;color:#64748b;margin-top:5px}
 }
+
+/* r202 — 저단 게시대 마킹 (게시위치 목록·상세·인쇄·작업지시서 공통) */
+.low-mark{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;border:1px solid #d97706;background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:900;line-height:1.35;vertical-align:middle;white-space:nowrap}
+.loc-item .li-sub b.li-low{color:#b45309;font-weight:900;background:#fef3c7;border:1px solid #f59e0b;border-radius:999px;padding:0 5px}
+.loc-low-head{color:#b45309;font-weight:900}
+.loc-table tr.is-low td:first-child{box-shadow:inset 4px 0 0 #d97706}
+#woTable tr.wo-row-low td.wo-slot{box-shadow:inset 4px 0 0 #d97706;background:#fffbeb}
+@media print{
+  .low-mark{color:#92400e !important;border-color:#d97706 !important;background:#fef3c7 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .loc-table tr.is-low td:first-child,#woTable tr.wo-row-low td.wo-slot{box-shadow:inset 4px 0 0 #d97706 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #woTable tr.wo-row-low td.wo-slot{background:#fffbeb !important}
+}

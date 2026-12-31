@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r201';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r202';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20261231r201" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20261231r202" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -21622,6 +21622,54 @@
   function locContinuePlaceTxt(keys) {
     return Object.keys(keys || {}).map(function (k) { return keys[k].place; }).join(', ');
   }
+  /* r202 — 게시위치(admin-loc)에서 이어 게시 자리를 실제 설치 목록·집계·인쇄에서 분리한다.
+     · 전 자리가 이어 게시인 건(예: 군소음 14매·민방위 5매)은 게시위치 목록·진행률·미입고·인쇄에서 완전 제외.
+     · 혼합 건(일부만 이어 게시)은 신규 설치 자리(newRows)만 남기고 이어 게시 자리는 제외(안내만 표시). */
+  function locSplitRowsOf(a, wk, prevPost) {
+    var all = locRowsOf(a);
+    var contKeys = locContinueKeysOf(a, wk || locWeekStart(), prevPost || null, all);
+    var newRows = [], contRows = [];
+    all.forEach(function (r) {
+      if (contKeys[locSlotKeyOf(r)]) contRows.push(r);
+      else newRows.push(r);
+    });
+    return { all: all, newRows: newRows, contRows: contRows, contKeys: contKeys, contN: contRows.length };
+  }
+  function locIsAllContinued(a, wk, prevPost) {
+    if (!a || !awardedPlacesOf(a).length) return false;
+    var sp = locSplitRowsOf(a, wk, prevPost);
+    return sp.all.length > 0 && sp.newRows.length === 0;
+  }
+  function locLowCount(rows) {
+    var n = 0;
+    (rows || []).forEach(function (r) { if (r && r.low) n += 1; });
+    return n;
+  }
+  function locLowMarkHTML(isLow) {
+    return isLow ? ' <span class="low-mark" title="저단 게시대">저단</span>' : '';
+  }
+  function locRawBaseApps(wk, rid) {
+    wk = wk || locWeekStart(); rid = rid || locRoundId();
+    return db.apps.filter(function (a) {
+      if (!locMatchesWeek(a, wk, rid)) return false;
+      if (LOC_HIDE_STATUS.indexOf(a.status) >= 0) return false;
+      return true;
+    });
+  }
+  function locExcludedContSummary(wk, rid, prevPost) {
+    wk = wk || locWeekStart(); rid = rid || locRoundId();
+    prevPost = prevPost || locPrevWeekPostList(wk);
+    var fullApps = 0, totalRows = 0;
+    locRawBaseApps(wk, rid).forEach(function (a) {
+      if (!awardedPlacesOf(a).length) return;
+      var sp = locSplitRowsOf(a, wk, prevPost);
+      if (sp.contN > 0) {
+        totalRows += sp.contN;
+        if (sp.newRows.length === 0) fullApps += 1;
+      }
+    });
+    return { apps: fullApps, rows: totalRows };
+  }
   function locWeekStart() { return weekStartOf(ui.locWeek || locDefaultWeek()); }
   /* r174 (2026-12-26 김재봉 님 지시 — "게시위치는 다음주 준비하는 페이지야. 다음주가 기본위치 / 일요일은 이번주가 기본위치")
      · 게시위치(admin-loc)를 열면 기본으로 여는 회차 = 내일이면 게사를 시작하는 다음 게첨 주(월요일 시작 주차 기준 +7일)
@@ -21647,9 +21695,10 @@
   /* 이번 회차 게시위치 대상 전체 (요일·검색 필터 없음) — 진행률 계산의 분모 */
   function locBaseApps() {
     var wk = locWeekStart(), rid = locRoundId();
-    return db.apps.filter(function (a) {
-      if (!locMatchesWeek(a, wk, rid)) return false;
-      if (LOC_HIDE_STATUS.indexOf(a.status) >= 0) return false;
+    var prevPost = locPrevWeekPostList(wk);
+    return locRawBaseApps(wk, rid).filter(function (a) {
+      /* r202 — 전 자리 이어 게시 공문은 게시위치 대상 목록에서 완전 제외 */
+      if (locIsAllContinued(a, wk, prevPost)) return false;
       return true;
     });
   }
@@ -21657,13 +21706,13 @@
     var q = String(ui.locq || '').trim();
     var list = locBaseApps().filter(function (a) {
       if (ui.locDay) {
-        var rows = locRowsOf(a);
+        var rows = locSplitRowsOf(a).newRows;
         if (!rows.length || !rows.some(function (r) { return r.day === ui.locDay; })) return false;
       }
       if (q && String(a.company + ' ' + (a.text || '')).indexOf(q) < 0) return false;
       /* r178 — 「미입고」 필터: 아직 입고하지 않은 건 + 자리별 미입고(부분입고) 건을 함께 보여 준다 */
       if (ui.locMissOnly) {
-        var mrows = locRowsOf(a);
+        var mrows = locSplitRowsOf(a).newRows;
         if (!mrows.length) return false;
         if (a.delivered) { if (!(locMissingN(a) > 0)) return false; }
         else if (!(awardedPlacesOf(a).length && SEAT_STATUS.indexOf(a.status) >= 0)) return false;
@@ -21920,23 +21969,24 @@
        완전히 입고된 건만 deliv.apps 에 센다(10매 중 1매 미입고 → 입고 9매 · 부분입고 1건 1매 미입고).
      · locBaseApps()·locRowsOf(a) 는 요일 필터(ui.locDay)·검색어와 무관한 그 주 전체 기준이다. */
   function locProgress() {
+    var wkP = locWeekStart(), ridP = locRoundId(), prevPostP = locPrevWeekPostList(wkP);
     var list = locBaseApps();
-    var wkP = locWeekStart(), prevPostP = locPrevWeekPostList(wkP);
-    var out = { apps: list.length, rows: 0, contRows: 0, newRows: 0,
+    var exCont = locExcludedContSummary(wkP, ridP, prevPostP);
+    var out = { apps: list.length, rows: 0, contApps: exCont.apps, contRows: exCont.rows, newRows: 0, lowRows: 0,
       prep: { apps: 0, rows: 0 }, deliv: { apps: 0, rows: 0 },
       partial: { apps: 0, rows: 0 },
       byDay: { '월': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0, cont: 0 },
         '화': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0, cont: 0 },
         '수': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0, cont: 0 } } };
     list.forEach(function (a) {
-      var rows = locRowsOf(a);
+      /* r202 — 게시위치 진행률·분모·요일별 집계를 신규 설치 자리(newRows)만으로 계산 */
+      var sp = locSplitRowsOf(a, wkP, prevPostP);
+      var rows = sp.newRows;
       if (!rows.length) return;
       var prep = !!a.locPrep, deliv = !!a.delivered;
       var missKeys = deliv ? locMissingKeysOf(a) : [];
-      /* r201 — 이어 게시 자리(직전 주차 같은 자리에 같은 현수막) — 실제 설치 매수 = rows - 이어 게시 매수 */
-      var contKeys = locContinueKeysOf(a, wkP, prevPostP, rows);
       out.rows += rows.length;
-      out.contRows += Object.keys(contKeys).length;
+      out.lowRows += locLowCount(rows);
       if (prep) { out.prep.apps += 1; out.prep.rows += rows.length; }
       var seen = {}, missRows = 0;
       rows.forEach(function (r) {
@@ -21947,7 +21997,6 @@
         d.rows += 1;
         if (prep) d.prep += 1;
         if (deliv && !isMiss) d.deliv += 1;
-        if (contKeys[locSlotKeyOf(r)]) d.cont += 1;
         if (!seen[r.day]) {
           seen[r.day] = 1;
           d.apps += 1;
@@ -21961,7 +22010,7 @@
         if (okRows >= rows.length) out.deliv.apps += 1;
       }
     });
-    out.newRows = out.rows - out.contRows;   /* r201 — 이어 게시를 뺀 실제 설치 매수 */
+    out.newRows = out.rows;   /* r202 — rows 자체가 이어 게시를 뺀 실제 설치 매수 */
     out.prepPct = locPct(out.prep.apps, out.apps);
     out.prepRowPct = locPct(out.prep.rows, out.rows);
     out.delivPct = locPct(out.deliv.apps, out.apps);
@@ -21987,7 +22036,7 @@
     $('#locProgress').innerHTML =
       '<div class="lp-head"><b>📊 ' + esc(wkLabel) + ' 설치 진행률</b>' +
         '<span class="sm">대상 ' + pg.apps + '건 · ' + pg.rows + '매' +
-          (pg.contRows ? ' · <b class="lp-cont-new">실제 설치 ' + pg.newRows + '매 (이어 게시 ' + pg.contRows + '매 제외)</b>' : '') +
+          (pg.contRows ? ' · <b class="lp-cont-new">이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매 제외</b>' : '') + (pg.lowRows ? ' · <b class="loc-low-head">저단 ' + pg.lowRows + '매 포함</b>' : '') +
           ' — 진행률은 설치현수막 수량(매수) 기준 · ✓ 게첨 사전준비 완료 체크 · 📦 입고확인</span></div>' +
       '<div class="lp-row"><span class="lp-lab">✓ 게첨 사전준비</span>' +
         '<div class="lp-bar lp-prep"><i style="width:' + pg.prepRowPct + '%"></i></div>' +
@@ -22043,7 +22092,7 @@
         '<div class="lfb-pct">' +
           '<span class="lfb-p lfb-p-prep" title="게첨 사전준비 — 설치현수막 수량(매수) 기준"><span class="lfb-p-l">사전준비</span> <b>' + pg.prepRowPct.toFixed(1) + '%</b> <span class="lfb-p-s">(' + pg.prep.rows + '/' + pg.rows + '매)</span></span>' +
           '<span class="lfb-p lfb-p-deliv" title="입고 확인 — 설치현수막 수량(매수) 기준"><span class="lfb-p-l">입고</span> <b>' + pg.delivRowPct.toFixed(1) + '%</b> <span class="lfb-p-s">(' + pg.deliv.rows + '/' + pg.rows + '매)</span>' + ((pg.partial && pg.partial.apps) ? ' <span class="lfb-p-miss">⚠️ 부분입고 ' + pg.partial.apps + '건</span>' : '') + '</span>' +
-          (pg.contRows ? '<span class="lfb-p lfb-p-cont" title="이어 게시 ' + pg.contRows + '매는 전주에 걸린 그대로라 설치 매수에서 제외">· <span class="lfb-p-l">실제 설치</span> <b>' + pg.newRows + '매</b> <span class="lfb-p-s">(이어 게시 ' + pg.contRows + '매 제외)</span></span>' : '') +
+          (pg.contRows ? '<span class="lfb-p lfb-p-cont" title="이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매는 게시위치 목록·진행률에서 제외">· <span class="lfb-p-s">이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매 제외</span></span>' : '') +
         '</div>' +
         '<div class="lfb-eta" id="locFloatEta" aria-live="polite">' + locFloatEtaHTML(e) + '</div>' +
       '</div>';
@@ -22069,10 +22118,12 @@
   }
   function locMissedCount() {
     var wk = locWeekStart(), rid = locRoundId();
-    /* r178 — 아직 입고하지 않은 건 + 자리별 미입고(부분입고) 건도 미입고로 함께 센다 */
+    var prevPost = locPrevWeekPostList(wk);
+    /* r178 — 아직 입고하지 않은 건 + 자리별 미입고(부분입고) 건도 미입고로 함께 센다 (r202: 이어 게시 전용 건 제외) */
     return db.apps.filter(function (a) {
       if (!locMatchesWeek(a, wk, rid) || !awardedPlacesOf(a).length) return false;
       if (SEAT_STATUS.indexOf(a.status) < 0) return false;
+      if (locIsAllContinued(a, wk, prevPost)) return false;
       return !a.delivered || locMissingN(a) > 0;
     }).length;
   }
@@ -22092,7 +22143,7 @@
     var partialN = pg.partial ? pg.partial.apps : 0;
     var partialTxt = partialN ? ' (부분입고 ' + partialN + '건 · ' + pg.partial.rows + '매 미입고)' : '';
     $('#locInfo').textContent = wkLabel + ' ' + list.length + '건 · 배정 완료 ' + assignedN + '건 · 미입고 ' + locMissedCount() + '건' + partialTxt + ' · 게첨 완료 ' + locPrepSummary +
-      (pg.contRows ? ' · 실제 설치 ' + pg.newRows + '매 (이어 게시 ' + pg.contRows + '매 제외)' : '');
+      (pg.contRows ? ' · 이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매 제외' : '') + (pg.lowRows ? ' · 저단 ' + pg.lowRows + '매 포함' : '');
     renderLocProgress(wkLabel, pg);
     renderLocFloat(pg, wkLabel);
     /* r174 — 왼쪽 목록 위 정순/역순 칩(r171~r173) 삭제: 최상단 플로팅 바(#locFloatBar)의
@@ -22112,13 +22163,16 @@
        · 현재 목록 순서(locApps() — 정순·역순·요일 필터가 반영된 그대로)로 위에서부터 누적한다.
        · 단위는 #locProgress 와 같은 설치현수막 수량(매수 = locRowsOf(a) 행 수), 분모는 이 목록의 총 매수
          (요일·검색 필터가 없으면 그 주 전체 대상 매수 pg.rows 와 같아 마지막 건이 100.0% 가 된다). */
-    var locListRows = 0;
-    list.forEach(function (a) { locListRows += locRowsOf(a).length; });
-    var locCum = 0;
-    /* r190 — 이어 게시 판정용 직전 주차 게시분 목록 (목록 전체에서 한 번만 모은다) */
+    /* r190/r202 — 이어 게시 판정용 직전 주차 게시분 목록 · 목록 매수/누적은 신규 설치 자리(newRows)만 */
     var prevPost = locPrevWeekPostList(wk);
+    var locListRows = 0;
+    list.forEach(function (a) { locListRows += locSplitRowsOf(a, wk, prevPost).newRows.length; });
+    var locCum = 0;
     $('#locList').innerHTML = list.length ? list.map(function (a, i) {
-      var rows = locRowsOf(a);
+      var sp = locSplitRowsOf(a, wk, prevPost);
+      var rows = sp.newRows;
+      var lowN = locLowCount(rows);
+      var lowTxt = lowN ? ' · <b class="li-low">저단 ' + lowN + '매</b>' : '';
       locCum += rows.length;
       var cumPct = locPct(locCum, locListRows);
       /* r178 — 입고완료인데 자리별 미입고가 있으면 왼쪽 목록 배지를 「부분입고 · N매 미입고」로 */
@@ -22135,14 +22189,13 @@
       var missTxt = partial ? ' · <b class="li-miss">⚠️ ' + esc(locMissingPlaceTxt(a)) + '</b>' : '';
       var photoTxt = phDoneN ? ' · <b class="li-photo">📷 게시완료 ' + phDoneN + '/' + rows.length + '</b>' : '';
       /* r190 — 이어 게시 자리(직전 주차 같은 자리에 같은 현수막) — 왼쪽 목록 배지 🔁 이어 게시 N매 */
-      var contKeys = locContinueKeysOf(a, wk, prevPost, rows);
-      var contN = Object.keys(contKeys).length;
-      var contTxt = contN ? ' · <b class="li-cont" title="' + esc('직전 주차 같은 자리에 같은 현수막이 이어 게시됩니다 — 철거 대상 아님 · ' + locContinuePlaceTxt(contKeys)) + '">🔁 이어 게시 ' + contN + '매</b>' : '';
+      var contN = sp.contN;
+      var contTxt = contN ? ' · <b class="li-cont" title="' + esc('이어 게시 ' + contN + '매는 설치 대상에서 제외됨') + '">이어 게시 ' + contN + '매 제외</b>' : '';
       return '<button type="button" class="loc-item' + (a.locPrep ? ' is-prep' : '') + (partial ? ' is-partial' : '') + (a.returnRequested === true ? ' is-ret' : '') + (contN ? ' is-cont' : '') + (a.id === ui.locSel ? ' on' : '') + '" data-locpick="' + esc(a.id) + '" data-locrows="' + rows.length + '" data-loccum="' + locCum + '" data-loccumpct="' + cumPct.toFixed(1) + '" data-locmissingn="' + missN + '" data-loccont="' + contN + '">' +
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="' + tagCls + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +
-        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + contTxt + photoTxt + prep + retLb + missTxt + '</span>' +
+        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + lowTxt + contTxt + photoTxt + prep + retLb + missTxt + '</span>' +
         '</button>';
     }).join('') : '<div class="empty">' + (ui.locMissOnly ? '미입고 · 부분입고 건이 없습니다.' : '조건에 맞는 배정·접수 건이 없습니다.') + '</div>';
     renderLocDetail();
@@ -22153,9 +22206,12 @@
     var a = null;
     db.apps.forEach(function (x) { if (x.id === ui.locSel) a = x; });
     if (!a) { $('#locDetail').innerHTML = '<div class="empty">왼쪽 목록에서 업체를 선택해 주세요.</div>'; return; }
-    var rows = locRowsOf(a);
     var wkLoc = locWeekStart();
+    var sp = locSplitRowsOf(a, wkLoc, null);
+    var rows = sp.newRows;
     var assigned = awardedPlacesOf(a).length > 0;
+    var lowN = locLowCount(rows);
+    var lowHead = lowN ? ' · <b class="loc-low-head">저단 ' + lowN + '매</b>' : '';
     /* r178 — 자리별 미입고(부분입고) 요약 */
     var missKeys = a.delivered ? locMissingKeysOf(a) : [];
     var missN = locMissingN(a);
@@ -22163,12 +22219,12 @@
     /* r186 — 회수 요청(returnRequested) 표시 · 토글 버튼 (admin-loc 상세 → 작업지시서 회수 칸 강조) */
     var retOn = (a.returnRequested === true);
     var retHead = retOn ? ' · <b class="loc-ret-head">📦 회수 요청</b>' : '';
-    /* r190 — 이어 게시 자리(직전 주차 같은 자리에 같은 현수막) — 상세 요약 · 행 표시 */
-    var contKeys = locContinueKeysOf(a, wkLoc, null, rows);
-    var contN = Object.keys(contKeys).length;
-    var contHead = contN ? ' · <b class="loc-cont-head" title="' + esc('직전 주차 같은 자리에 같은 현수막이 이어 게시됩니다 — 철거 대상 아님 · ' + locContinuePlaceTxt(contKeys)) + '">🔁 이어 게시 ' + contN + '매</b>' : '';
+    /* r202 — 혼합 건의 제외된 이어 게시 자리 안내 (표·인쇄에는 미출력) */
+    var contKeys = sp.contKeys;
+    var contN = sp.contN;
+    var contHead = contN ? ' · <b class="loc-cont-head" title="' + esc('이어 게시 제외: ' + locContinuePlaceTxt(contKeys)) + '">이어 게시 ' + contN + '매 제외됨</b>' : '';
     var head = '<div class="loc-detail-head"><div><b>' + esc(a.company) + ' · ' + esc(a.text || '') + ' 의 설치코스</b>' +
-      '<div class="sm">수량 : <b>' + qtyOf(a) + '매</b> · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(effectiveAppStatus(a, wkLoc) || a.status) + contHead + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
+      '<div class="sm">수량 : <b>' + rows.length + '매</b>' + (contN ? ' (전체 ' + qtyOf(a) + '매)' : '') + ' · ' + (assigned ? '배정 완료' : '접수(추첨 전) — 신청 게시대 기준') + ' · ' + esc(effectiveAppStatus(a, wkLoc) || a.status) + lowHead + contHead + missHead + retHead + (ui.locRowRev ? ' · <b style="color:var(--blue-d)">↕ 설치지역 역순</b>' : '') + '</div></div>' +
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
@@ -22208,11 +22264,11 @@
         } else {
           dlvTd = '<button class="btn sm primary" type="button" data-locdeliver="' + esc(a.id) + '">📦 입고확인</button>';
         }
-        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + (isMiss ? ' loc-row-missing' : '') + (phDone ? ' loc-row-photo' : '') + (cont ? ' loc-row-cont' : '') + '"' + (cont ? ' data-loccont="1"' : '') + '>' +
+        return '<tr class="d-' + (r.day === '월' ? 'mon' : (r.day === '화' ? 'tue' : 'wed')) + (rowOn ? ' addr-open' : '') + (row5 ? ' loc-row-5' : '') + (isMiss ? ' loc-row-missing' : '') + (phDone ? ' loc-row-photo' : '') + (r.low ? ' is-low' : '') + '">' +
           '<td class="mono"><button type="button" class="loc-rowtoggle" data-locaddrrow="' + i + '" title="이 행의 주소·위치설명 보기/숨기기" aria-label="주소 보기">' +
             (rowOn ? '▾' : '▸') + '</button> ' + (i + 1) + '</td>' +
           '<td><span class="loc-day-tag">' + esc(r.day) + '</span></td>' +
-          '<td class="loc-place"><b>' + esc(locPlaceTxt(r)) + '</b>' + (assigned ? '' : ' <span class="sm">(신청)</span>') + (cont ? ' <span class="loc-cont-mark">🔁 이어 게시</span>' : '') + (isMiss ? ' <span class="loc-miss-mark">⚠️ 미입고</span>' : '') + '</td>' +
+          '<td class="loc-place"><b>' + esc(locPlaceTxt(r)) + '</b>' + locLowMarkHTML(r.low) + (assigned ? '' : ' <span class="sm">(신청)</span>') + (isMiss ? ' <span class="loc-miss-mark">⚠️ 미입고</span>' : '') + '</td>' +
           '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td class="loc-addr"><span class="loc-addr-dong">' + esc(locDongTxt(r)) + '</span><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
@@ -24752,8 +24808,8 @@
         var psCoTitle = psShow ? ((ct ? '🔁 이어 게시 ' : '') + psNmTxt) : '';
         rows.push({ dong: codeLetter, code: code, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
           dongKey: p.id + '|' + codeLetter, hasInstall: !!(pa || ct), hasRemove: !!ra,
-          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, dongPhoto: dongPhoto, folderLb: !!folderLb, html: '<tr' + (ct ? ' class="wo-row-cont"' : '') + '>' +
-          '<td class="wo-slot">' + esc(p.name + code) + folderLb + '</td>' + rmCells +
+          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, dongPhoto: dongPhoto, folderLb: !!folderLb, low: !!p.low, html: '<tr' + ((ct || p.low) ? ' class="' + ((ct ? 'wo-row-cont ' : '') + (p.low ? 'wo-row-low' : '')).trim() + '"' : '') + '>' +
+          '<td class="wo-slot">' + esc(p.name + code) + locLowMarkHTML(p.low) + folderLb + '</td>' + rmCells +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : WO_DONE_SLOT) + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psCoTitle) + '"' : '') + '>' + (psShow ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
           '</tr>' });
