@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r199';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r200';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20261231r199" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20261231r200" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -21491,14 +21491,14 @@
   }
   /* r173 — 게시장소(게시대·동·단을 공백 없이 붙여 쓰기) — 엑셀 위치보기 원본의 게시장소 열처럼
      · A/B/C/D동이 있는 게시대: 게시대명 + 동 + 단수 → 잠홍삼거리B3 · 세무서사거리D1 · 캐슬아파트 입구B4
-     · 동 구분 없는 1동짜리 게시대: 게시대명 + N단 → 국립농산물품질관리원5단
+     · 동 구분 없는 1동짜리 게시대: 게시대명 + N → 국립농산물품질관리원5 (r200: '단' 글자 제거)
      · 동 전체(B*): 게시대명 + B동 전체 · 위치 무관: 게시대명만 */
   function locPlaceTxt(r) {
     if (!r) return '';
     var nm = r.locName || r.name || '';
     if (r.allDong) return nm + (r.letter ? r.letter + '동 전체' : ' 전체');
     if (!r.slot) return nm;
-    if (!r.letter) return nm + (r.rowNo || '') + '단';
+    if (!r.letter) return nm + (r.rowNo || '');
     return nm + r.slot;
   }
   /* 괄호 부연(다른 이름·동 전체·단수)은 주소·위치설명 펼치기 칸에만 작게 — 예: 의료원사거리 (의료원담장) F동 · F1 1단 */
