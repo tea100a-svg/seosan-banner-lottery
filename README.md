@@ -1064,3 +1064,18 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 4. **캐시 버스터** `20261231r200` (32개 HTML · `app.js` `EXCEL_SEED_SRC` · 배경 img src `assets/form-byeolji1.jpg?v=20261231r200`). 릴리스 커밋 `1550ae9` — 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 v401 · 전후 version/hash 동일).
 
 검증: `python3 verify_r200.py` 로컬 **14/14 PASS** · `python3 verify_live_r200.py` 라이브 **10/10 PASS** — 65건 365행 게시장소 `/\d단/` 0건 · 라이브 Pages 런 `52941359764` success — `docs/releases-r200.md` 참고 (증거 `/workspace/evidence/r200/`).
+
+---
+
+## r201 개정 (2026-12-31) — 이어 게시는 설치(게시) 매수에서 제외 · 저단(L01~L32)은 항상 집계에 포함
+
+김재봉 님 지시 — 작업지시서 `2027-01-04` 주차를 보며 `"이어게시공문은 카운트 하면 안되지.. 이미 걸려 있잖아 그리고 저단도 수량에 포함 해야지.. 나중에 금액이 안 맞잖아"` (#66880) → `"ㅇㅋ"` (#66891).
+
+1. **`woData(week)`** — 전주 게시분과 이번 주 `post[pid]` 를 1:1 매칭(`postMatched[pid][j]` · 중복 매칭 방지)해 **`postNew`**(실제 새로 걸 현수막) · **`postCont`** · **`postContTotal`** 을 반환(`continuing` == `postContTotal`). `d.post` 는 표 렌더링 호환을 위해 그대로. 고장 게시대 제외 시 `postNew` · `postCont` 도 같이 삭제.
+2. **`renderWorkOrder()` · `woInstallSummary(d)`** — `pc = woCounts(d.postNew)` → `#woInfo` · `#woLines` `설치(게시) : 총 N매` · `#woSumLine` · `#woSplitFloat`(6·5·4·3등분) · `woBundleTargets` 가 모두 **이어 게시 제외 실제 설치 매수**(저단 포함) 기준. `woPostContNote(d, pc)` — `· 🔁 이어 게시 N매는 설치 제외 (전체 배정 M매 중)` 를 회수 줄 `woContNote` 와 대칭으로 표시. `bCum` 의 `r.assoc` 은 `!ct` 인 행만(표 안 📦 묶음 경계선 == 분할표 목표 100% 일치). `directItems` · `pendItems` 는 `woInstallSummary(d)` 에서 읽어 `#woLowChk` 꺼짐과 무관하게 저단 포함.
+3. **`locProgress()` · `admin-loc.html`** — `contRows`(이어 게시 매수 · `locContinueKeysOf`) · `newRows = rows − contRows` 추가, `contRows > 0` 이면 `#locInfo` · `#locProgress` · `#locFloatBar` 에 `· 실제 설치 N매 (이어 게시 K매 제외)` 병기(기존 퍼센트·입고 로직 그대로).
+4. **저단 누락 수정** — `drawResultSheetHTML` 추첨결과 A4 ① 게시대별 당첨 배정 `placementById(pl.pid)` → **`boardById(pl.pid)`**(저단이 `L31` 대신 `저)테크노밸리` 로 표시). 그 밖의 수량·금액 경로(`woData` · `woCounts` · `woInstallSummary` · `locRowsOf` · `locProgress` · `sheetFeeOf` · `weekStatsOf`)는 저단 포함 확인. `ledgerSheetHTML` 지망 칸(`placeNamesTxt` · `placementById`)은 표시 한정이라 그대로(보고).
+5. **안내 문구** — `admin-docs.html` 설치 요약 한 줄(이어 게시 제외 = 실제 설치 매수 · 저단 항상 포함) · `#woLowChk` 라벨 `저단 게시대 포함 (표시만 · 집계 항상 포함)` · `admin-loc.html` 실제 설치 병기 안내.
+6. **캐시 버스터** `20261231r201` (32개 HTML · `app.js` `EXCEL_SEED_SRC` · 배경 img src `assets/form-byeolji1.jpg?v=20261231r201`). 공용 DB `lottery_state` 는 읽기만 했습니다(v404 · 전후 version/hash 동일).
+
+검증: `python3 verify_r201.py` 로컬 **43/43 PASS** · `python3 verify_live_r201.py` 라이브 **16/16 PASS** — 릴리스 커밋 `ee2e4df` · Pages 배포 런 `52954037374` success — `2027-01-04` 배정 365 → 이어 게시 19(군소음 14 · 민방위 5) 제외 **설치 346 (월 140 · 화 130 · 수 76)** · 회수 405 · `2026-12-28` 설치 415 (175·150·90) · 회수 417 · 이어 게시 9 · `2026-12-21` 저단 11매 포함 설치 412 (158·161·93) · 이어 게시 14 · 회수 420 — `docs/releases-r201.md` 참고 (증거 `/workspace/evidence/r201/`).
