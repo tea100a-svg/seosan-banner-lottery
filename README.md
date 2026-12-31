@@ -1037,3 +1037,17 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261231r198` (32개 HTML · `app.js` `EXCEL_SEED_SRC` 포함) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용). 릴리스 커밋 `f71d537`.
 
 검증: `python3 verify_r198.py` 로컬 **25/25 PASS** · `python3 verify_live_r198.py` 라이브 **9/9 PASS** — `docs/releases-r198.md` 참고 (증거 `/workspace/evidence/r198/`).
+
+---
+
+## r199 개정 (2026-12-31) — 별지 제1호서식 배경 수평 기울기 보정(deskew) · 옥외광고사업등록번호 우측 넘침 정리
+
+김재봉 님 지적 — `"1호서직 조금 삐뚤어 진거 같은디"` (#66157, r198 라이브 PDF 캡처).
+
+1. **배경 `assets/form-byeolji1.jpg` (1240×1754 그대로) 재샘플링** — 보정 전 상단 규칙선 `+0.691°` → 하단 굵은 바 `+0.094°`(위는 많이, 아래는 덜 기운 미세 원근) · 세로 구분선 `-0.49°` · 표 중심 608~617px. 단순 회전으로는 다 맞지 않아 **미세 원근(사영) + 세로 전단 + 가운데 정렬** 2단계 변형(`work/r199/deskew.py`, `cv2.remap` 3차 보간 · 가장자리 순백)으로 보정. **보정 후 11개 수평 규칙선 모두 ±0.08° 이내(최대 +0.028°, 1000px 당 0.48px) · 세로 구분선 x=264/x=816 수직(0.03°/0.00°) · 표 중심 617.5~622px(용지 중심 620) · 폭 999~1002px**. 원본 백업 `work/r199/form-byeolji1.orig.jpg` · 격자 검수 `work/r199/check_deskew_grid.png` · 실측 `work/r199/deskew_measurements.json`.
+2. **옥외광고사업등록번호 우측 넘침** — `f(26.0, 74.4, 23, regNo, 'sm-txt')` → `f(26.0, 66.5, 23, regNo, 'sm-txt')`(라벨 왼쪽 824px 정렬). PDF 글자 `x 395.9~494.2pt` 로 표 우측 끝 `536.4pt` 안쪽(여유 42.2pt) — r198 위치였다면 4.8pt 넘쳤음. 28업체 일괄 28쪽 모두 안쪽 확인.
+3. **오른쪽 칸 필드 박스 표 안으로** — 77.5% 칸 5개 `16%→12.5%` · 77.0% 칸 2개 `16%→13%` · 광고내용(42% 62.5%) `28%→27.5%`. 31개 필드 모두 보정된 표(119~1118px) 안 · 세로 구분선 침범 0건 · 글자 끝 최대 1060px. 칸 넘침(…)은 종전과 같은 긴 주소·광고내용뿐.
+4. **r198 기능 그대로** — 📄 서식 포함(기본) / ⬜ 빈칸 전용 토글(`sbl_byeolji_mode_v1`) · 신청일 오늘 KST 자동(`BYEOLJI_USE_TODAY_UNTIL_LAUNCH=true`) · `<img>` 배경(`print_background=False`에서도 인쇄).
+5. **캐시 버스터** `20261231r199` (32개 HTML · `app.js` `EXCEL_SEED_SRC` · **배경 img src `assets/form-byeolji1.jpg?v=20261231r199`**). 릴리스 커밋 `7bb8258` — 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 v369).
+
+검증: `python3 verify_r199.py` 로컬 **36/36 PASS** · `python3 verify_live_r199.py` 라이브 **15/15 PASS** — `docs/releases-r199.md` 참고 (증거 `/workspace/evidence/r199/`).

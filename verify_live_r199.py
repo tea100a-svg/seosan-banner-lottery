@@ -194,7 +194,7 @@ def main():
                     reg_over += 1
         pg.evaluate("SEOSAN_VERIFY.byeoljiGo('2026-12-28','')")
         pg.wait_for_timeout(250)
-        chk('라이브 31개 필드 좌표 — 옥외광고사업등록번호 「26% 66.5% 23%」 · 오른쪽 칸 12.5%%/13%% · 광고내용 27.5%% · 28업체 옥외광고사업등록번호 칸 넘침 %d개' % reg_over,
+        chk('라이브 31개 필드 좌표 — 옥외광고사업등록번호 「26%% 66.5%% 23%%」 · 오른쪽 칸 12.5%%/13%% · 광고내용 27.5%% · 28업체 옥외광고사업등록번호 칸 넘침 %d개' % reg_over,
             len(coords) == 31 and ('26%', '66.5%', '23%') in coords and ('42%', '62.5%', '27.5%') in coords and coords.count(('16.6%', '77.5%', '12.5%')) == 1 and reg_over == 0, (len(coords), coords[:4]))
         pg.evaluate("document.getElementById('byeoljiPanel').scrollIntoView({block:'start'}); window.scrollBy(0,-80);")
         pg.wait_for_timeout(300)
