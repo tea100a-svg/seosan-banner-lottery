@@ -2677,16 +2677,27 @@ details.special-fold > .sf-body{padding:16px 20px 20px}
 .pfc-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:4px;border-top:1px solid #f1f5f9}
 .pfc-actions .sm{font-size:11px;color:#64748b}
 
-/* ── 별지 제1호서식 빈칸 자동 채움 ── */
+/* ── 별지 제1호서식 빈칸 자동 채움 · r198 인쇄 방식 토글(서식 포함 기본 ↔ 빈칸 전용) ──
+   · 서식 포함(기본): 배경 <img>(assets/form-byeolji1.jpg) 를 opacity 1 로 미리보기·인쇄 모두 그대로 보여 준다.
+     <img> 라서 브라우저 인쇄 대화상자의 '배경 그래픽'을 꺼 두어도 종이에 그대로 찍힌다.
+   · 빈칸 전용(글씨만): 화면 미리보기에서만 흐린 안내(opacity .35)로 남기고 인쇄에서는 display:none 으로 완전히 뺀다. */
 .byeolji-sheet{position:relative;width:100%;max-width:794px;aspect-ratio:1240/1754;margin:0 auto;border:1px solid var(--line);background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.06);overflow:hidden}
-.byeolji-sheet img.byeolji-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;opacity:.55}
+.byeolji-sheet img.byeolji-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;opacity:1}
+.byeolji-sheet[data-mode="blank"] img.byeolji-bg{opacity:.35}
 .byeolji-sheet.with-bg img.byeolji-bg{opacity:1}
 .byeolji-fields-layer{position:absolute;inset:0;pointer-events:none}
 .byeolji-field{position:absolute;font-size:clamp(9px,1.45vw,12.5px);font-weight:600;color:#0f172a;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .byeolji-field.sm-txt{font-size:clamp(7.5px,1.15vw,10.5px)}
 .byeolji-field.wrap{white-space:normal;word-break:keep-all}
 #byeoljiBatchPrintWrap{display:none}
+/* r198 — 인쇄 방식 두 칸 토글 (인쇄 버튼 바로 옆) */
+.byeolji-mode{display:inline-flex;align-items:center;border:1.5px solid #bfd3f2;border-radius:999px;background:#eef4ff;padding:2px;flex:0 0 auto}
+.byeolji-mode .bm-opt{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:#33507a;font:inherit;font-size:12.5px;font-weight:800;line-height:1.2;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;letter-spacing:-.01em}
+.byeolji-mode .bm-opt:hover{background:rgba(37,99,235,.09)}
+.byeolji-mode .bm-opt.on{background:#1d4ed8;color:#fff;box-shadow:0 2px 6px rgba(29,78,216,.32)}
+.byeolji-mode .bm-opt:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
 @media print{
+  .byeolji-mode{display:none !important}
   body.printing-byeolji *{visibility:hidden}
   body.printing-byeolji #byeoljiSheet,body.printing-byeolji #byeoljiSheet *{visibility:visible}
   body.printing-byeolji #byeoljiSheet img.byeolji-bg{display:none !important;visibility:hidden !important}
@@ -2699,6 +2710,8 @@ details.special-fold > .sf-body{padding:16px 20px 20px}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet:last-child{page-break-after:auto;break-after:auto}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet img.byeolji-bg{display:none !important;visibility:hidden !important}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet.with-bg img.byeolji-bg{display:block !important;visibility:visible !important;opacity:1}
+  /* r198 — 배경 그래픽 옵션과 무관하게 서식 <img>·글씨 색을 그대로 인쇄 */
+  body.printing-byeolji #byeoljiSheet,body.printing-byeolji #byeoljiSheet *,body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet,body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
 }
 
 

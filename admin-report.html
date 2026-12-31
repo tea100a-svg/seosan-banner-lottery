@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>🏛️ 시청신고서류 | 협회 관리자 · 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261231r197">
+<link rel="stylesheet" href="assets/style.css?v=20261231r198">
 </head>
 <body data-page="admin-report">
 <header class="site-header">
@@ -153,6 +153,10 @@
           <select class="input sm" id="byeoljiCoSel" style="min-width:240px"></select>
           <button class="btn sm primary" id="btnByeoljiPrint" type="button">🖨️ 선택 건 A4 인쇄</button>
           <button class="btn sm" id="btnByeoljiBatchPrint" type="button">🖨️ 이번 회차 전체 일괄 인쇄</button>
+          <span class="byeolji-mode" id="byeoljiModeTabs" role="radiogroup" aria-label="별지 제1호서식 인쇄 방식">
+            <button class="bm-opt on" id="byeoljiModeForm" type="button" role="radio" aria-checked="true" data-byeoljimode="form">📄 서식 포함 (기본)</button>
+            <button class="bm-opt" id="byeoljiModeBlank" type="button" role="radio" aria-checked="false" data-byeoljimode="blank">⬜ 빈칸 전용 (글씨만)</button>
+          </span>
         </div>
         <div id="byeoljiBatchPrintWrap" aria-hidden="true"></div>
         <div class="report-date-row" style="background:#f8fafc;padding:8px 12px;border-radius:10px;border:1px solid var(--line)">
@@ -160,7 +164,7 @@
           <label class="sm">좌우(mm) <input class="input sm" type="number" id="byeoljiOffX" step="0.5" min="-20" max="20" value="0" style="width:72px"></label>
           <label class="sm">상하(mm) <input class="input sm" type="number" id="byeoljiOffY" step="0.5" min="-20" max="20" value="0" style="width:72px"></label>
           <button class="btn sm ghost" id="btnByeoljiOffReset" type="button">초기화</button>
-          <label class="sm" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="byeoljiWithBg"> 서식 배경도 함께 인쇄</label>
+          <span class="sm" id="byeoljiDateHint" style="margin-left:auto;color:#475569;font-weight:700"></span>
         </div>
         <div id="byeoljiPreview" style="margin-top:10px"></div>
       </div>
@@ -250,6 +254,6 @@
 </div>
 
 <style id="printPageRule"></style>
-  <script src="assets/app.js?v=20261231r197"></script>
+  <script src="assets/app.js?v=20261231r198"></script>
 </body>
 </html>

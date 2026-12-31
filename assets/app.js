@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r197';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r198';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12888,15 +12888,52 @@
     $('#reportPreview').innerHTML = reportCoverHTML();
     renderByeoljiForm();
   }
+  /* ── r198 · 별지 제1호서식 인쇄 방식 — 김재봉 님 지시 2026-12-31 "홈페이지 별지1호서식 서식포함 출력" ───────────────
+     · 'form'  = 서식 포함 (기본) — 공식 별지 제1호서식 배경(assets/form-byeolji1.jpg <img>) + 입력 글씨.
+                 인쇄 대화상자의 '배경 그래픽'을 꺼 두어도 <img> 는 그대로 찍힌다(CSS background-image 가 아님).
+     · 'blank' = 빈칸 전용 (글씨만) — 이미 인쇄된 공식 용지에 겹쳐 찍을 때. 배경 숨김 · 글씨 위치는 그대로.
+     · 저장 키는 새로 sbl_byeolji_mode_v1 (기본 'form'). 예전 sbl_byeolji_offset_v1.withBg(false) 값과 무관하게
+       열자마자 '서식 포함'으로 나온다. 위치 보정(x·y)만 예전 키 sbl_byeolji_offset_v1 을 그대로 쓴다. */
+  var BYEOLJI_MODE_KEY = 'sbl_byeolji_mode_v1';
+  function byeoljiModeLoad() {
+    try { if (localStorage.getItem(BYEOLJI_MODE_KEY) === 'blank') return 'blank'; } catch (e) {}
+    return 'form';
+  }
+  function byeoljiModeSave(mode) {
+    try { localStorage.setItem(BYEOLJI_MODE_KEY, mode === 'blank' ? 'blank' : 'form'); } catch (e) {}
+  }
+  /* ── r198 · 별지 제1호서식 신청(접수) 날짜 — 김재봉 님 지시 2026-12-31 "홈페이지 가동전까지 접수날짜는 현재일로 표시" ──
+     · BYEOLJI_USE_TODAY_UNTIL_LAUNCH = true : 서식 아래 「년 월 일」 신청일을 한국 시간(Asia/Seoul) 기준 실제 오늘로 채운다.
+       기기·브라우저 시간대가 UTC 등이어도 한국 날짜가 찍힌다(미리보기 · 단건 인쇄 · 회차 일괄 인쇄 모두 이 값을 쓴다).
+     · 2027년 3월 홈페이지 정식 가동 뒤 원래대로(그날 기준일 = 시연 기준일 포함 getNowISO) 돌리려면 이 상수만 false 로. */
+  var BYEOLJI_USE_TODAY_UNTIL_LAUNCH = true;
+  function kstTodayISO() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      var o = {};
+      for (var i = 0; i < parts.length; i++) o[parts[i].type] = parts[i].value;
+      if (o.year && o.month && o.day) return o.year + '-' + pad2(Number(o.month)) + '-' + pad2(Number(o.day));
+    } catch (e) {}
+    var k = new Date(Date.now() + 9 * 3600 * 1000);   /* Intl 불가 시 UTC+9 고정 */
+    return k.getUTCFullYear() + '-' + pad2(k.getUTCMonth() + 1) + '-' + pad2(k.getUTCDate());
+  }
+  function byeoljiReceiptISO() { return BYEOLJI_USE_TODAY_UNTIL_LAUNCH ? kstTodayISO() : todayISO(); }
   function byeoljiOffsetLoad() {
+    var x = 0, y = 0, mode = byeoljiModeLoad();
     try {
       var raw = localStorage.getItem('sbl_byeolji_offset_v1');
-      if (raw) { var o = JSON.parse(raw); return { x: Number(o.x) || 0, y: Number(o.y) || 0, withBg: !!o.withBg }; }
+      if (raw) { var o = JSON.parse(raw); x = Number(o.x) || 0; y = Number(o.y) || 0; }
     } catch (e) {}
-    return { x: 0, y: 0, withBg: false };
+    return { x: x, y: y, mode: mode, withBg: mode === 'form' };
   }
   function byeoljiOffsetSave(o) {
-    try { localStorage.setItem('sbl_byeolji_offset_v1', JSON.stringify(o)); } catch (e) {}
+    try { localStorage.setItem('sbl_byeolji_offset_v1', JSON.stringify({ x: Number(o.x) || 0, y: Number(o.y) || 0 })); } catch (e) {}
+    if (o && o.mode) byeoljiModeSave(o.mode);
+  }
+  function byeoljiModeUI(mode) {
+    var form = mode !== 'blank';
+    if ($('#byeoljiModeForm')) { $('#byeoljiModeForm').classList.toggle('on', form); $('#byeoljiModeForm').setAttribute('aria-checked', form ? 'true' : 'false'); }
+    if ($('#byeoljiModeBlank')) { $('#byeoljiModeBlank').classList.toggle('on', !form); $('#byeoljiModeBlank').setAttribute('aria-checked', form ? 'false' : 'true'); }
   }
   function byeoljiAppsOfWeek(wk) {
     return db.apps.filter(function (a) {
@@ -12989,7 +13026,7 @@
       : '지정게시대';
     var st = weekStartOf(g.start || wk), ed = g.end || addDays(st, 6);
     var periodStr = Number(st.slice(5, 7)) + '/' + Number(st.slice(8, 10)) + ' ~ ' + Number(ed.slice(5, 7)) + '/' + Number(ed.slice(8, 10));
-    var todayD = todayISO();
+    var todayD = byeoljiReceiptISO();   /* r198 — 홈페이지 가동 전까지 오늘(한국 시간) 날짜 */
     var y = todayD.slice(0, 4), mo = todayD.slice(5, 7), da = todayD.slice(8, 10);
     var repName = m.owner || m.rep || advName || g.company || '';
     var bizNo = m.biz || m.bizNo || (g.apps[0] && (g.apps[0].advertiserBiz || g.apps[0].bizNo)) || '316-01-00000';
@@ -13001,7 +13038,8 @@
     function f(top, left, w, txt, cls) {
       return '<div class="byeolji-field' + (cls ? (' ' + cls) : '') + '" style="top:' + top + '%;left:' + left + '%;width:' + w + '%">' + esc(txt) + '</div>';
     }
-    return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
+    var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
+    return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
       '<img class="byeolji-bg" src="assets/form-byeolji1.jpg" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
@@ -13058,7 +13096,11 @@
     var off = byeoljiOffsetLoad();
     if ($('#byeoljiOffX')) $('#byeoljiOffX').value = off.x;
     if ($('#byeoljiOffY')) $('#byeoljiOffY').value = off.y;
-    if ($('#byeoljiWithBg')) $('#byeoljiWithBg').checked = off.withBg;
+    byeoljiModeUI(off.mode);
+    if ($('#byeoljiDateHint')) {
+      var rISO = byeoljiReceiptISO();
+      $('#byeoljiDateHint').textContent = '🖊️ 신청일(년·월·일) ' + rISO.slice(0, 4) + '. ' + Number(rISO.slice(5, 7)) + '. ' + Number(rISO.slice(8, 10)) + (BYEOLJI_USE_TODAY_UNTIL_LAUNCH ? ' — 오늘 날짜 자동' : '');
+    }
     var groups = byeoljiGroupsOfWeek(wk);
     var totalQty = groups.reduce(function (s, g) { return s + g.qty; }, 0);
     if ($('#btnByeoljiBatchPrint')) {
@@ -28284,20 +28326,26 @@
       var o = {
         x: Number($('#byeoljiOffX') && $('#byeoljiOffX').value) || 0,
         y: Number($('#byeoljiOffY') && $('#byeoljiOffY').value) || 0,
-        withBg: !!($('#byeoljiWithBg') && $('#byeoljiWithBg').checked)
+        mode: byeoljiModeLoad()
       };
       byeoljiOffsetSave(o);
       if ($('#byeoljiFieldsLayer')) $('#byeoljiFieldsLayer').style.transform = 'translate(' + o.x + 'mm,' + o.y + 'mm)';
-      if ($('#byeoljiSheet')) $('#byeoljiSheet').classList.toggle('with-bg', o.withBg);
     }
     if ($('#byeoljiOffX')) onEl('#byeoljiOffX', 'input', applyByeoljiOff);
     if ($('#byeoljiOffY')) onEl('#byeoljiOffY', 'input', applyByeoljiOff);
-    if ($('#byeoljiWithBg')) onEl('#byeoljiWithBg', 'change', applyByeoljiOff);
+    /* r198 — 인쇄 방식 토글: 📄 서식 포함(기본) ↔ ⬜ 빈칸 전용(글씨만) */
+    if ($('#byeoljiModeForm')) onEl('#byeoljiModeForm', 'click', function () {
+      byeoljiModeSave('form'); renderByeoljiForm();
+      toast('인쇄 방식을 서식 포함(공식 서식 배경 + 입력 내용)으로 바꿨습니다.');
+    });
+    if ($('#byeoljiModeBlank')) onEl('#byeoljiModeBlank', 'click', function () {
+      byeoljiModeSave('blank'); renderByeoljiForm();
+      toast('인쇄 방식을 빈칸 전용(글씨만 · 이미 인쇄된 용지용)으로 바꿨습니다.');
+    });
     if ($('#btnByeoljiOffReset')) {
       onEl('#btnByeoljiOffReset', 'click', function () {
         if ($('#byeoljiOffX')) $('#byeoljiOffX').value = 0;
         if ($('#byeoljiOffY')) $('#byeoljiOffY').value = 0;
-        if ($('#byeoljiWithBg')) $('#byeoljiWithBg').checked = false;
         applyByeoljiOff();
         toast('인쇄 위치 보정을 초기화했습니다.');
       });
@@ -28330,6 +28378,7 @@
     }
     if ($('#btnByeoljiPrint')) {
       onEl('#btnByeoljiPrint', 'click', function () {
+        renderByeoljiForm();   /* r198 — 인쇄 직전 신청일(오늘 KST)·인쇄 방식·보정을 다시 반영 */
         var rule = $('#printPageRule');
         if (rule) rule.textContent = '@page{size:A4 portrait;margin:0}';
         document.body.classList.add('printing-byeolji');
@@ -30968,10 +31017,17 @@
         selVal: $('#byeoljiCoSel') ? $('#byeoljiCoSel').value : '', fields: fields,
         bgOpacity: sheet && sheet.querySelector('img.byeolji-bg') ? getComputedStyle(sheet.querySelector('img.byeolji-bg')).opacity : '',
         withBg: !!(sheet && sheet.classList.contains('with-bg')), sheet: !!sheet,
-        offX: $('#byeoljiOffX') ? $('#byeoljiOffX').value : '', offY: $('#byeoljiOffY') ? $('#byeoljiOffY').value : '',
-        withBgChk: !!($('#byeoljiWithBg') && $('#byeoljiWithBg').checked) };
+        mode: sheet ? (sheet.getAttribute('data-mode') || '') : byeoljiModeLoad(),
+        modeFormOn: !!($('#byeoljiModeForm') && $('#byeoljiModeForm').classList.contains('on')),
+        modeBlankOn: !!($('#byeoljiModeBlank') && $('#byeoljiModeBlank').classList.contains('on')),
+        receipt: (function () { var r = {}; fields.forEach(function (f) { if (f.top === '76.8%') { if (f.left === '64.3%') r.y = f.t; if (f.left === '72.3%') r.mo = f.t; if (f.left === '76.5%') r.da = f.t; } }); return (r.y || '') + '-' + (r.mo || '') + '-' + (r.da || ''); })(),
+        dateHint: String(($('#byeoljiDateHint') || {}).textContent || ''),
+        offX: $('#byeoljiOffX') ? $('#byeoljiOffX').value : '', offY: $('#byeoljiOffY') ? $('#byeoljiOffY').value : '' };
     },
     byeoljiGo: function (wk, key) { ui.byeoljiWeek = weekStartOf(wk); ui.byeoljiGroupKey = key || ''; renderByeoljiForm(); return this.byeoljiState(); },
+    byeoljiReceiptISO: function () { return byeoljiReceiptISO(); },
+    byeoljiMode: function () { return byeoljiModeLoad(); },
+    byeoljiTodayKST: function () { return kstTodayISO(); },
     byeoljiBatchHTML: function () { var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7)); var off = byeoljiOffsetLoad(); return byeoljiGroupsOfWeek(wk).map(function (g) { return byeoljiSheetHTML(g, wk, off, ''); }).join(''); },
     undoPay: undoPay,
     payDue: function (id) { var a = findApp(id); return a ? payDueState(a) : null; },
