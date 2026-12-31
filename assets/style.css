@@ -1019,6 +1019,7 @@ details.faq p{font-size:13px;color:var(--body);margin-top:9px;line-height:1.65}
 .lp-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:2px}
 .lp-head b{font-size:13px;color:var(--navy)}
 .lp-head .sm{font-size:11px;color:var(--muted);font-weight:700}
+.lp-head .sm b.lp-cont-new{color:#1d4ed8;font-weight:900}   /* r201 — 실제 설치 N매 (이어 게시 K매 제외) */
 .lp-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px}
 .lp-lab{flex:0 0 auto;min-width:96px;font-size:11.5px;font-weight:800;color:var(--body)}
 .lp-bar{flex:1 1 180px;min-width:110px;height:10px;border-radius:999px;background:#e8eef7;overflow:hidden}
@@ -3366,6 +3367,7 @@ html.big-text .tabs{flex-wrap:wrap}
 .loc-float .lfb-p-deliv b{color:#8be3bb}
 .loc-float .lfb-p-l{font-weight:800;color:#a9c4ea}
 .loc-float .lfb-p-s{color:#c5d7f3}
+.loc-float .lfb-p-cont b{color:#cfe0ff}   /* r201 — 실제 설치 N매 (이어 게시 K매 제외) */
 .loc-float .lfb-eta{margin-left:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;
   padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(190,215,255,.24)}
 .loc-float .lfb-eta-m{font-weight:900;color:#ffe08a;white-space:nowrap;font-variant-numeric:tabular-nums}
