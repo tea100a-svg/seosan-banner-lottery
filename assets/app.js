@@ -3436,6 +3436,7 @@
     renderOfficialAll();
     applyOffAccess();
     applyRolePanels();
+    try { renderPayDeliver(); } catch (ePDR) { }   /* r196 — 직책·권한이 바뀌면 입금·입고 한 표의 버튼·잠금 표시도 바로 갱신 */
     try { renderRolesLock(); } catch (e) { }
     renderAssocPanel();
     renderRoleQuotaPanel();
@@ -8908,6 +8909,8 @@
     else if (PAGE === 'guide-rules') cur = 'rules';
     else if (PAGE === 'guide-faq') cur = 'faq';
     else if (PAGE === 'members') cur = 'members';
+    /* r196 — admin-deliver 는 admin-pay 로 넘기므로 입금·입고 합친 탭(pay)을 켜 둔다 */
+    if (kind === 'admin' && cur === 'deliver') cur = 'pay';
     $$('.subtab[' + key + ']').forEach(function (a) {
       a.classList.toggle('on', a.getAttribute(key) === cur);
     });
@@ -12861,26 +12864,100 @@
       return weekStartOf(a.start || ROUND.postStart) === wk && awardedOf(a) > 0;
     });
   }
-  function byeoljiSheetHTML(target, wk, off, idAttr) {
-    var m = (db.members || []).filter(function (x) { return x.company === target.company || x.id === target.memberId; })[0] || {};
-    var adv = advOfApp(target);
-    var qty = awardedOf(target);
-    var places = awardedPlacesOf(target);
-    var firstP = places.length ? boardById(places[0].pid) : null;
-    var placeTxt = places.length
-      ? ('지정게시대  ' + (firstP ? firstP.name : '게시대') + (places.length > 1 ? (' 외 ' + (qty - 1) + ' 개소') : ''))
+  /* ── r196 · 별지 제1호서식 — "해당업체 그주에 있는건들 합산" (김재봉 님 지시 2026-12-31) ────────
+     · 묶음 키 = 접수 업체(회원사) 이름(공백 제거 정규화) + 회원 ID. 라이브 데이터는 업체명↔회원 ID 가 1:1 이고
+       같은 업체의 여러 접수 건(접수번호가 달라도)이 한 장에 합산된다. 업체명이 비어 있으면 회원 ID·접수번호로 묶는다.
+     · 한 장에: 수량 = 그 주 그 업체 모든 건의 배정 매수 합계, 표시위치 = 대표 게시대 + "외 N개소"(서로 다른 게시대 수),
+       광고내용 = 문구가 1개면 그대로 · 여러 개면 "대표문구 외 N건"(칸 폭에 맞게 대표문구만 줄임),
+       표시기간 = 가장 이른 시작 ~ 가장 늦은 끝, 업체·대표자·사업자등록번호·등록번호·주소·전화는 회원(옥외광고사업자) 정보.
+     · 좌표(top/left/width)·인쇄 보정(sbl_byeolji_offset_v1)·기본 인쇄(빈칸 글씨만)는 종전 그대로 손대지 않는다. */
+  function byeoljiGroupKeyOf(a) {
+    var nm = normName(a && a.company || '');
+    if (nm) return 'c:' + nm;
+    return 'm:' + String((a && a.memberId) || (a && a.id) || '');
+  }
+  function byeoljiFullWidth(s) {
+    var u = 0;
+    for (var i = 0; i < String(s == null ? '' : s).length; i++) u += (String(s == null ? '' : s).charCodeAt(i) < 128 ? 0.58 : 1);
+    return u;
+  }
+  function byeoljiContentTxtOf(g) {
+    if (!g.texts.length) return '현수막 게시';
+    if (g.texts.length === 1) return g.texts[0];
+    var suffix = ' 외 ' + (g.texts.length - 1) + '건';
+    var cap = 18;   /* 광고내용 칸(28% · 약 222px · 11.5px 글씨)에 한 줄로 들어가는 전각 글자 수 실측 기준 */
+    var rep = g.texts[0];
+    var budget = cap - byeoljiFullWidth(suffix) - 1;
+    if (byeoljiFullWidth(rep) > budget) {
+      var cut = '', u = 0;
+      for (var j = 0; j < rep.length; j++) {
+        var w = rep.charCodeAt(j) < 128 ? 0.58 : 1;
+        if (u + w > budget) break;
+        cut += rep.charAt(j); u += w;
+      }
+      rep = cut.replace(/\s+$/, '') + '…';
+    }
+    return rep + suffix;
+  }
+  function byeoljiGroupsOfWeek(wk) {
+    var apps = byeoljiAppsOfWeek(wk);
+    var map = {}, out = [];
+    apps.forEach(function (a) {
+      var k = byeoljiGroupKeyOf(a);
+      var g = map[k];
+      if (!g) { g = map[k] = { key: k, company: String(a.company || ''), memberId: '', apps: [], _wk: wk }; out.push(g); }
+      if (!g.memberId && a.memberId) g.memberId = a.memberId;
+      g.apps.push(a);
+    });
+    out.forEach(function (g) {
+      g.apps.sort(byIdNum);
+      g.qty = 0; g.pids = []; g.pidQty = {}; g.texts = []; g.advNames = [];
+      g.start = ''; g.end = '';
+      g.apps.forEach(function (a) {
+        g.qty += awardedOf(a);
+        awardedPlacesOf(a).forEach(function (pl) {
+          if (!pl || !pl.pid) return;
+          if (g.pidQty[pl.pid] === undefined) { g.pidQty[pl.pid] = 0; g.pids.push(pl.pid); }
+          g.pidQty[pl.pid] += Math.max(1, Number(pl.qty) || 1);
+        });
+        var tx = String(a.text || '').trim();
+        if (tx && g.texts.indexOf(tx) < 0) g.texts.push(tx);
+        var an = String((advOfApp(a) || {}).name || '').trim();
+        if (an && g.advNames.indexOf(an) < 0) g.advNames.push(an);
+        var st = weekStartOf(a.start || wk), ed = addDays(st, Math.max(7, Number(a.days) || 7) - 1);
+        if (!g.start || st < g.start) g.start = st;
+        if (!g.end || ed > g.end) g.end = ed;
+      });
+      if (!g.start) { g.start = wk; g.end = addDays(wk, 6); }
+      g.placeN = g.pids.length;
+      g.textN = g.texts.length;
+      g.advN = g.advNames.length;
+    });
+    out.sort(function (x, y) { return cmpIdNum(x.company, y.company) || (x.key < y.key ? -1 : 1); });
+    return out;
+  }
+  /* 시트 한 장 — grp 는 byeoljiGroupsOfWeek() 의 묶음 하나 (업체 1곳 · 그 주 합산) */
+  function byeoljiSheetHTML(grp, wk, off, idAttr) {
+    var g = grp;
+    var m = ((g.memberId && (db.members || []).filter(function (x) { return x.id === g.memberId; })[0]) ||
+      (db.members || []).filter(function (x) { return x.company === g.company; })[0] || {});
+    var advName = g.advNames[0] || g.company || '';
+    var qty = g.qty;
+    var firstP = g.pids.length ? boardById(g.pids[0]) : null;
+    var placeTxt = g.pids.length
+      ? ('지정게시대  ' + (firstP ? firstP.name : '게시대') + (g.placeN > 1 ? (' 외 ' + (g.placeN - 1) + ' 개소') : ''))
       : '지정게시대';
-    var st = weekStartOf(target.start || wk), ed = addDays(st, 6);
+    var st = weekStartOf(g.start || wk), ed = g.end || addDays(st, 6);
     var periodStr = Number(st.slice(5, 7)) + '/' + Number(st.slice(8, 10)) + ' ~ ' + Number(ed.slice(5, 7)) + '/' + Number(ed.slice(8, 10));
     var todayD = todayISO();
     var y = todayD.slice(0, 4), mo = todayD.slice(5, 7), da = todayD.slice(8, 10);
-    var repName = m.rep || adv.name || target.company || '';
-    var bizNo = m.bizNo || target.bizNo || '316-01-00000';
+    var repName = m.owner || m.rep || advName || g.company || '';
+    var bizNo = m.biz || m.bizNo || (g.apps[0] && (g.apps[0].advertiserBiz || g.apps[0].bizNo)) || '316-01-00000';
     var addr = m.addr || '충남 서산시';
-    var tel = m.tel || target.tel || '041-665-1216';
+    var tel = m.tel || (g.apps[0] && g.apps[0].tel) || '041-665-1216';
     var hp = m.phone || tel;
-    var regNo = m.outdoorReg || '제 2024-4530133-08-2-00001 호';
-    var contentTxt = (target.text || '현수막 게시') + (qty > 1 ? (' 외 ' + (qty - 1) + '건') : '');
+    var regNo = m.oade || m.outdoorReg || '제 2024-4530133-08-2-00001 호';
+    var contentTxt = byeoljiContentTxtOf(g);
     function f(top, left, w, txt, cls) {
       return '<div class="byeolji-field' + (cls ? (' ' + cls) : '') + '" style="top:' + top + '%;left:' + left + '%;width:' + w + '%">' + esc(txt) + '</div>';
     }
@@ -12889,11 +12966,11 @@
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 16, m.birth || '760605') +
-      f(19.4, 33.5, 22, target.company || '') +
+      f(19.4, 33.5, 22, g.company || '') +
       f(19.4, 77.5, 16, bizNo) +
       f(22.2, 33.5, 24, addr) +
       f(22.2, 77.5, 16, hp) +
-      f(25.2, 33.5, 22, target.company || '') +
+      f(25.2, 33.5, 22, g.company || '') +
       f(26.0, 74.4, 23, regNo, 'sm-txt') +
       f(28.0, 33.5, 22, repName) +
       f(28.0, 77.5, 16, bizNo) +
@@ -12906,7 +12983,7 @@
       f(38.4, 16.5, 44, placeTxt) +
       f(42.0, 16.5, 30, periodStr) +
       f(42.0, 62.5, 28, contentTxt) +
-      f(48.6, 16.5, 20, target.company || '') +
+      f(48.6, 16.5, 20, g.company || '') +
       f(48.6, 44.5, 13, repName) +
       f(48.6, 59.5, 15, bizNo) +
       f(48.6, 77.0, 16, hp) +
@@ -12942,29 +13019,40 @@
     if ($('#byeoljiOffX')) $('#byeoljiOffX').value = off.x;
     if ($('#byeoljiOffY')) $('#byeoljiOffY').value = off.y;
     if ($('#byeoljiWithBg')) $('#byeoljiWithBg').checked = off.withBg;
-    var apps = byeoljiAppsOfWeek(wk);
+    var groups = byeoljiGroupsOfWeek(wk);
+    var totalQty = groups.reduce(function (s, g) { return s + g.qty; }, 0);
     if ($('#btnByeoljiBatchPrint')) {
-      $('#btnByeoljiBatchPrint').textContent = '🖨️ 이번 회차 전체 일괄 인쇄 (' + apps.length + '건)';
-      $('#btnByeoljiBatchPrint').disabled = !apps.length;
+      $('#btnByeoljiBatchPrint').textContent = '🖨️ 이번 회차 전체 일괄 인쇄 (' + groups.length + '업체 · 총 ' + totalQty + '매)';
+      $('#btnByeoljiBatchPrint').disabled = !groups.length;
     }
     var sel = $('#byeoljiCoSel');
     if (sel) {
-      var prev = ui.byeoljiAppId || sel.value || '';
-      sel.innerHTML = apps.length
-        ? apps.map(function (a) {
-            return '<option value="' + esc(a.id) + '"' + (a.id === prev ? ' selected' : '') + '>' +
-              esc(a.company) + ' (' + esc(a.id) + ') · ' + awardedOf(a) + '매</option>';
+      var prev = ui.byeoljiGroupKey || sel.value || '';
+      sel.innerHTML = groups.length
+        ? groups.map(function (g) {
+            return '<option value="' + esc(g.key) + '"' + (g.key === prev ? ' selected' : '') + '>' +
+              esc(g.company) + ' · ' + g.qty + '매' + (g.apps.length > 1 ? ' (' + g.apps.length + '건 합산)' : '') + '</option>';
           }).join('')
-        : '<option value="">배정된 접수 건이 없습니다</option>';
-      if (apps.length && !apps.some(function (a) { return a.id === ui.byeoljiAppId; })) ui.byeoljiAppId = apps[0].id;
+        : '<option value="">배정된 업체가 없습니다</option>';
+      if (groups.length && !groups.some(function (g) { return g.key === ui.byeoljiGroupKey; })) ui.byeoljiGroupKey = groups[0].key;
     }
-    var target = apps.filter(function (a) { return a.id === ui.byeoljiAppId; })[0] || apps[0];
-    if ($('#byeoljiInfo')) $('#byeoljiInfo').textContent = weekRangeTxt(wk) + ' · ' + (target ? (target.company + ' · ' + awardedOf(target) + '매 (전체 ' + apps.length + '건)') : '배정 건 0건');
+    var target = groups.filter(function (g) { return g.key === ui.byeoljiGroupKey; })[0] || groups[0];
+    if ($('#byeoljiInfo')) $('#byeoljiInfo').textContent = weekRangeTxt(wk) + ' · ' +
+      (target ? (target.company + ' · ' + target.qty + '매' + (target.apps.length > 1 ? ' (' + target.apps.length + '건 합산)' : '') +
+        ' (전체 ' + groups.length + '업체 · 총 ' + totalQty + '매)') : '배정 건 0건');
     if (!target) {
       $('#byeoljiPreview').innerHTML = '<div class="photo-empty">선택한 주차(' + esc(weekRangeTxt(wk)) + ')에 배정된 접수 건이 없습니다. 위 달력이나 빠른 주 버튼으로 다른 주를 선택해 보세요.</div>';
       return;
     }
     $('#byeoljiPreview').innerHTML = byeoljiSheetHTML(target, wk, off, 'byeoljiSheet');
+  }
+  /* 검증용 — 업체별 합산 묶음 요약 */
+  function byeoljiGroupsMeta(wk) {
+    return byeoljiGroupsOfWeek(wk).map(function (g) {
+      return { key: g.key, company: g.company, memberId: g.memberId, orders: g.apps.length, orderIds: g.apps.map(function (a) { return a.id; }),
+        qty: g.qty, placeN: g.placeN, firstPid: g.pids[0] || '', firstPlace: g.pids.length && boardById(g.pids[0]) ? boardById(g.pids[0]).name : '',
+        textN: g.textN, advN: g.advN, contentTxt: byeoljiContentTxtOf(g), start: g.start, end: g.end };
+    });
   }
 
   /* 게시 지정서 일괄 출력 — 이번 회차 확정·배정 건을 A4 1장씩 이어 인쇄 (김재봉 님 지시 2026-11-22) */
@@ -19212,6 +19300,33 @@
     if (r === 'official') return 'approve';
     return canSeePage('official') ? 'intake' : 'none';
   }
+  /* r196 — 공문 접수 화면은 '📋 접수된 공문 목록'(기본)과 '➕ 새 공문 접수'(4단계 폼) 두 보기로 나뉩니다.
+     · 목록 보기가 기본 — 페이지를 열면 4단계 폼을 지나지 않고 접수된 공문·접수대장 공문·반려 공문을 바로 봅니다.
+     · 새 공문 접수는 공문 접수 권한(협회직원·마스터)이 있을 때만 열립니다 (없으면 안내 + 잠금).
+     · 승인(2주공문승인팀)은 목록에서 결재 버튼만 보입니다. */
+  function offModeNow() { return ui.offMode === 'form' ? 'form' : 'list'; }
+  function offCanIntake() { var m = offAccessMode(); return m === 'intake' || m === 'all'; }
+  function setOffMode(m) {
+    var want = m === 'form' ? 'form' : 'list';
+    if (want === 'form' && !offCanIntake()) {
+      if ($('#offBlocked')) $('#offBlocked').classList.remove('hidden');
+      toast('공문 접수 권한이 없습니다 — 새 공문 등록·해제는 협회직원·마스터만 할 수 있습니다. (접수된 공문 목록은 열람할 수 있습니다)', true);
+      applyOffAccess();
+      return false;
+    }
+    ui.offMode = want;
+    applyOffAccess();
+    if (want === 'form' && $('#offPanel') && $('#offPanel').scrollIntoView) {
+      try { $('#offPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { }
+    }
+    return true;
+  }
+  /* 다른 동작(단계 이동·재접수 등)이 #offIntake 를 열거나 포커스하면 새 공문 접수 보기로 자동 전환 */
+  function offEnsureFormMode() {
+    if (!offCanIntake()) return false;
+    if (ui.offMode !== 'form') { ui.offMode = 'form'; applyOffAccess(); }
+    return true;
+  }
   function applyOffAccess() {
     if (!has('offPanel')) return;
     var mode = offAccessMode(), a = accessDisplay();
@@ -19221,12 +19336,29 @@
       (mode === 'intake' ? '접수 가능 — 공문 등록 폼을 사용할 수 있습니다.' :
       (mode === 'approve' ? '2주공문승인팀 — 결재 목록에서 승인합니다.' : '접근 권한이 없습니다.'));
     var showIntake = (mode === 'intake' || mode === 'all');
-    if ($('#offIntake')) $('#offIntake').classList.toggle('hidden', !showIntake);
+    if (!showIntake) ui.offMode = 'list';   /* 접수 권한이 없으면 보기는 항상 목록 */
+    var curMode = (showIntake && offModeNow() === 'form') ? 'form' : 'list';
+    if ($('#offIntake')) $('#offIntake').classList.toggle('hidden', !(showIntake && curMode === 'form'));
+    if ($('#offListView')) $('#offListView').classList.toggle('hidden', curMode !== 'list');
     if ($('#offIntakeHint')) $('#offIntakeHint').classList.toggle('hidden', !showIntake);
     if ($('#offApproveHint')) $('#offApproveHint').classList.toggle('hidden', mode !== 'approve');
     if ($('#offBlocked')) $('#offBlocked').classList.toggle('hidden', mode !== 'none');
     if ($('#offPanel')) $('#offPanel').classList.toggle('off-locked', mode === 'none');
     if (document.body) document.body.setAttribute('data-off-mode', mode);
+    if (document.body) document.body.setAttribute('data-off-view', curMode);
+    if ($('#offModeList')) {
+      var lOn = curMode === 'list';
+      $('#offModeList').classList.toggle('active', lOn);
+      $('#offModeList').setAttribute('aria-selected', lOn ? 'true' : 'false');
+    }
+    if ($('#offModeForm')) {
+      var fOn = (curMode === 'form' && showIntake);
+      $('#offModeForm').classList.toggle('active', fOn);
+      $('#offModeForm').setAttribute('aria-selected', fOn ? 'true' : 'false');
+      $('#offModeForm').classList.toggle('locked', !showIntake);
+      if (!showIntake) { $('#offModeForm').setAttribute('aria-disabled', 'true'); $('#offModeForm').title = '공문 접수 권한이 없습니다 (협회직원·마스터)'; }
+      else { $('#offModeForm').removeAttribute('aria-disabled'); $('#offModeForm').title = ''; }
+    }
     $$('#offTable [data-offapprove]').forEach(function (b) { b.classList.toggle('hidden', mode !== 'approve'); });
     $$('#offTable [data-offcancel]').forEach(function (b) { b.classList.toggle('hidden', !showIntake); });
     $$('#offTable [data-desig]').forEach(function (b) { b.classList.toggle('hidden', mode === 'none'); });
@@ -19948,6 +20080,7 @@
       if (!offDongGroups[dn]) offDongGroups[dn] = [];
       offDongGroups[dn].push(p);
     });
+    if ($('#offModeListN')) $('#offModeListN').textContent = ' (' + (list.length + offApps.length) + '건)';
     if (qOff) {
       var offHit = function (p) {
         return ((p.name || '') + ' ' + (p.dong || '') + ' ' + (p.addr || '')).toLowerCase().indexOf(qOff) >= 0;
@@ -20329,6 +20462,7 @@
     if ($('#offFilePreview')) officialFilePreview('');
     if ($('#offFileBox')) $('#offFileBox').classList.remove('invalid');
     save();
+    ui.offMode = 'list';   /* r196 — 등록을 마치면 접수된 공문 목록으로 돌아가 새 건을 바로 확인 */
     renderOfficialAll();
     if ($('#offStepper')) goOffStep(1);
     renderAdmin();
@@ -20772,9 +20906,8 @@
     renderOfficerPanel();
     renderRoleQuotaPanel();
     renderMemberAppointPanel();
-    renderPay(payAll);
     applyRolePanels();
-    renderDeliver();
+    renderPayDeliver();
     renderWorkOrder();
     renderLoc();
     renderPenalty();
@@ -22360,7 +22493,10 @@
     if (!has('payPanel') && !has('deliverPanel') && !has('photoPanel')) return;
     var isSup = (currentAccessRole() === 'super');
     var payOn = isSup || canSeePage('pay'), dlvOn = isSup || canSeePage('deliver'), photoOn = isSup || canSeePage('photos');
-    if ($('#payPanel')) $('#payPanel').classList.toggle('hidden', !payOn);
+    /* r196 — 💰 입금 확인 + 📦 현수막 입고 확인 = 한 화면(#payPanel). 둘 중 하나라도 권한이 있으면 열리고,
+       버튼·일괄 처리·인쇄는 각각의 권한(pay / deliver)이 있을 때만 열린다. */
+    if ($('#payPanel')) $('#payPanel').classList.toggle('hidden', !(payOn || dlvOn));
+    if ($('#cancelWaitPanel')) $('#cancelWaitPanel').classList.toggle('hidden', !dlvOn);
     if ($('#deliverPanel')) $('#deliverPanel').classList.toggle('hidden', !dlvOn);
     /* r162 — 게첨사진 화면은 탭(최근/보관함)·ZIP 패널을 하나의 관리자 영역으로 묶는다 */
     if ($('#photoAdminWrap')) $('#photoAdminWrap').classList.toggle('hidden', !photoOn);
@@ -22372,9 +22508,41 @@
       $('#photoLocked').classList.toggle('hidden', photoOn);
       $('#photoLocked').textContent = '게첨사진 등록 권한이 없습니다. 마스터 권한 매트릭스를 확인해 주세요.';
     }
-    if ($('#payLocked')) { $('#payLocked').classList.toggle('hidden', payOn); $('#payLocked').textContent = '입금 확인 권한이 없습니다. 마스터 권한 매트릭스를 확인해 주세요.'; }
+    if ($('#payLocked')) {
+      $('#payLocked').classList.toggle('hidden', payOn || dlvOn);
+      $('#payLocked').textContent = '입금 확인 · 현수막 입고 확인 권한이 없습니다. 마스터 권한 매트릭스를 확인해 주세요.';
+    }
     if ($('#deliverLocked')) { $('#deliverLocked').classList.toggle('hidden', dlvOn); $('#deliverLocked').textContent = '현수막 입고 확인 권한이 없습니다. 마스터 권한 매트릭스를 확인해 주세요.'; }
   }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     r196 — 💰 입금 · 입고 확인 (admin-pay.html 한 화면 · 한 표 · A4 가로 인쇄)
+     김재봉 님 지시 (2026-12-31): "입금확인이랑 현수막 입고확인은 한페이지에 출력해도 될꺼 같은데.."
+     · 회차(게첨 주) 하나를 골라 **접수 건마다 한 줄**만 그린다(입금 표 + 입고 표를 따로 두지 않는다).
+     · 한 줄에: 접수번호 · 업체(회원사) · 광고주/문구 · 매수/게시대 · 설치 구분 · 수수료/금액 ·
+       입금 상태·버튼 · 입고 상태·버튼.
+     · 권한 분리 — pay 권한이 있으면 입금 버튼(입금 확인·되돌리기·미입금 취소)만, deliver 권한이 있으면
+       입고 버튼(입고 확인·본인 취소·협회 강제 취소·게시 시작)만 열린다. 마스터는 둘 다.
+     · 공문(official:true)은 입금 칸에 「면제」(시청 인지대 0원 면제 · 공문)로 표시하고 입금 버튼은 두지 않으며,
+       입고 상태·버튼은 그대로 보여 준다.
+     · 지난 회차 기록은 섞지 않는다 — 입고 화면과 같이 이번 작업 주차(가장 최근 추첨 회차)부터 이후 주차만 다룬다. */
+  var PD_CANCEL_STATUS = ['미입고취소', '미입금취소', '강제취소', '본인취소', '접수취소', '부족당첨취소'];
+  var PD_STATUSES = ['입고대기', '잔여석확정', '입고완료', '게시중'].concat(PD_CANCEL_STATUS);
+  var PD_ORDER = { '입고대기': 0, '잔여석확정': 1, '입고완료': 2, '게시중': 3, '미입고취소': 4, '미입금취소': 5, '강제취소': 6, '본인취소': 7, '접수취소': 8, '부족당첨취소': 9 };
+  function pdCanPay() { return currentAccessRole() === 'super' || canSeePage('pay'); }
+  function pdCanDeliver() { return currentAccessRole() === 'super' || canSeePage('deliver'); }
+  function pdWeekOf(a) { return weekStartOf((a && (a.start || a.week)) || ROUND.postStart); }
+  function pdFloorWeek() { return addDays(currentPostingWeek(), -7); }
+  function pdPool() {
+    var floor = pdFloorWeek();
+    return db.apps.filter(function (a) {
+      if (PD_STATUSES.indexOf(a.status) < 0) return false;
+      return pdWeekOf(a) >= floor;
+    });
+  }
+  function pdPayPending(a) { return !!a && (a.status === '입고대기' || a.status === '잔여석확정') && !a.paid && !isOfficialApp(a); }
+  function pdDeliverPending(a) { return !!a && (a.status === '입고대기' || a.status === '잔여석확정') && !a.delivered; }
+  function pdSelectable(a) { return pdPayPending(a) || pdDeliverPending(a); }
 
   /* 입금 확인 — 업체명·실제 광고주·접수번호·문구 실시간 검색 (2026-11-23 김재봉 님 지시) */
   function payQuery() { return String(ui.payq || '').trim().toLowerCase(); }
@@ -22394,99 +22562,207 @@
     if (left === 0) return { left: 0, txt: '오늘 마감', cls: 'amber', late: true };
     return { left: left, txt: (-left) + '일 경과', cls: 'red', late: true };
   }
-  /* 입금 확인 후보 — 입고대기·잔여석확정 건 전부(입금 완료 포함). 회차 필터·되돌리기를 위해 필요 */
+  /* 입금 확인 후보 — 입고대기·잔여석확정 건 전부(입금 완료 포함) */
   function payCandidates() {
     return db.apps.filter(function (a) { return ['입고대기', '잔여석확정'].indexOf(a.status) >= 0; });
   }
-  function renderPay(list) {
-    if (!has('payTable')) return;
-    /* 업체명·실제 광고주·접수번호·문구 실시간 검색 (2026-11-23 김재봉 님 지시 "입금확인에도 검색기 만들어줘") */
-    var pool = (list && list.length ? list : payCandidates()).slice();
-    /* 회차 필터 — 다음 주 당첨분이 섞여 목록이 불어나는 것을 막는다 (r136 · 3-G) */
-    var rounds = [];
-    pool.forEach(function (a) { if (rounds.indexOf(a.round) < 0) rounds.push(a.round); });
-    rounds.sort(function (x, y) { return String(y).localeCompare(String(x)); });
-    if (ui.payRound && rounds.indexOf(ui.payRound) < 0) ui.payRound = '';
-    var roundPool = ui.payRound ? pool.filter(function (a) { return a.round === ui.payRound; }) : pool;
-    var allList = roundPool.filter(function (a) { return !!ui.payPaid ? true : !a.paid; });
-    var waitingAll = roundPool.filter(function (a) { return !a.paid; });
-    list = sortRowsByMode(allList.filter(payMatch), 'paySort');
-    if ($('#paySortChips')) $('#paySortChips').innerHTML = list.length ? adminListSortChipsHTML('paySort') : '';
-    var total = 0, lateN = 0;
-    list.forEach(function (a) {
-      if (a.paid) return;
-      total += feeFor(awardedOf(a) || qtyOf(a), a.days).total;
-      if (payDueState(a).late) lateN += 1;
+  function pdWeekLabel(wk) { return shortRound(roundLabelOf(weekRoundId(wk))) + ' (' + weekRangeTxt(wk) + ')'; }
+  function pdMatchStatus(a, f) {
+    if (!f) return true;
+    if (f === 'pay_wait') return pdPayPending(a);
+    if (f === 'dlv_wait') return pdDeliverPending(a);
+    if (f === 'done') return !!a.delivered || a.status === '입고완료' || a.status === '게시중';
+    if (f === 'cancel') return PD_CANCEL_STATUS.indexOf(a.status) >= 0;
+    return true;
+  }
+  function pdWeekOptsOf(pool) {
+    var cnt = {};
+    (pool || []).forEach(function (a) { var wk = pdWeekOf(a); cnt[wk] = (cnt[wk] || 0) + 1; });
+    return Object.keys(cnt).sort().reverse();
+  }
+  function pdDefaultWeek(pool) {
+    var agg = {}, best = '', bestN = -1;
+    (pool || []).forEach(function (a) {
+      if (!pdSelectable(a)) return;
+      var wk = pdWeekOf(a);
+      agg[wk] = (agg[wk] || 0) + 1;
     });
-    if ($('#paySearch') && $('#paySearch').value !== String(ui.payq || '')) $('#paySearch').value = String(ui.payq || '');
-    /* 회차 셀렉트·'입금 확인 완료 포함' 토글 */
+    Object.keys(agg).sort().reverse().forEach(function (wk) { if (agg[wk] > bestN) { best = wk; bestN = agg[wk]; } });
+    if (best) return best;
+    var wks = pdWeekOptsOf(pool);
+    return wks.length ? wks[0] : '';
+  }
+  /* 현재 필터(게첨 주 · 검색 · 상태 · 정렬)를 적용한 목록 — 화면과 인쇄가 같은 함수를 쓴다 */
+  function pdCurrentView() {
+    var pool = pdPool();
+    var wks = pdWeekOptsOf(pool);
+    if (typeof ui.pdWeek === 'undefined' || ui.pdWeek === null) ui.pdWeek = pdDefaultWeek(pool);
+    if (ui.pdWeek && wks.indexOf(ui.pdWeek) < 0) ui.pdWeek = pdDefaultWeek(pool);
+    var wk = ui.pdWeek || '';
+    var weekPool = wk ? pool.filter(function (a) { return pdWeekOf(a) === wk; }) : pool;
+    var stF = String(ui.pdStatus || '');
+    var list = weekPool.filter(function (a) { return payMatch(a) && pdMatchStatus(a, stF); });
+    list = sortRowsByMode(list, 'paySort');
+    list.sort(function (a, b) {
+      var oa = PD_ORDER[a.status], ob = PD_ORDER[b.status];
+      return (oa === undefined ? 99 : oa) - (ob === undefined ? 99 : ob);
+    });
+    var totQty = 0, payWaitN = 0, payWaitTotal = 0, dlvWaitN = 0, dlvDoneN = 0, offN = 0, cancelN = 0, paidN = 0;
+    weekPool.forEach(function (a) {
+      var aw = awardedOf(a) || qtyOf(a);
+      totQty += aw;
+      if (isOfficialApp(a)) offN += 1;
+      if (pdPayPending(a)) { payWaitN += 1; payWaitTotal += feeFor(aw, a.days || 7).total; }
+      if (pdDeliverPending(a)) dlvWaitN += 1;
+      if (a.delivered) dlvDoneN += 1;
+      if (a.paid) paidN += 1;
+      if (PD_CANCEL_STATUS.indexOf(a.status) >= 0) cancelN += 1;
+    });
+    return { pool: pool, weeks: wks, wk: wk, label: wk ? pdWeekLabel(wk) : '전체 회차',
+      weekPool: weekPool, list: list, totQty: totQty, payWaitN: payWaitN, payWaitTotal: payWaitTotal,
+      dlvWaitN: dlvWaitN, dlvDoneN: dlvDoneN, offN: offN, cancelN: cancelN, paidN: paidN, statusF: stF };
+  }
+  function pdPayBadgeHTML(a, canPay) {
+    if (isOfficialApp(a)) {
+      return '<span class="badge b-green" title="시청 인지대 0원 면제(공문)"><i></i>면제</span>' +
+        '<span class="pd-sub sm">공문 · 시청 인지대 0원</span>';
+    }
+    var eat = (a.status === '입고대기' || a.status === '잔여석확정');
+    if (eat) {
+      if (a.paid) {
+        return '<span class="badge b-green"><i></i>입금 완료</span>' +
+          (canPay ? '<div class="pd-btns"><button class="btn sm ghost" type="button" data-payundo="' + esc(a.id) + '" title="실수로 누른 입금 확인을 대기 상태로 되돌립니다">↩ 입금 취소(대기 복원)</button></div>' : '');
+      }
+      var ds = payDueState(a);
+      var html = '<span class="badge b-' + ds.cls + '"><i></i>' + esc(ds.txt) + '</span>' +
+        '<span class="pd-sub sm mono">마감 ' + esc(dueOf(a)) + '</span>';
+      if (canPay) {
+        html += '<div class="pd-btns"><button class="btn sm ok" type="button" data-payconfirm="' + esc(a.id) + '">입금 확인</button>' +
+          '<button class="btn sm danger" type="button" data-unpaid="' + esc(a.id) + '">미입금 취소</button></div>';
+      } else {
+        html += '<span class="pd-lock">🔒 입금 확인 권한 없음</span>';
+      }
+      return html;
+    }
+    if (a.paid) return '<span class="badge b-green"><i></i>입금 완료</span>';
+    if (PD_CANCEL_STATUS.indexOf(a.status) >= 0) return '<span class="pd-none">—</span>';
+    return '<span class="badge b-gray"><i></i>미입금</span>';
+  }
+  function pdDeliverBadgeHTML(a) {
+    if (a.delivered) {
+      var dlvMiss = locMissingRowsOf(a);
+      return dlvMiss.length
+        ? '<span class="badge b-red"><i></i>부분입고</span> <span class="dlv-miss">(' + dlvMiss.length + '매 미입고: ' + esc(dlvMiss.map(locPlaceTxt).join(', ')) + ')</span>'
+        : '<span class="badge b-green"><i></i>입고 확인</span>';
+    }
+    if (a.status === '미입고취소') return '<span class="badge b-red"><i></i>미입고</span>';
+    if (a.status === '미입금취소') return '<span class="badge b-red"><i></i>미입금 취소</span>';
+    if (a.status === '강제취소') return '<span class="badge b-red"><i></i>협회 강제 취소</span>';
+    if (a.status === '접수취소') return '<span class="badge b-gray"><i></i>추첨 전 취소</span>';
+    if (a.status === '부족당첨취소') return '<span class="badge b-gray"><i></i>부족 당첨 취소</span>';
+    if (a.status === '본인취소') return '<span class="badge b-gray"><i></i>본인 취소(무페널티)</span>';
+    if (a.status === '입고완료') return '<span class="badge b-amber"><i></i>입고 완료</span>';
+    if (a.status === '게시중') return '<span class="badge b-navy"><i></i>게시중</span>';
+    return isOverdue(a) ? '<span class="badge b-red"><i></i>기한 경과</span>' : '<span class="badge b-amber"><i></i>대기</span>';
+  }
+  function pdDeliverCellHTML(a, canDlv) {
+    var pending = pdDeliverPending(a);
+    var html = pdDeliverBadgeHTML(a);
+    var btns = '';
+    if (pending) {
+      if (canDlv) {
+        btns += '<button class="btn sm ok" data-deliverconfirm="' + esc(a.id) + '" type="button">입고 확인</button>' +
+          selfCancelBtnHTML(a, { hideWhenClosed: true }) +
+          '<button class="btn sm danger" data-forcecancel="' + esc(a.id) + '" type="button" title="고의적 미입금·미입고 등 협회 강제 취소 — 차기 1개 주 회차 접수 제한(페널티) 부여">협회 강제 취소</button>';
+      } else {
+        html += '<span class="pd-lock">🔒 입고 권한 없음</span>';
+      }
+    } else if (a.status === '입고완료') {
+      if (canDlv) btns += '<button class="btn sm" data-poststart="' + esc(a.id) + '" type="button">게시 시작</button>';
+      else html += '<span class="pd-lock">🔒 입고 권한 없음</span>';
+    }
+    if (PD_CANCEL_STATUS.indexOf(a.status) < 0) {
+      btns += '<button class="btn sm" type="button" data-desig="' + esc(a.id) + '">게시 지정서 출력</button>';
+    }
+    if (btns) html += '<div class="pd-btns">' + btns + '</div>';
+    return html;
+  }
+  function renderPayDeliver() {
+    if (!has('payTable') || !has('payPanel')) return;
+    var v = pdCurrentView();
+    var canPay = pdCanPay(), canDlv = pdCanDeliver();
+    /* 권한별 일괄 버튼 — 없는 권한의 버튼은 숨긴다 */
+    if ($('#btnPdPayConfirm')) $('#btnPdPayConfirm').classList.toggle('hidden', !canPay);
+    if ($('#btnPdDeliverConfirm')) $('#btnPdDeliverConfirm').classList.toggle('hidden', !canDlv);
+    if ($('#btnPdMissed')) $('#btnPdMissed').classList.toggle('hidden', !canDlv);
+    if ($('#pdAll')) $('#pdAll').checked = false;
+    /* 게첨 주 셀렉트 */
     if ($('#payRound')) {
-      var opts = '<option value="">전체 회차 (' + pool.length + '건)</option>' + rounds.map(function (r) {
-        var n = pool.filter(function (a) { return a.round === r; }).length;
-        return '<option value="' + esc(r) + '"' + (ui.payRound === r ? ' selected' : '') + '>' + esc(shortRound(roundLabelOf(r))) + ' (' + n + '건)</option>';
+      var opts = '<option value="">전체 회차 (' + v.pool.length + '건)</option>' + v.weeks.map(function (w) {
+        var n = v.pool.filter(function (a) { return pdWeekOf(a) === w; }).length;
+        return '<option value="' + esc(w) + '"' + (v.wk === w ? ' selected' : '') + '>' + esc(pdWeekLabel(w)) + ' · ' + n + '건</option>';
       }).join('');
       if ($('#payRound').innerHTML !== opts) $('#payRound').innerHTML = opts;
-      if ($('#payRound').value !== String(ui.payRound || '')) $('#payRound').value = String(ui.payRound || '');
+      if ($('#payRound').value !== v.wk) $('#payRound').value = v.wk;
       if (!$('#payRound')._bound) {
         $('#payRound')._bound = true;
         $('#payRound').addEventListener('change', function () {
-          ui.payRound = $('#payRound').value || '';
+          ui.pdWeek = $('#payRound').value || '';
           renderAdmin();
         });
       }
     }
-    if ($('#payPaidToggle')) {
-      $('#payPaidToggle').checked = !!ui.payPaid;
-      if (!$('#payPaidToggle')._bound) {
-        $('#payPaidToggle')._bound = true;
-        $('#payPaidToggle').addEventListener('change', function () {
-          ui.payPaid = !!$('#payPaidToggle').checked;
+    if ($('#pdStatus')) {
+      if ($('#pdStatus').value !== v.statusF) $('#pdStatus').value = v.statusF;
+      if (!$('#pdStatus')._bound) {
+        $('#pdStatus')._bound = true;
+        $('#pdStatus').addEventListener('change', function () {
+          ui.pdStatus = $('#pdStatus').value || '';
           renderAdmin();
         });
       }
     }
-    if ($('#payInfo')) $('#payInfo').textContent = list.length
-      ? waitingAll.length + '건 · ' + won(total) + ' 입금 대기' +
-        (lateN ? ' · 마감 경과 ' + lateN + '건' : '') +
-        (ui.payPaid ? ' (입금 확인 완료 포함)' : '') +
-        (payQuery() ? ' (검색)' : '')
-      : (payQuery() || ui.payRound || ui.payPaid ? '조건에 맞는 건 0건 (전체 ' + pool.length + '건)' : '대기 없음');
-    if ($('#payAll')) $('#payAll').checked = false;
-    if (!list.length) {
+    if ($('#paySearch') && $('#paySearch').value !== String(ui.payq || '')) $('#paySearch').value = String(ui.payq || '');
+    if ($('#paySortChips')) $('#paySortChips').innerHTML = v.list.length ? adminListSortChipsHTML('paySort') : '';
+    var info = (v.wk ? v.label : '전체 회차') + ' · ' + v.weekPool.length + '건 / ' + v.totQty + '매 · 입금 대기 ' + v.payWaitN + '건 ' + won(v.payWaitTotal) +
+      ' · 입고 대기 ' + v.dlvWaitN + '건 · 입고 확인 ' + v.dlvDoneN + '건' +
+      (v.offN ? ' · 공문 면제 ' + v.offN + '건' : '') + (v.cancelN ? ' · 취소 ' + v.cancelN + '건' : '') +
+      ((ui.payq || v.statusF) ? ' · 표시 ' + v.list.length + '건' : '');
+    if ($('#payInfo')) $('#payInfo').textContent = info;
+    if (!v.list.length) {
       $('#payTable').innerHTML = '<div class="empty">' + IC.money + '<div>' +
-        (payQuery() ? '검색어 \'' + esc(String(ui.payq || '')) + '\'에 해당하는 입금 대기 건이 없습니다.'
-          : (ui.payRound ? '이 회차에 남은 입금 대기 건이 없습니다.' : '입금 확인 대기 건이 없습니다. 월요일 추첨 후 당첨 건이 표시됩니다.')) +
+        (payQuery() || v.statusF ? '조건에 맞는 건이 없습니다.' :
+          (v.wk ? '선택한 게첨 주에 입금·입고 확인 대상 건이 없습니다.' : '입금·입고 확인 대상 건이 없습니다. 월요일 추첨 후 당첨 건이 표시됩니다.')) +
         '</div></div>';
       return;
     }
-    $('#payTable').innerHTML = '<table><thead><tr>' +
-      '<th style="width:34px"></th><th style="white-space:nowrap">접수번호</th><th>업체·단체 / 실제 광고주</th><th style="text-align:right">배정 매수</th><th>배정 게시대</th><th>회차</th><th>입금 마감</th><th style="text-align:right">금액</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
-      list.map(function (a) {
+    $('#payTable').innerHTML = '<table class="pd-table"><colgroup><col style="width:30px"><col style="width:110px"><col style="width:96px"><col><col style="width:168px"><col style="width:94px"><col style="width:104px"><col style="width:164px"><col style="width:176px"></colgroup>' +
+      '<thead><tr><th class="pd-chk"></th><th>접수번호</th><th>업체(회원사)</th><th>광고주 / 문구</th><th style="text-align:right">매수 / 게시대</th><th style="text-align:center">설치 구분</th><th style="text-align:right">수수료 / 입금 금액</th><th>입금 상태 · 처리</th><th>입고 상태 · 처리</th></tr></thead><tbody>' +
+      v.list.map(function (a) {
         var aw = awardedOf(a) || qtyOf(a);
-        var ds = payDueState(a);
-        var dueCell = '<span class="mono sm">' + esc(dueOf(a)) + '</span>' +
-          (a.paid ? ' <span class="badge b-green"><i></i>입금 완료</span>'
-            : ' <span class="badge b-' + ds.cls + '"><i></i>' + esc(ds.txt) + '</span>');
-        var act = a.paid
-          ? '<button class="btn sm ghost" type="button" data-payundo="' + a.id + '" title="실수로 누른 입금 확인을 대기 상태로 되돌립니다">↩ 입금 취소(대기 복원)</button> '
-          : '<button class="btn sm ok" type="button" data-payconfirm="' + a.id + '">입금 확인</button> ';
-        return '<tr' + (!a.paid && ds.late ? ' class="pay-late"' : '') + '><td>' + (a.paid ? '' : '<input type="checkbox" class="paychk" value="' + a.id + '" aria-label="선택">') + '</td>' +
+        var offApp = isOfficialApp(a);
+        var awTxt = awardsTxt(a, 2);
+        var adv = advOfApp(a) || {};
+        var feeHtml = offApp
+          ? '<b>' + esc(won(officialFeeOf(aw))) + '</b><span class="pd-sub sm">7,700원 × ' + aw + '매 · 공문 면제</span>'
+          : '<b>' + esc(won(feeFor(aw, a.days || 7).total)) + '</b><span class="pd-sub sm">' + esc(won(FEE.total)) + ' × ' + aw + '매</span>';
+        var cls = PD_CANCEL_STATUS.indexOf(a.status) >= 0 ? ' class="pd-cancel"' : (!a.paid && !offApp && pdPayPending(a) && payDueState(a).late ? ' class="pay-late"' : '');
+        var sel = pdSelectable(a) ? '<input type="checkbox" class="pdchk" value="' + esc(a.id) + '" aria-label="선택">' : '';
+        return '<tr data-pdrow="' + esc(a.id) + '" data-pdstatus="' + esc(a.status) + '"' + cls + '>' +
+          '<td class="pd-chk">' + sel + '</td>' +
           '<td class="mono">' + esc(a.id) + '</td>' +
-          '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + (a.appType === 'agency' ? ' · 대행' : '') + '</span></td>' +
-          '<td class="mono" style="text-align:right"><b>' + aw + '매</b></td>' +
-          '<td>' + esc(awardsTxt(a, 2)) + '</td>' +
-          '<td class="sm" style="white-space:nowrap">' + esc(shortRound(roundLabelOf(a.round))) + '</td>' +
-          '<td class="sm" style="white-space:nowrap">' + dueCell + '</td>' +
-          '<td class="mono" style="text-align:right;white-space:nowrap">' + won(feeFor(aw, a.days).total) + '</td>' +
-          '<td style="text-align:right;white-space:nowrap">' + act +
-          '<button class="btn sm" type="button" data-desig="' + a.id + '">게시 지정서 출력</button><br>' +
-          /* 입금확인에는 '미입금 취소' 하나만 — 강제 취소는 입고·미이행 쪽(현수막 입고 화면)에만 둔다 (2026-12-05 김재봉 님 지시 · r135) */
-          (a.paid ? '' : '<button class="btn sm danger" type="button" data-unpaid="' + a.id + '">미입금 취소</button>') + '</td></tr>';
-      }).join('') + '</tbody></table>' +
-      (waitingAll.length && !ui.payPaid
-        ? '<div class="hint-txt" style="margin-top:8px">실수로 <b>입금 확인</b>을 누르면 <b>입금 확인 완료 포함</b>을 켜서 <b>↩ 입금 취소(대기 복원)</b>을 누르면 대기로 돌아갑니다.</div>'
-        : '');
+          '<td><span class="co">' + esc(a.company || '—') + '</span></td>' +
+          '<td><span class="co" style="font-weight:700">' + esc(adv.name || a.company || '—') + '</span><span class="pd-txt sm">' + esc(a.text || '—') + '</span></td>' +
+          '<td style="text-align:right"><b class="mono">' + aw + '매</b><span class="pd-sub sm">' + esc(awTxt) + '</span></td>' +
+          '<td class="pd-inst">' + installBadgeHTML(a) + '</td>' +
+          '<td class="mono pd-fee" style="text-align:right">' + feeHtml + '</td>' +
+          '<td class="pd-pay" data-pdpay="' + esc(a.id) + '">' + pdPayBadgeHTML(a, canPay) + '</td>' +
+          '<td class="pd-dlv" data-pddlv="' + esc(a.id) + '">' + pdDeliverCellHTML(a, canDlv) + '</td></tr>';
+      }).join('') + '</tbody></table>';
   }
+  function renderPay(list) { renderPayDeliver(); }
+  function renderDeliver() { renderPayDeliver(); }
+
   /* 입금 확인 되돌리기 — 실수로 누른 건을 대기 상태로 복원 (r136 · 3-G) */
   function undoPay(id) {
     var a = findApp(id);
@@ -22509,7 +22785,7 @@
     var n = 0, paid = 0;
     ids.forEach(function (id) {
       var a = findApp(id);
-      if (!a || a.status !== '입고대기' || a.paid) return;
+      if (!a || (a.status !== '입고대기' && a.status !== '잔여석확정') || a.paid) return;
       a.paid = true;
       a.paidAt = nowStamp();
       var amount = feeFor(awardedOf(a) || qtyOf(a), a.days).total;
@@ -22519,101 +22795,71 @@
     });
     if (!n) { toast('처리할 건이 없습니다.', true); return; }
     save(); renderAdmin(); renderMypage();
-    toast(n + '건(' + won(paid) + ')의 입금을 확인했습니다. 수요일 18:00 입고 확인 후 게첨 준비로 넘어갑니다. 잘못 눌렀다면 [입금 확인 완료 포함]에서 되돌릴 수 있습니다.');
+    toast(n + '건(' + won(paid) + ')의 입금을 확인했습니다. 수요일 18:00 입고 확인 후 게첨 준비로 넘어갑니다. 잘못 눌렀다면 그 줄의 [↩ 입금 취소(대기 복원)]에서 되돌릴 수 있습니다.');
   }
 
-  /* ---------------------------------------------------------------
-     10-1. 현수막 실물 입고 확인 · 수요일 미입고 일괄 취소(반려)
-     --------------------------------------------------------------- */
-  /* 현수막 입고 확인 — 업체명·실제 광고주·접수번호·문구 실시간 검색 (2026-11-23 김재봉 님 지시) */
+  /* 입고 화면 보조 — r196 부터 입금·입고가 한 표(#payTable)로 그려진다 */
   function deliverQuery() { return String(ui.dlvq || '').trim().toLowerCase(); }
-  function deliverMatch(a) {
-    var q = deliverQuery();
-    if (!q) return true;
-    var t = [a.id, a.waitId, a.company, a.owner, a.text, (advOfApp(a) || {}).name, awardsTxt(a, 3)].join(' ').toLowerCase();
-    return t.indexOf(q) >= 0;
-  }
-  function renderDeliverPanel() { renderAdmin(); renderDeliverTableOnly(); }
-  function renderDeliverTableOnly() {
-    if (!has('deliverTable')) return;
-    try { renderAdmin(); } catch (e) { }
-  }
+  function deliverMatch(a) { return true; }
+  function renderDeliverPanel() { renderAdmin(); }
+  function renderDeliverTableOnly() { }
+  function deliveryList() { return pdPool(); }
 
-  function deliveryList() {
-    /* 입고 확인 화면은 **이번 회차 · 바로 전 회차(이번 주 게첨)** 만 다룬다 — 지난 회차 기록이 섞이지 않게 */
-    var floor = addDays(currentPostingWeek(), -7);
-    return db.apps.filter(function (a) {
-      if (weekStartOf(a.start || ROUND.postStart) < floor) return false;
-      return a.status === '입고대기' || a.status === '입고완료' || a.status === '미입고취소' || a.status === '게시중'
-        || a.status === '미입금취소' || a.status === '강제취소' || a.status === '본인취소' || a.status === '접수취소' || a.status === '부족당첨취소';
-    });
+  /* ── r196 · 인쇄 — 지금 표에 보이는 입금 · 입고 한 표를 A4 가로로 (입금·입고 두 칸 모두) ── */
+  function pdPayPrintTxt(a) {
+    if (isOfficialApp(a)) return '면제 (공문)';
+    if (a.paid) return '입금 완료';
+    if (PD_CANCEL_STATUS.indexOf(a.status) >= 0) return '-';
+    if (a.status === '입고대기' || a.status === '잔여석확정') return '입금 대기 (' + payDueState(a).txt + ')';
+    return '미입금';
   }
-
-  function renderDeliver() {
-    if (!has('deliverTable')) return;
-    var list = deliveryList().filter(deliverMatch);
-    var wait = list.filter(function (a) { return a.status === '입고대기' && !a.delivered; });
-    var done = list.filter(function (a) { return a.delivered; });
-    /* r178 — 입고완료라도 자리별 미입고(missingSlots)가 있는 부분입고 건 — 사무실 직원이 바로 확인·연락하도록 따로 표시 */
-    var partial = done.filter(function (a) { return locMissingN(a) > 0; });
-    var partialRows = partial.reduce(function (n, a) { return n + locMissingN(a); }, 0);
-    var miss = list.filter(function (a) { return a.status === '미입고취소'; });
-    var over = wait.filter(isOverdue);
-    var directN = list.filter(function (a) { return installModeOf(a).k === 'direct'; }).length;
-    $('#deliverInfo').textContent = '입고 대기 ' + wait.length + '건' + (over.length ? ' (마감 경과 ' + over.length + '건)' : '')
-      + ' · 입고 확인 ' + (done.length - partial.length) + '건'
-      + (partial.length ? ' · 부분입고 ' + partial.length + '건 (' + partialRows + '매 미입고)' : '')
-      + ' · 미입고 반려 ' + miss.length + '건'
-      + (directN ? ' · 직접 설치 ' + directN + '건' : '');
-    $('#deliverAll').checked = false;
-    if (!list.length) {
-      $('#deliverTable').innerHTML = '<div class="empty">' + IC.grid + '<div>아직 배정된 현수막이 없습니다. 월요일 추첨 후 당첨 건이 이곳에 표시됩니다.</div></div>';
-      return;
-    }
-    if ($('#deliverSortChips')) $('#deliverSortChips').innerHTML = adminListSortChipsHTML('dlvSort');
-    var order = { '입고대기': 0, '입고완료': 1, '게시중': 2, '미입고취소': 3, '미입금취소': 4, '강제취소': 5, '본인취소': 6, '부족당첨취소': 7, '접수취소': 8 };
-    /* 처리 상태(입고 대기 → 확인 → 게시 …) 묶음은 유지하고, 그 안에서 접수번호순 / 업체순 */
-    list = sortRowsByMode(list, 'dlvSort');
-    list.sort(function (a, b) {
-      var oa = order[a.status], ob = order[b.status];
-      return (oa === undefined ? 9 : oa) - (ob === undefined ? 9 : ob);   /* 안정 정렬 — 같은 상태는 위 정렬 순서 유지 */
-    });
-    $('#deliverTable').innerHTML = '<table><thead><tr>' +
-      '<th style="width:34px"></th><th>접수번호</th><th>업체·단체 / 실제 광고주</th><th style="text-align:right">수량</th><th>배정 게시대</th><th style="text-align:center;white-space:nowrap">설치 구분</th><th style="white-space:nowrap">회차</th><th>입고 마감</th><th>입금</th><th>입고</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
-      list.map(function (a) {
-        var pending = a.status === '입고대기' && !a.delivered;
-        var pay = a.paid ? '<span class="badge b-green"><i></i>완료</span>' : '<span class="badge b-gray"><i></i>대기</span>';
-        /* r178 — 자리별 미입고가 있는 입고완료 건은 「부분입고 (N매 미입고: 자리명…)」으로 표시 */
-        var dlvMiss = a.delivered ? locMissingRowsOf(a) : [];
-        var dlv = a.delivered
-          ? (dlvMiss.length
-            ? '<span class="badge b-red"><i></i>부분입고</span> <span class="dlv-miss">(' + dlvMiss.length + '매 미입고: ' + esc(dlvMiss.map(locPlaceTxt).join(', ')) + ')</span>'
-            : '<span class="badge b-green"><i></i>입고 확인</span>')
-          : (a.status === '미입고취소' ? '<span class="badge b-red"><i></i>미입고</span>'
-            : (a.status === '미입금취소' ? '<span class="badge b-red"><i></i>미입금 취소</span>'
-              : (a.status === '강제취소' ? '<span class="badge b-red"><i></i>협회 강제 취소</span>'
-              : (a.status === '접수취소' ? '<span class="badge b-gray"><i></i>추첨 전 취소</span>'
-              : (a.status === '부족당첨취소' ? '<span class="badge b-gray"><i></i>부족 당첨 취소</span>'
-              : (a.status === '본인취소' ? '<span class="badge b-gray"><i></i>본인 취소(무페널티)</span>'
-                : (isOverdue(a) ? '<span class="badge b-red"><i></i>기한 경과</span>' : '<span class="badge b-amber"><i></i>대기</span>')))))));
-        var act = '';
-        if (pending) act = '<button class="btn sm ok" data-deliverconfirm="' + a.id + '" type="button">입고 확인</button> ' +
-          selfCancelBtnHTML(a, { hideWhenClosed: true }) +
-          '<button class="btn sm danger" data-forcecancel="' + a.id + '" type="button" title="고의적 미입금·미입고 등 협회 강제 취소 — 차기 1개 주 회차 접수 제한(페널티) 부여">협회 강제 취소</button>';
-        else if (a.status === '입고완료') act = '<button class="btn sm" data-poststart="' + a.id + '" type="button">게시 시작</button>';
-        return '<tr><td>' + (pending ? '<input type="checkbox" class="dchk" value="' + a.id + '" aria-label="선택">' : '') + '</td>' +
-          '<td class="mono">' + esc(a.id) + '</td>' +
-          '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + (a.appType === 'agency' ? ' · 대행' : '') + '</span></td>' +
-          '<td class="mono" style="text-align:right"><b>' + (awardedOf(a) || qtyOf(a)) + '매</b></td>' +
-          '<td>' + esc(awardsTxt(a, 2)) + '</td>' +
-          '<td style="text-align:center;white-space:nowrap">' + installBadgeHTML(a) + '</td>' +
-          '<td class="sm" style="white-space:nowrap">' + esc(shortRound(roundLabelOf(a.round))) + '</td>' +
-          '<td class="mono sm">' + esc(dueOf(a)) + '</td>' +
-          '<td>' + pay + '</td><td>' + dlv + '</td>' +
-          '<td style="text-align:right;white-space:nowrap">' +
-          /* 현수막 입고 화면에는 게시 지정서 출력을 두지 않는다 — 지정서는 작업지시서·마이페이지에서 (2026-12-05 김재봉 님 지시 · r135) */
-          act + '</td></tr>';
-      }).join('') + '</tbody></table>';
+  function pdDeliverPrintTxt(a) {
+    if (a.delivered) { var miss = locMissingRowsOf(a); return miss.length ? '부분입고 (' + miss.length + '매 미입고)' : '입고 확인'; }
+    if (a.status === '미입고취소') return '미입고';
+    if (a.status === '미입금취소') return '미입금 취소';
+    if (a.status === '강제취소') return '협회 강제 취소';
+    if (a.status === '접수취소') return '추첨 전 취소';
+    if (a.status === '부족당첨취소') return '부족 당첨 취소';
+    if (a.status === '본인취소') return '본인 취소';
+    if (a.status === '입고완료') return '입고 완료';
+    if (a.status === '게시중') return '게시중';
+    return isOverdue(a) ? '입고 대기 (기한 경과)' : '입고 대기';
+  }
+  function pdPrintHTML(v) {
+    var rows = v.list.map(function (a) {
+      var aw = awardedOf(a) || qtyOf(a);
+      var offApp = isOfficialApp(a);
+      var adv = advOfApp(a) || {};
+      var feeTxt = offApp ? won(officialFeeOf(aw)) + ' (공문·인지대 면제)' : won(feeFor(aw, a.days || 7).total);
+      var inst = installModeOf(a);
+      return '<tr' + (PD_CANCEL_STATUS.indexOf(a.status) >= 0 ? ' class="pd-p-cancel"' : '') + '>' +
+        '<td class="mono">' + esc(a.id) + '</td>' +
+        '<td>' + esc(a.company || '—') + '</td>' +
+        '<td>' + esc(adv.name || a.company || '—') + '<span class="sm">' + esc(a.text || '—') + '</span></td>' +
+        '<td class="num">' + aw + '매<span class="sm">' + esc(awardsTxt(a, 2)) + '</span></td>' +
+        '<td class="ctr">' + esc(inst.short || inst.label || '') + '</td>' +
+        '<td class="num">' + esc(feeTxt) + '</td>' +
+        '<td>' + esc(pdPayPrintTxt(a)) + '</td>' +
+        '<td>' + esc(pdDeliverPrintTxt(a)) + '</td></tr>';
+    }).join('');
+    return '<div class="pd-print-head"><h1>💰 입금 · 입고 확인 — ' + esc(v.wk ? v.label : '전체 회차') + '</h1>' +
+      '<div class="pd-print-meta">사단법인 충청남도옥외광고협회 서산시지부<br>출력 ' + esc(nowStamp()) + '</div></div>' +
+      '<div class="pd-print-sum">' + esc((v.wk ? v.label : '전체 회차') + ' · ' + v.list.length + '건 / ' + v.list.reduce(function (s, a) { return s + (awardedOf(a) || qtyOf(a)); }, 0) + '매') +
+      ' · 입금 대기 ' + v.payWaitN + '건 ' + won(v.payWaitTotal) + ' · 공문 면제 ' + v.offN + '건 · 입고 대기 ' + v.dlvWaitN + '건 · 입고 확인 ' + v.dlvDoneN + '건' + '</div>' +
+      '<table class="pd-print-table"><colgroup><col style="width:10%"><col style="width:10%"><col style="width:26%"><col style="width:17%"><col style="width:7%"><col style="width:10%"><col style="width:10%"><col style="width:10%"></colgroup>' +
+      '<thead><tr><th>접수번호</th><th>업체(회원사)</th><th>광고주 / 문구</th><th style="text-align:right">매수 / 게시대</th><th style="text-align:center">설치</th><th style="text-align:right">수수료 / 금액</th><th>입금 상태</th><th>입고 상태</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table>' +
+      '<div class="pd-print-foot">※ 공문은 시청 인지대 0원 면제(공문)입니다. 입금·입고 확인 결과는 서버 공용 상태에 바로 저장됩니다.</div>';
+  }
+  function pdPrint() {
+    var v = pdCurrentView();
+    if (!v.list.length) { toast('인쇄할 건이 없습니다.', true); return false; }
+    var wrap = $('#pdPrintWrap');
+    if (!wrap) return false;
+    wrap.innerHTML = pdPrintHTML(v);
+    printWithStyle('print-pd', '@page{size:A4 landscape;margin:8mm}');
+    try { window.print(); } catch (e) { }
+    return true;
   }
 
   /* ── 취소석 오픈 대기 현황 (r157) ─────────────────────────────────────────────
@@ -26558,7 +26804,8 @@
     var appointer = canAppointNow();
     $$('#adminSub a[data-perm]').forEach(function (a) {
       var key = a.getAttribute('data-perm') || '';
-      var show = total ? true : canSeePage(key);
+      /* r196 — data-perm 에 쉼표로 여러 권한을 적으면(예: pay,deliver) 그중 하나만 있어도 탭을 보여 준다 */
+      var show = total ? true : key.split(',').some(function (k) { return canSeePage(k); });
       if (key === 'officialreview') show = total ? true : (canSeePage('officialreview') || canSeePage('political') || canSeePage('event'));
       if (key === 'roles' || key === 'members' || key === 'grades' || key === 'system') show = total;
       a.classList.toggle('hidden', !show);
@@ -26575,6 +26822,11 @@
     var denied = false;
     if (isMasterOnlyPage) denied = !isTotalManager();
     else if (PAGE === 'admin-official-review') denied = !(canSeePage('officialreview') || canSeePage('political') || canSeePage('event'));
+    /* r196 — admin-official: 공문 접수(official) 권한이 없어도 심사(officialreview·political·event) 권한이 있으면
+       페이지 자체는 열어 '목록'을 보게 한다(접수 폼·등록·해제만 offAccessMode()='none' 으로 막힌다) */
+    else if (PAGE === 'admin-official') denied = !(canSeePage('official') || canSeePage('officialreview') || canSeePage('political') || canSeePage('event'));
+    /* r196 — 💰 입금 · 입고 한 화면(admin-pay)은 입금(pay)·입고(deliver) 권한 중 하나만 있어도 열린다 */
+    else if (PAGE === 'admin-pay' || PAGE === 'admin-deliver') denied = !(canSeePage('pay') || canSeePage('deliver'));
     else if (key) denied = !canSeePage(key);
     if (!denied) {
       var lk0 = $('#permLockBox'); if (lk0) lk0.remove();
@@ -27043,7 +27295,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -27240,9 +27492,10 @@
       setPerm(pr, pk, !permOf(pr, pk));
       return;
     }
-    if (el.hasAttribute('data-offnext')) { goOffStep(el.getAttribute('data-offnext')); return; }
-    if (el.hasAttribute('data-offprev')) { goOffStep(el.getAttribute('data-offprev')); return; }
-    if (el.hasAttribute('data-offstep')) { goOffStep(el.getAttribute('data-offstep')); return; }
+    if (el.hasAttribute('data-offnext')) { offEnsureFormMode(); goOffStep(el.getAttribute('data-offnext')); return; }
+    if (el.hasAttribute('data-offprev')) { offEnsureFormMode(); goOffStep(el.getAttribute('data-offprev')); return; }
+    if (el.hasAttribute('data-offmode')) { setOffMode(el.getAttribute('data-offmode')); return; }
+    if (el.hasAttribute('data-offstep')) { offEnsureFormMode(); goOffStep(el.getAttribute('data-offstep')); return; }
     if (el.hasAttribute('data-offlow')) { ui.offLow = el.getAttribute('data-offlow') || ''; renderOffPanel(); return; }
     if (el.hasAttribute('data-offview')) { ui.offView = el.getAttribute('data-offview') === 'kind' ? 'kind' : 'dong'; renderOffPanel(); return; }
     /* 전체 펼치기/접기 — 지금 보이는 폴더를 모두 한 번에 (r150) */
@@ -27383,7 +27636,7 @@
     if (el.hasAttribute('data-woweek')) { ui.woWeek = weekStartOf(el.getAttribute('data-woweek') || woDefaultWeek()); renderWorkOrder(); return; }
     if (el.hasAttribute('data-byeoljiweek')) {
       ui.byeoljiWeek = el.getAttribute('data-byeoljiweek') || '';
-      ui.byeoljiAppId = '';
+      ui.byeoljiGroupKey = '';
       renderByeoljiForm();
       return;
     }
@@ -27983,7 +28236,7 @@
       onEl('#byeoljiDatePick', 'change', function () {
         if (!this.value) return;
         ui.byeoljiWeek = weekStartOf(this.value);
-        ui.byeoljiAppId = '';
+        ui.byeoljiGroupKey = '';
         renderByeoljiForm();
       });
     }
@@ -28011,19 +28264,19 @@
     }
     if ($('#byeoljiCoSel')) {
       onEl('#byeoljiCoSel', 'change', function () {
-        ui.byeoljiAppId = this.value || '';
+        ui.byeoljiGroupKey = this.value || '';
         renderByeoljiForm();
       });
     }
     if ($('#btnByeoljiBatchPrint')) {
       onEl('#btnByeoljiBatchPrint', 'click', function () {
         var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7));
-        var apps = byeoljiAppsOfWeek(wk);
-        if (!apps.length) { toast('선택한 주차에 일괄 인쇄할 배정 건이 없습니다.', true); return; }
+        var groups = byeoljiGroupsOfWeek(wk);
+        if (!groups.length) { toast('선택한 주차에 일괄 인쇄할 업체가 없습니다.', true); return; }
         var off = byeoljiOffsetLoad();
         var wrap = $('#byeoljiBatchPrintWrap');
         if (!wrap) return;
-        wrap.innerHTML = apps.map(function (a) { return byeoljiSheetHTML(a, wk, off, ''); }).join('');
+        wrap.innerHTML = groups.map(function (g) { return byeoljiSheetHTML(g, wk, off, ''); }).join('');
         var rule = $('#printPageRule');
         if (rule) rule.textContent = '@page{size:A4 portrait;margin:0}';
         document.body.classList.add('printing-byeolji-batch');
@@ -28441,19 +28694,26 @@
     onEl('#pickSearch', 'input', function () { ui.pq = this.value; ui.pickPage = 0; renderPickUI(); });
 
     onEl('#btnDraw', 'click', startDraw);
-    onEl('#payAll', 'change', function () {
+    /* r196 — 💰 입금 · 입고 확인 한 표 — 전체 선택 · 선택 건 입금/입고 확인 · 인쇄 */
+    onEl('#pdAll', 'change', function () {
       var on = this.checked;
-      $$('.paychk').forEach(function (c) { c.checked = on; });
+      $$('#payTable .pdchk').forEach(function (c) { c.checked = on; });
     });
-    onEl('#btnPayConfirm', 'click', function () {
-      var ids = $$('.paychk').filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
-      if (!ids.length) { toast('입금 확인할 건을 선택해 주세요.', true); return; }
+    onEl('#btnPdPayConfirm', 'click', function () {
+      var ids = $$('#payTable .pdchk').filter(function (c) { return c.checked; }).map(function (c) { return c.value; })
+        .filter(function (id) { var a = findApp(id); return pdPayPending(a); });
+      if (!ids.length) { toast('입금 확인할 건을 선택해 주세요. (공문 면제·이미 입금 완료된 건 제외)', true); return; }
       confirmPay(ids);
     });
-
-    onEl('#deliverSearch', 'input', function () { ui.dlvq = this.value; renderDeliverPanel(); });
-    onEl('#deliverSearch', 'compositionend', function () { ui.dlvq = this.value; renderDeliverPanel(); });
-    /* 입금 확인 실시간 검색 (2026-11-23 김재봉 님 지시) */
+    onEl('#btnPdDeliverConfirm', 'click', function () {
+      var ids = $$('#payTable .pdchk').filter(function (c) { return c.checked; }).map(function (c) { return c.value; })
+        .filter(function (id) { var a = findApp(id); return pdDeliverPending(a); });
+      if (!ids.length) { toast('입고 확인할 건을 선택해 주세요.', true); return; }
+      confirmDeliver(ids);
+    });
+    onEl('#btnPdMissed', 'click', runMissedDelivery);
+    onEl('#btnPdPrint', 'click', function () { pdPrint(); });
+    /* 입금 확인 실시간 검색 (2026-11-23 김재봉 님 지시) — r196 부터 입금 · 입고 공용 검색 */
     onEl('#paySearch', 'input', function () { ui.payq = this.value; renderAdmin(); });
     /* 마이페이지 실시간 검색 — 위임 처리(목록을 다시 그려도 입력이 이어진다) */
     document.addEventListener('input', function (e) {
@@ -28499,22 +28759,14 @@
       applyPastSearch();
     });
     onEl('#paySearch', 'compositionend', function () { ui.payq = this.value; renderAdmin(); });
-    onEl('#deliverAll', 'change', function () {
-      var on = this.checked;
-      $$('.dchk').forEach(function (c) { c.checked = on; });
-    });
-    onEl('#btnDeliverConfirm', 'click', function () {
-      var ids = $$('.dchk').filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
-      if (!ids.length) { toast('입고 확인할 건을 선택해 주세요.', true); return; }
-      confirmDeliver(ids);
-    });
-    onEl('#btnMissed', 'click', runMissedDelivery);
     if ($('#btnOffAdd')) onEl('#btnOffAdd', 'click', function () { registerOfficial(); });
     /* 하단 상시 고정 바 — 주간접수와 같은 위치·동작 (2026-11-30) */
     if ($('#offFootPrev')) onEl('#offFootPrev', 'click', function () {
+      offEnsureFormMode();
       if ((Number(ui.offStep) || 1) > 1) goOffStep((Number(ui.offStep) || 1) - 1);
     });
     if ($('#offFootNext')) onEl('#offFootNext', 'click', function () {
+      offEnsureFormMode();
       var s = Number(ui.offStep) || 1;
       if (s < 4) goOffStep(s + 1);
       else registerOfficial();
@@ -30601,16 +30853,63 @@
     drawMore: function (on) { ui.drawAll = (on === undefined) ? true : !!on; renderDrawWeek(); return this.drawListState(); },
     ledgerPrintRule: function () { ui.printKind = 'ledger'; doPrintSheet(); return String(($('#printPageRule') || {}).textContent || ''); },
     payState: function () {
-      return { round: String(ui.payRound || ''), withPaid: !!ui.payPaid,
+      var v = pdCurrentView();
+      return { week: v.wk, status: v.statusF, query: payQuery(),
         rows: document.querySelectorAll('#payTable tbody tr').length,
         info: String(($('#payInfo') || {}).textContent || ''),
         rounds: Array.prototype.slice.call(document.querySelectorAll('#payRound option')).map(function (o) { return o.textContent.trim(); }),
         late: document.querySelectorAll('#payTable tbody tr.pay-late').length,
         undoBtns: document.querySelectorAll('#payTable [data-payundo]').length,
-        undoIds: Array.prototype.slice.call(document.querySelectorAll('#payTable [data-payundo]')).map(function (b) { return b.getAttribute('data-payundo'); }) };
+        undoIds: Array.prototype.slice.call(document.querySelectorAll('#payTable [data-payundo]')).map(function (b) { return b.getAttribute('data-payundo'); }),
+        payConfirmBtns: document.querySelectorAll('#payTable [data-payconfirm]').length,
+        unpaidBtns: document.querySelectorAll('#payTable [data-unpaid]').length,
+        dlvConfirmBtns: document.querySelectorAll('#payTable [data-deliverconfirm]').length,
+        postStartBtns: document.querySelectorAll('#payTable [data-poststart]').length,
+        desigBtns: document.querySelectorAll('#payTable [data-desig]').length,
+        chks: document.querySelectorAll('#payTable .pdchk').length,
+        badges: { pay: document.querySelectorAll('#payTable td.pd-pay .badge').length, dlv: document.querySelectorAll('#payTable td.pd-dlv .badge').length },
+        weekPoolN: v.weekPool.length, totQty: v.totQty, payWaitN: v.payWaitN, payWaitTotal: v.payWaitTotal, dlvWaitN: v.dlvWaitN, dlvDoneN: v.dlvDoneN, offN: v.offN, cancelN: v.cancelN };
     },
-    setPayRound: function (r) { ui.payRound = r || ''; renderAdmin(); return this.payState(); },
-    setPayPaid: function (on) { ui.payPaid = !!on; renderAdmin(); return this.payState(); },
+    setPayRound: function (r) { ui.pdWeek = r || ''; renderAdmin(); return this.payState(); },
+    setPayPaid: function (on) { ui.pdStatus = on ? 'pay_wait' : ''; renderAdmin(); return this.payState(); },
+    pdSetStatus: function (f) { ui.pdStatus = f || ''; renderAdmin(); return this.payState(); },
+    pdReset: function () { ui.pdWeek = undefined; ui.pdStatus = ''; ui.payq = ''; renderAdmin(); return this.payState(); },
+    pdPrintPreview: function () {
+      var v = pdCurrentView();
+      var wrap = $('#pdPrintWrap');
+      if (!wrap) return null;
+      wrap.innerHTML = v.list.length ? pdPrintHTML(v) : '';
+      printCleanup();
+      var rule = $('#printPageRule');
+      if (rule) rule.textContent = '@page{size:A4 landscape;margin:8mm}';
+      printClsNow = 'print-pd';
+      if (document.body && document.body.classList) document.body.classList.add('print-pd');
+      return { n: v.list.length, week: v.wk, html: wrap.innerHTML.length, rule: String(($('#printPageRule') || {}).textContent || ''), bodyCls: document.body.className };
+    },
+    pdPrintCleanup: function () { printCleanup(); if ($('#pdPrintWrap')) $('#pdPrintWrap').innerHTML = ''; return document.body.className; },
+    pdRowInfo: function (id) {
+      var tr = document.querySelector('#payTable tr[data-pdrow="' + id + '"]');
+      if (!tr) return null;
+      return { id: id, status: tr.getAttribute('data-pdstatus'), text: tr.innerText.replace(/\s+/g, ' ').trim(),
+        payHtml: String((tr.querySelector('td.pd-pay') || {}).innerHTML || ''), dlvHtml: String((tr.querySelector('td.pd-dlv') || {}).innerHTML || ''),
+        hasCheck: !!tr.querySelector('.pdchk') };
+    },
+    byeoljiGroups: function (wk) { return byeoljiGroupsMeta(weekStartOf(wk)); },
+    byeoljiApps: function (wk) { return byeoljiAppsOfWeek(weekStartOf(wk)).map(function (a) { return { id: a.id, company: a.company, qty: awardedOf(a), status: a.status }; }); },
+    byeoljiState: function () {
+      var d = document.getElementById('byeoljiPanel'); if (d && !d.open) d.open = true;
+      var sheet = $('#byeoljiSheet');
+      var fields = sheet ? Array.prototype.map.call(sheet.querySelectorAll('.byeolji-field'), function (e) { return { t: e.textContent, top: e.style.top, left: e.style.left, w: e.style.width, sw: e.scrollWidth, cw: e.clientWidth }; }) : [];
+      return { info: String(($('#byeoljiInfo') || {}).textContent || ''), btn: String(($('#btnByeoljiBatchPrint') || {}).textContent || ''),
+        sel: Array.prototype.map.call(document.querySelectorAll('#byeoljiCoSel option'), function (o) { return o.textContent; }),
+        selVal: $('#byeoljiCoSel') ? $('#byeoljiCoSel').value : '', fields: fields,
+        bgOpacity: sheet && sheet.querySelector('img.byeolji-bg') ? getComputedStyle(sheet.querySelector('img.byeolji-bg')).opacity : '',
+        withBg: !!(sheet && sheet.classList.contains('with-bg')), sheet: !!sheet,
+        offX: $('#byeoljiOffX') ? $('#byeoljiOffX').value : '', offY: $('#byeoljiOffY') ? $('#byeoljiOffY').value : '',
+        withBgChk: !!($('#byeoljiWithBg') && $('#byeoljiWithBg').checked) };
+    },
+    byeoljiGo: function (wk, key) { ui.byeoljiWeek = weekStartOf(wk); ui.byeoljiGroupKey = key || ''; renderByeoljiForm(); return this.byeoljiState(); },
+    byeoljiBatchHTML: function () { var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7)); var off = byeoljiOffsetLoad(); return byeoljiGroupsOfWeek(wk).map(function (g) { return byeoljiSheetHTML(g, wk, off, ''); }).join(''); },
     undoPay: undoPay,
     payDue: function (id) { var a = findApp(id); return a ? payDueState(a) : null; },
     teamNeed: function (k) { return teamNeedOf(k); },
@@ -30870,6 +31169,27 @@
     offClear: function () { ui.offSel = {}; renderOffPanel(); return []; },
     offDay: function (d) { ui.offDay = d || ''; renderOffPanel(); return true; },
     offPanel: function () { renderOffPanel(); return { info: String($('#offInfo') ? $('#offInfo').textContent : ''), table: String($('#offTable').innerHTML), picks: String($('#offPlaces').innerHTML), pickInfo: String($('#offPickInfo').textContent), appbox: String($('#offAppBox') ? $('#offAppBox').innerHTML : ''), weekNow: String($('#offWeekNow') ? $('#offWeekNow').textContent : '') }; },
+    offModeState: function () {
+      return { mode: offModeNow(), access: offAccessMode(), canIntake: offCanIntake(),
+        intakeHidden: !!($('#offIntake') && $('#offIntake').classList.contains('hidden')),
+        listHidden: !!($('#offListView') && $('#offListView').classList.contains('hidden')),
+        listBtn: $('#offModeList') ? $('#offModeList').textContent.replace(/\s+/g, ' ').trim() : '',
+        listBtnActive: !!($('#offModeList') && $('#offModeList').classList.contains('active')),
+        formBtn: $('#offModeForm') ? $('#offModeForm').textContent.trim() : '',
+        formBtnActive: !!($('#offModeForm') && $('#offModeForm').classList.contains('active')),
+        formLocked: !!($('#offModeForm') && $('#offModeForm').classList.contains('locked')),
+        blockedHidden: !!($('#offBlocked') && $('#offBlocked').classList.contains('hidden')),
+        panelLocked: !!($('#offPanel') && $('#offPanel').classList.contains('off-locked')),
+        tableRows: document.querySelectorAll('#offTable tbody tr').length,
+        appBoxRows: document.querySelectorAll('#offAppBox tbody tr').length,
+        rejBox: String(($('#offRejBox') || {}).innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+        panelTop: $('#offPanel') ? Math.round($('#offPanel').getBoundingClientRect().top) : -1,
+        listTop: $('#offListView') ? Math.round($('#offListView').getBoundingClientRect().top) : -1,
+        intakeTop: $('#offIntake') ? Math.round($('#offIntake').getBoundingClientRect().top) : -1,
+        approxTop: $('#offPanel') ? Math.round($('#offPanel').getBoundingClientRect().top) : -1,
+        offInfo: String(($('#offInfo') || {}).textContent || '') };
+    },
+    setOffMode: setOffMode,
 
     /* 자동반복접수 · 한 주 쉬어가기 정책 검증용 */
     repeatState: function () { return repeatState(); },

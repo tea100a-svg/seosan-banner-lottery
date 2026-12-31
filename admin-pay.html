@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
-<title>💰 입금 확인 | 협회 관리자 · 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
+<title>💰 입금 · 입고 확인 | 협회 관리자 · 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20261230r195">
+<link rel="stylesheet" href="assets/style.css?v=20261231r196">
 </head>
 <body data-page="admin-pay">
 <header class="site-header">
@@ -88,8 +88,7 @@
   <a class="subtab" href="admin-official.html" data-adminsub="official" data-perm="official">📄 공문 접수</a>
   <a class="subtab" href="admin-official-review.html" data-adminsub="officialreview" data-perm="officialreview">📋 특별심사</a>
   <a class="subtab" href="admin-draw.html" data-adminsub="draw" data-perm="draw">🎯 추첨 · 접수대장</a>
-  <a class="subtab on" href="admin-pay.html" data-adminsub="pay" data-perm="pay">💰 입금 확인</a>
-  <a class="subtab" href="admin-deliver.html" data-adminsub="deliver" data-perm="deliver">📦 현수막 입고</a>
+  <a class="subtab on" href="admin-pay.html" data-adminsub="pay" data-perm="pay,deliver">💰 입금 · 입고</a>
   <a class="subtab" href="admin-report.html" data-adminsub="report" data-perm="report">🏛️ 시청신고서류</a>
   <a class="subtab" href="admin-docs.html" data-adminsub="docs" data-perm="docs">📋 작업지시서</a>
   <a class="subtab" href="admin-loc.html" data-adminsub="loc" data-perm="loc">📍 게시위치</a>
@@ -100,50 +99,81 @@
 </div>
 <div class="view-head">
       <div>
-        <h2>💰 입금 확인</h2>
-        <p>당첨(배정) 건의 <b>수수료 입금</b>을 확인합니다. 배정 매수·금액·게시대를 보고 <b>입금 확인</b>을 누르면 입고 대기로 넘어갑니다. 입금 마감은 <b>수요일 18:00</b>(현수막 입고 마감과 동일)이며, 미입금 시 자동 취소됩니다.</p>
+        <h2>💰 입금 · 입고 확인</h2>
+        <p>당첨(배정) 건의 <b>입금 확인</b>과 <b>현수막 실물 입고 확인</b>을 한 화면·한 표에서 처리하고 그대로 인쇄합니다. 입금 마감은 <b>수요일 18:00</b>(현수막 입고 마감과 동일)이며, 미입금·미입고 시 취소(반려)됩니다.</p>
       </div>
     </div>
 <div class="quick-nav" id="docsQuickNav" aria-label="관련 화면">
   <span class="qn-label">관련 화면</span>
-  <a class="btn sm ghost" href="admin-deliver.html">📦 현수막 입고</a>
   <a class="btn sm ghost" href="admin-docs.html">📋 작업지시서</a>
+  <a class="btn sm ghost" href="admin-photos.html">📸 게첨사진</a>
 </div>
-<div class="callout info" style="margin-bottom:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><div><b>입금 확인</b>은 <b>협회직원 · 마스터</b> 화면입니다. 다른 직책은 아래 <b>시연용 직책 전환</b>에서 협회직원을 선택해 주세요.</div></div>
+<div class="callout info" style="margin-bottom:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><div><b>입금 확인 · 현수막 입고 확인</b>은 <b>협회직원 · 마스터</b> 화면입니다. <b>본인 또는 대리인이 직접 방문 입고</b>한 현수막만 실명제·규격 검수 후 수령 확인하며, <b>택배 및 광고도매상 입고분은 수령 거부(미입고 처리)</b>합니다. <b>설치 구분</b> — 주간 추첨 당첨·공문은 <b>협회 설치</b>, 진행 중 주간 잔여석·명절·연휴·휴가 주간은 <b>직접 설치</b>이며, 잔여석 접수는 <b>목요일 18:00까지 입고하면 협회 설치</b>, 그 이후 입고하면 <b>직접 설치</b>로 표시됩니다. 권한에 따라 <b>입금 확인</b> 또는 <b>입고 확인</b> 버튼만 각각 열립니다.</div></div>
 <div class="callout warn hidden" id="payLocked"></div>
 <div class="panel" id="payPanel">
       <div class="admin-head">
         <h3>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>
-          입금 확인
+          입금 · 입고 확인
         </h3>
         <span class="sub" id="payInfo"></span>
       </div>
       <div class="search search-lg" style="margin:0 0 12px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input type="search" id="paySearch" class="ko-ime" lang="ko" placeholder="업체명 · 실제 광고주 · 접수번호 · 문구 검색" aria-label="입금 확인 대상 검색">
+        <input type="search" id="paySearch" class="ko-ime" lang="ko" placeholder="업체명 · 실제 광고주 · 접수번호 · 문구 검색" aria-label="입금 · 입고 확인 대상 검색">
       </div>
       <div class="pay-tools">
-        <label class="sm" style="font-weight:800;color:var(--muted);display:inline-flex;align-items:center;gap:6px">회차
-          <select id="payRound" class="input sm" aria-label="입금 확인 회차 필터" style="min-width:190px"></select>
+        <label class="sm" style="font-weight:800;color:var(--muted);display:inline-flex;align-items:center;gap:6px">게첨 주
+          <select id="payRound" class="input sm" aria-label="입금 · 입고 확인 게첨 주 선택" style="min-width:240px"></select>
         </label>
-        <label class="check" style="margin:0;padding:0;border:0;background:transparent;font-size:12.5px">
-          <input type="checkbox" id="payPaidToggle"> <span>입금 확인 완료 포함 (되돌리기)</span>
+        <label class="sm" style="font-weight:800;color:var(--muted);display:inline-flex;align-items:center;gap:6px">상태
+          <select id="pdStatus" class="input sm" aria-label="입금 · 입고 처리 상태 필터" style="min-width:130px">
+            <option value="">전체 상태</option>
+            <option value="pay_wait">입금 대기</option>
+            <option value="dlv_wait">입고 대기</option>
+            <option value="done">입고 확인 완료</option>
+            <option value="cancel">취소·반려</option>
+          </select>
         </label>
       </div>
       <div class="bulkbar">
         <label class="check" style="margin:0;padding:0;border:0;background:transparent;font-size:12.5px">
-          <input type="checkbox" id="payAll"> <span>전체 선택</span>
+          <input type="checkbox" id="pdAll"> <span>전체 선택</span>
         </label>
         <span class="spacer"></span>
-        <button class="btn sm ok" id="btnPayConfirm">선택 건 입금 확인</button>
+        <button class="btn sm ok" id="btnPdPayConfirm" type="button">선택 건 입금 확인</button>
+        <button class="btn sm ok" id="btnPdDeliverConfirm" type="button">선택 건 입고 확인</button>
+        <button class="btn sm danger" id="btnPdMissed" type="button">수요일 미입고 일괄 취소(반려)</button>
+        <button class="btn sm" id="btnPdPrint" type="button">🖨️ 인쇄</button>
+      </div>
+      <div class="callout warn" style="margin-bottom:10px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4.5 21 19H3Z"/><path d="M12 10v4M12 16.4v.1"/></svg>
+        <div>입고 마감은 <b>수요일 18:00</b>입니다. <b>수요일 미입고 일괄 취소</b>를 실행하면 미입고 당첨 건이 <b>자동 취소(반려 · 사유: 현수막 실물 미제출)</b>되고, 그 매는 차순위 신청자 또는 <b>잔여석 접수</b>로 전환됩니다 — 취소마다 다른 <b>랜덤 시각</b>에 자동 공개되며, 아래 <b>⏱ 취소석 오픈 대기</b> 표에서 확인할 수 있습니다.</div>
       </div>
       <div class="chips" id="paySortChips" style="margin:0 0 8px"></div>
       <div class="table-wrap" id="payTable"></div>
+      <div class="hint-txt" style="margin-top:8px">실수로 <b>입금 확인</b>을 누르면 그 줄의 <b>↩ 입금 취소(대기 복원)</b>으로 되돌립니다. <b>🖨️ 인쇄</b>는 지금 표에 보이는 목록을 <b>A4 가로</b>로 출력합니다 — <b>입금</b>·<b>입고</b> 두 칸이 함께 찍힙니다.</div>
+    </div>
+
+<div class="panel" id="cancelWaitPanel">
+      <div class="admin-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+          ⏱ 취소석 오픈 대기
+        </h3>
+        <span class="sub" id="cancelWaitInfo"></span>
+      </div>
+      <div class="callout info" style="margin-bottom:10px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+        <div>취소로 회수된 자리는 <b>부정 접수 방지를 위해 매번 다른 랜덤 시간</b>이 지난 뒤 <b>잔여석 접수</b>로 자동 공개됩니다 — 개별 취소는 <b>30분~3시간</b>, 수요일 18:00 미입고 일괄 취소분은 <b>목요일 09:00~12:00</b> 사이로 분산됩니다. 18:00 이후 야간 취소는 다음 일과시간(09:00~18:00) 중 랜덤 시각에 열립니다. 오픈 전에는 잔여 면으로 잡히지 않습니다.</div>
+      </div>
+      <div class="table-wrap" id="cancelWaitTable"></div>
     </div>
 </section>
 <button class="to-top" id="btnTop" type="button" hidden>▲ 맨 위로</button>
 </main>
+
+<div id="pdPrintWrap" aria-hidden="true"></div>
 
 <section class="demo-tools" id="demoTools" aria-label="시연·테스트 도구">
   <div class="wrap">
@@ -203,7 +233,7 @@
 </div>
 
 <style id="printPageRule"></style>
-<script src="assets/data-excel-seed.js?v=20261230r195"></script>
-  <script src="assets/app.js?v=20261230r195"></script>
+<script src="assets/data-excel-seed.js?v=20261231r196"></script>
+  <script src="assets/app.js?v=20261231r196"></script>
 </body>
 </html>

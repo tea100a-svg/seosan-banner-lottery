@@ -1806,7 +1806,7 @@ a.mp-back{text-decoration:none}
 @media (max-width:600px){.report-sheet{padding:8px}.report-table th,.report-table td{font-size:8px;padding:3px 2px}}
 
 /* ---------- 공문 우선배정 역할별 접근 분리 ---------- */
-#offPanel.off-locked > *:not(#offBlocked){display:none !important}
+#offPanel.off-locked #offIntake{display:none !important}
 .callee-off{}
 
 /* ---------- 게시대 현황 — 달력 접기/펼치기 (2026-11-22) ---------- */
@@ -3841,4 +3841,54 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   .wo-done-btn{display:none !important}
   body.print-wo .wo-done-btn{display:none !important}
   body.print-wo #woTable .wo-done-slot{display:none !important}
+}
+
+/* ---------- r196 · 공문 접수 — 목록 먼저 보기 / 새 공문 접수 전환 탭 ---------- */
+.off-mode-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.off-mode-tab{cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--navy3);font-weight:800;font-size:13px;padding:10px 16px;border-radius:10px;line-height:1.3}
+.off-mode-tab .n{font-weight:800;color:var(--blue)}
+.off-mode-tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.off-mode-tab.active .n{color:#dbe8fa}
+.off-mode-tab.locked{opacity:.55;cursor:not-allowed}
+#offPanel.off-locked #offModeForm{opacity:.55;cursor:not-allowed}
+#offListView .table-wrap{margin-top:0}
+
+/* ---------- r196 · 💰 입금 · 입고 확인 — 한 화면 · 한 표 · A4 가로 인쇄 ---------- */
+#payTable table{min-width:980px;width:100%;table-layout:fixed}
+#payTable th,#payTable td{padding:7px 8px;vertical-align:middle}
+.pay-tools label{white-space:nowrap}
+#payTable td.pd-inst{text-align:center;white-space:nowrap}
+#payTable td.pd-inst .badge{white-space:nowrap;font-size:11px;padding:4px 7px}
+#payTable td.pd-inst .inst-note{display:block;margin-top:3px;font-size:10.5px;color:#64748b;white-space:normal}
+#payTable td.pd-chk,#payTable th.pd-chk{width:30px;text-align:center;padding-left:6px;padding-right:2px}
+#payTable .pd-sub{display:block;margin-top:2px;line-height:1.35}
+#payTable .pd-txt{display:block;margin-top:2px;color:#334155;font-weight:600;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+#payTable .pd-fee b{display:block;font-size:12.5px;white-space:nowrap}
+#payTable .pd-fee .pd-sub{white-space:normal}
+#payTable td.pd-pay,#payTable td.pd-dlv{min-width:148px}
+#payTable .pd-btns{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#payTable .pd-btns .btn.sm{padding:4px 6px;font-size:11px;border-radius:7px;line-height:1.25;white-space:nowrap}
+#payTable .pd-lock{display:block;margin-top:4px;font-size:11px;color:#94a3b8;font-weight:700}
+#payTable td .badge{white-space:normal;line-height:1.35}
+#payTable tr.pd-cancel td{color:#64748b;background:#fafbfd}
+#payTable .pd-none{font-size:11.5px;color:#94a3b8}
+#pdPrintWrap{display:none}
+@media print{
+  body.print-pd > *{display:none !important}
+  body.print-pd > #pdPrintWrap{display:block !important;position:static;width:100%;margin:0;padding:0}
+  body.print-pd #pdPrintWrap, body.print-pd #pdPrintWrap *{visibility:visible !important}
+  body.print-pd #pdPrintWrap .pd-print-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #1a2b44;padding-bottom:5px;margin-bottom:6px}
+  body.print-pd #pdPrintWrap .pd-print-head h1{font-size:16px;font-weight:800;margin:0;color:#0f172a}
+  body.print-pd #pdPrintWrap .pd-print-head .pd-print-meta{font-size:9px;color:#334155;text-align:right;line-height:1.5}
+  body.print-pd #pdPrintWrap .pd-print-sum{font-size:9.5px;color:#1a2b44;font-weight:700;margin:0 0 5px}
+  body.print-pd #pdPrintWrap table.pd-print-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.6px;min-width:0}
+  body.print-pd #pdPrintWrap table.pd-print-table thead{display:table-header-group}
+  body.print-pd #pdPrintWrap table.pd-print-table tr{page-break-inside:avoid;break-inside:avoid}
+  body.print-pd #pdPrintWrap table.pd-print-table th,body.print-pd #pdPrintWrap table.pd-print-table td{border:1px solid #8fa0b3;padding:3px 4px;color:#0f172a;background:#fff;word-break:keep-all;overflow-wrap:anywhere;vertical-align:middle;line-height:1.35}
+  body.print-pd #pdPrintWrap table.pd-print-table th{background:#e8eef7 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:8.4px;font-weight:800;text-align:left}
+  body.print-pd #pdPrintWrap table.pd-print-table td.num{text-align:right;white-space:nowrap}
+  body.print-pd #pdPrintWrap table.pd-print-table td.ctr{text-align:center;white-space:nowrap}
+  body.print-pd #pdPrintWrap table.pd-print-table .sm{display:block;font-size:7.8px;color:#475569}
+  body.print-pd #pdPrintWrap table.pd-print-table tr.pd-p-cancel td{color:#64748b}
+  body.print-pd #pdPrintWrap .pd-print-foot{font-size:8px;color:#64748b;margin-top:5px}
 }
