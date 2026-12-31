@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r198';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r199';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,34 +13040,34 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20261231r199" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
-      f(16.6, 77.5, 16, m.birth || '760605') +
+      f(16.6, 77.5, 12.5, m.birth || '760605') +
       f(19.4, 33.5, 22, g.company || '') +
-      f(19.4, 77.5, 16, bizNo) +
+      f(19.4, 77.5, 12.5, bizNo) +
       f(22.2, 33.5, 24, addr) +
-      f(22.2, 77.5, 16, hp) +
+      f(22.2, 77.5, 12.5, hp) +
       f(25.2, 33.5, 22, g.company || '') +
-      f(26.0, 74.4, 23, regNo, 'sm-txt') +
+      f(26.0, 66.5, 23, regNo, 'sm-txt') +   /* r199 — 우측 표 끝선(1122px) 안쪽에 들어오도록 x=74.4%→66.5% (라벨 왼쪽 824px 에 맞춤) */
       f(28.0, 33.5, 22, repName) +
-      f(28.0, 77.5, 16, bizNo) +
+      f(28.0, 77.5, 12.5, bizNo) +
       f(30.9, 33.5, 24, addr) +
-      f(30.9, 77.5, 16, tel) +
+      f(30.9, 77.5, 12.5, tel) +
       f(35.0, 16.5, 16, '현수막') +
       f(35.0, 41.0, 10, qty + ' 매') +
       f(35.0, 54.0, 14, '710×90') +
       f(35.0, 74.0, 14, '천') +
       f(38.4, 16.5, 44, placeTxt) +
       f(42.0, 16.5, 30, periodStr) +
-      f(42.0, 62.5, 28, contentTxt) +
+      f(42.0, 62.5, 27.5, contentTxt) +   /* r199 — 우측 표 끝선(1118px) 안쪽: 28%→27.5% (1122→1116px) */
       f(48.6, 16.5, 20, g.company || '') +
       f(48.6, 44.5, 13, repName) +
       f(48.6, 59.5, 15, bizNo) +
-      f(48.6, 77.0, 16, hp) +
+      f(48.6, 77.0, 13, hp) +
       f(51.9, 16.5, 18, repName) +
       f(51.9, 44.5, 28, addr) +
-      f(51.9, 77.0, 16, tel) +
+      f(51.9, 77.0, 13, tel) +
       f(76.8, 64.3, 6, y) +
       f(76.8, 72.3, 4, mo) +
       f(76.8, 76.5, 4, da) +
