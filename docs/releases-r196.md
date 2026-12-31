@@ -55,3 +55,5 @@
 - 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 · 검증 중 비GET 전부 차단).
 
 검증: `python3 verify_r196.py` 로컬 **45/45 PASS** — `docs/releases-r196.md`(이 문서).
+- 라이브 검증: `python3 verify_live_r196.py` **19/19 PASS** (2026-12-31, 공용 DB v356 읽기 전용 — version/hash 그대로, 비GET 차단). 배포 커밋 `8e6bcde`.
+- 스크린샷: `local_official_list.png` · `local_official_form.png` · `local_pay_deliver_unified.png` · `local_pay_deliver_print.png` · `local_report_byeolji_merged.png` · `live_official_list.png` · `live_pay_deliver_unified.png` · `live_report_byeolji_merged.png` (`work/r196/shots/`).
