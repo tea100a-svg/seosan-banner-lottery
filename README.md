@@ -1023,3 +1023,17 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261231r197` (32개 HTML) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 v356 그대로). 릴리스 커밋 `a78f0eb`.
 
 검증: `python3 verify_r197.py` 로컬 **14/14 PASS** · `python3 verify_live_r197.py` 라이브 **8/8 PASS** — `docs/releases-r197.md` 참고.
+
+---
+
+## r198 개정 (2026-12-31) — 별지 제1호서식 「서식 포함 출력」 기본 · 신청일 오늘(KST) 자동 표시
+
+김재봉 님 지시 — `"홈페이지 별지1호서식 서식포함 출력"` · `"홈페이지 가동전까지 접수날짜는 현재일로 표시"`.
+
+1. **인쇄 방식 토글 (`admin-report.html` 별지 제1호서식)** — 인쇄 버튼 옆에 두 칸 토글 `📄 서식 포함 (기본)` / `⬜ 빈칸 전용 (글씨만)` (`#byeoljiModeTabs` · `#byeoljiModeForm` · `#byeoljiModeBlank`). 종전 체크박스 `#byeoljiWithBg`(서식 배경도 함께 인쇄, 기본 꺼짐)를 대체. 저장 키는 새로 `sbl_byeolji_mode_v1`(기본 `'form'`, 빈칸 전용을 고를 때만 `'blank'`) — 예전 `sbl_byeolji_offset_v1.withBg:false` 가 있어도 열자마자 서식 포함. x·y 위치 보정은 예전 키 그대로.
+2. **배경 그래픽 꺼져 있어도 서식이 찍힌다** — 서식 배경은 시트 안 실제 `<img class="byeolji-bg" src="assets/form-byeolji1.jpg">`. 인쇄에서 서식 포함이면 `display:block · opacity:1`, 빈칸 전용이면 `display:none` · `print-color-adjust:exact` 추가. 미리보기: 서식 포함 = opacity 1(인쇄와 동일) · 빈칸 전용 = 화면만 opacity .35 흐린 안내. 단건 인쇄는 누를 때 `renderByeoljiForm()` 로 다시 그려 최신 날짜·모드·보정 반영.
+3. **신청일(접수 날짜) = 오늘(KST)** — `app.js` `var BYEOLJI_USE_TODAY_UNTIL_LAUNCH = true;` → 서식 아래 「년 월 일」 3칸을 `kstTodayISO()`(`Intl.DateTimeFormat` `timeZone:'Asia/Seoul'`, 불가 시 UTC+9)으로 채운다. 미리보기·단건 인쇄·일괄 인쇄 모두 같은 `byeoljiSheetHTML()` → 같은 날짜, 자정 지나면 자동 `2027/01/01`. 안내 `#byeoljiDateHint` 「🖊️ 신청일(년·월·일) 2026. 12. 31 — 오늘 날짜 자동」. 2027년 3월 정식 가동 뒤 원래대로(`getNowISO()`, 시연 기준일 포함) 돌리려면 이 상수만 `false`. 다른 보고서 날짜는 그대로.
+4. **검증** — `python3 verify_r198.py` 로컬 **25/25 PASS** · `python3 verify_live_r198.py` 라이브 **9/9 PASS**. `print_background=False`(배경 그래픽 꺼짐) PDF: 단건 1장·일괄 28장 == 28업체(전 페이지 서식 이미지 1개, 빈 장 0) · `print_background=True` 와 픽셀 평균차 0.00/255 · 빈칸 전용은 이미지 0개에 글자 위치 100% 동일 · 신청일 `2026 12 31`(KST) 이 미리보기·단건·일괄 모두 · 시간대 `America/Los_Angeles`(전날)여도 KST 오늘 · 15:30Z(2027-01-01 00:30 KST) → `2027-01-01` 자동.
+5. **캐시 버스터** `20261231r198` (32개 HTML · `app.js` `EXCEL_SEED_SRC` 포함) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용). 릴리스 커밋 `f71d537`.
+
+검증: `python3 verify_r198.py` 로컬 **25/25 PASS** · `python3 verify_live_r198.py` 라이브 **9/9 PASS** — `docs/releases-r198.md` 참고 (증거 `/workspace/evidence/r198/`).
