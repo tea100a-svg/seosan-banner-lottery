@@ -199,11 +199,12 @@ def main():
     row2 = rest_state()
     chk('공용 DB — 테스트 전후 version %s/%s · state hash %s… 그대로' % (V0, row2['version'], state_hash(row2['state'])[:12]),
         V0 == row2['version'] and H0 == state_hash(row2['state']), (V0, row2['version'], row2.get('updated_by')))
-    chk('요약 — %d/%d PASS' % (sum(1 for r in RESULTS if r[1]), len(RESULTS)), all(r[1] for r in RESULTS))
     json.dump({'results': [{'name': n, 'ok': o, 'detail': str(d)[:300]} for n, o, d in RESULTS], 'rows': len(allp), 'blocked': BLOCKED, 'db_version': V0},
               open(os.path.join(SHOTS, 'r200_local_verify.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print('SUMMARY %d/%d PASS' % (sum(1 for r in RESULTS if r[1]), len(RESULTS)))
+    passed = sum(1 for r in RESULTS if r[1])
+    print('\n==== r200 로컬 검증 %d/%d PASS ====' % (passed, len(RESULTS)))
+    return 0 if passed == len(RESULTS) else 1
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

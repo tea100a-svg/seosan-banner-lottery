@@ -1051,3 +1051,16 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261231r199` (32개 HTML · `app.js` `EXCEL_SEED_SRC` · **배경 img src `assets/form-byeolji1.jpg?v=20261231r199`**). 릴리스 커밋 `7bb8258` — 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 v369).
 
 검증: `python3 verify_r199.py` 로컬 **36/36 PASS** · `python3 verify_live_r199.py` 라이브 **15/15 PASS** — `docs/releases-r199.md` 참고 (증거 `/workspace/evidence/r199/`).
+
+---
+
+## r200 개정 (2026-12-31) — 게시위치 게시장소에서 '단' 글자 제거 (5단→5, 3단→3)
+
+김재봉 님 지시 — 라이브 `admin-loc.html` 사진의 `39. 디자인신세계 · 서산농협감사한동묵`(7매) 중 `서산중앙고사거리5단` · `양길주차장1단` · `오목내사거리3단` 을 가리키며 `"5단,3단 에서 단 글씨는 빼주고 5,3 까지만"` → `"ㅇㅋ"`.
+
+1. **`assets/app.js` `locPlaceTxt(r)` 한 줄** — `if (!r.letter) return nm + (r.rowNo || '') + '단';` → `if (!r.letter) return nm + (r.rowNo || '');` (위 주석 예시도 `국립농산물품질관리원5` 로 정리). 동 구분 없는 1동짜리 게시대만 `서산중앙고사거리5` · `양길주차장1` · `오목내사거리3` 로 바뀌고, 다동 게시대(`의료원사거리A4` · `애향삼거리A3` · `석지제사거리E5` · `세창@입구A2`)·`B동 전체`·위치 무관은 그대로.
+2. **그대로 둔 것** — `locDongTxt(r)`(주소·위치설명 펼치기 칸의 `5단·1단·3단` 부연) · `admin-docs.html` 머리글 · Supabase `lottery_state` · 그 밖의 화면. 게시장소에 `+'단'` 을 붙이는 다른 곳은 없었음(나머지 `단` 표기는 게시대 슬롯 이름 `slotName` 의 「A동 2단」 뿐).
+3. `locPlaceTxt` 를 쓰는 설치코스 표(화면·A4 인쇄) · 미입고 라벨 · 이어 게시 자리 키 · `admin-deliver.html` 라벨이 모두 자동으로 같은 표기가 됨.
+4. **캐시 버스터** `20261231r200` (32개 HTML · `app.js` `EXCEL_SEED_SRC` · 배경 img src `assets/form-byeolji1.jpg?v=20261231r200`). 릴리스 커밋 `1550ae9` — 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 v401 · 전후 version/hash 동일).
+
+검증: `python3 verify_r200.py` 로컬 **14/14 PASS** · `python3 verify_live_r200.py` 라이브 **10/10 PASS** — 65건 365행 게시장소 `/\d단/` 0건 · 라이브 Pages 런 `52941359764` success — `docs/releases-r200.md` 참고 (증거 `/workspace/evidence/r200/`).
