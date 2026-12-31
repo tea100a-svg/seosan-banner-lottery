@@ -1009,3 +1009,17 @@ python3 verify_multipage.py --no-file # file:// 점검 생략
 5. **캐시 버스터** `20261231r196` (HTML 32개 · `?v=` 94곳, `admin-deliver.html` 은 리다이렉트 전용) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용).
 
 검증: `python3 verify_r196.py` 로컬 **45/45 PASS** · `python3 verify_live_r196.py` 라이브 **19/19 PASS** (공용 DB v356 읽기 전용) — `docs/releases-r196.md` 참고.
+
+---
+
+## r197 개정 (2026-12-31) — 성능 경량화: data-excel-seed.js 지연 로드 · 폴링 9초→30초 · 입금·입고 표 부분 렌더
+
+비용 0원 범위의 가벼운 개선만 — 화면·동작·r196 기능은 그대로.
+
+1. **`data-excel-seed.js`(1.45MB) 지연 로드** — 31개 HTML 의 `<script src="assets/data-excel-seed.js">` 태그를 뺐습니다. `app.js` 의 `loadExcelSeed()` 가 정말 필요할 때만(`data-lazy="excel-seed"` · `?v=20261231r197`) 동적으로 읽습니다: ① 공용 DB main 행 없음(seed) ② 원격 실패+저장값 없음 ③ 저장값이 옛 엑셀 개정 ④ 시드 초기화 도구(`#btnResetGo` · `SEOSAN_VERIFY.seed()`). 공용 DB·최신 저장값이 있는 정상 방문은 요청 0회. 시드 파일 없이도 `excelModeOn()`(`excelSeedReady() || db.excelSeedRev > 0`)으로 엑셀 실데이터 모드를 판별해 시연 회원·행사 접수가 실제 데이터에 섞이지 않게 유지. `EXCEL_SEED.drawArchive` 접근에 null 가드 추가.
+2. **폴링 30초** — `SB_POLL_MS` 9,000→30,000. 숨김 탭(`document.hidden`)은 건너뛰고 돌아오면 `visibilitychange`·`focus`·`online` 에서 즉시 확인, `version` 이 같으면 재적용 안 함(이 동작들은 그대로, 간격만 30초). 21초 창 폴링 2회→0회 · 시간당 400→120회.
+3. **핫패스** — `admin-pay.html` 검색·상태 필터·게첨 주 변경 시 `renderAdmin()` 대신 `renderPayDeliver()` 만 다시 그립니다(라이브 검색 "바우광고" 4.4ms).
+4. **측정** (라이브 r196→r197) — 자산 전송 788,072→648,616 B(−17.7%) · 디코드 3,934,988→2,415,892 B(−38.6%) · data-excel-seed.js 요청 1회(141KB 전송)→0회 · 로컬 A/B DCL 중앙값 85~102→76~85ms. 라이브 `readyMs` 는 아일랜드 DB 왕복이 지배해 차이 없음.
+5. **캐시 버스터** `20261231r197` (32개 HTML) · 공용 DB `lottery_state` 는 건드리지 않았습니다(읽기 전용 v356 그대로). 릴리스 커밋 `a78f0eb`.
+
+검증: `python3 verify_r197.py` 로컬 **14/14 PASS** · `python3 verify_live_r197.py` 라이브 **8/8 PASS** — `docs/releases-r197.md` 참고.
