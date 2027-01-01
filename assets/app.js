@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r204';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r205';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r204" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r205" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -21729,27 +21729,25 @@
   }
   function locPct(n, d) { return d ? Math.round((n / d) * 1000) / 10 : 0; }
   /* r173 — 작업 종료 예정시간(E.T.A.)
-     · pg = locProgress() 기준. 남은 매수 rem = pg.rows - pg.prep.rows (설치현수막 수량 = 매수)
-     · rem <= 0 이면 "완료!"
-     · 실측 페이스 — 이번 주 앱들 중 a.locPrep && 숫자 a.locPrepAt(Date.now() ms) 타임스탬프가 2건 이상,
-       서로 다른 시점(최소 경과 ≥ 1분)이고 그 체크들의 매수 합(doneWithTs) > 0 이면
-       secPerRow = 경과초 / doneWithTs (15초~15분/매로 클램프) → now + rem * secPerRow → HH:MM + "실측"
-     · 그 외(타임스탬프 2건 미만 · 옛 문자열 locPrepAt · locPrepAt 없음)는 기본 1매당 2분(120초) → "예상(매당 2분)"
-     · r177 (2026-12-26 김재봉 님 지시 #56977 "근무시간만 계산하자" · #57082 "휴게 시간이 아니라 내가 대략 80장 정도마다 현수막 섞는 타임 약 10분정도 소요")
-       — 모든 시간은 '근무시간'만 쌓아 계산하고, 아직 안 지난 '현수막 섞는 시간'(80장마다 10분)을 남은 작업시간에 더한다.
-       아래 locAddWorkMs · locWorkMsBetween · locMixPlan 참고 */
-  var LOC_ETA_DEFAULT_SEC = 120;
-  var LOC_ETA_MIN_SEC = 15;
-  var LOC_ETA_MAX_SEC = 900;
-  var LOC_ETA_MIN_SPAN_MS = 60000;
+     · r205 (2027-01-01 김재봉 님 지시 #68283) — 현수막 설치 전 사전준비 4단계: 입고확인 → 현수막 접기 → 현수막 마킹 → (마킹 끝나면) 설치순으로 정리 1시간
+       "현수막 접는 시간 1매당 2분 / 현수막 마킹 시간 429매 120분 / 마킹 80매마다 5분 중간점검(자동계산) / 마킹 종료 후 설치순으로 정리하기 1시간 / 마킹까지 완료되면 게첨 사전준비 끝"
+       · 접기 : 남은 접기 매수(remFold = pg.rows - pg.fold.rows) × 2분 (LOC_FOLD_SEC = 120초)
+       · 마킹 : 남은 마킹 매수(remMark = pg.rows - pg.prep.rows) × 120/429 분 (LOC_MARK_BASE_QTY = 429 · LOC_MARK_BASE_MIN = 120)
+       · 중간점검 : 마킹 80매마다 5분 (LOC_MARK_CHECK_EVERY = 80 · LOC_MARK_CHECK_MIN = 5) — 마일스톤 80·160·240…(pg.rows 미만 · 이미 지난 지점 제외)
+       · 정리 : 마킹 종료 후 설치순 정리 60분 (LOC_SORT_MIN = 60)
+       · 마킹까지 완료(remMark <= 0)면 게첨 사전준비 끝 → '⏱️ 사전준비 완료!'
+     · 모든 시간은 '근무시간'만 쌓아 계산한다(r177) — 아래 locAddWorkMs · locWorkMsBetween · locMarkCheckPlan 참고 */
+  var LOC_FOLD_SEC = 120;            /* 현수막 접는 시간 — 1매당 2분 */
+  var LOC_MARK_BASE_QTY = 429;       /* 현수막 마킹 시간 기준 매수 */
+  var LOC_MARK_BASE_MIN = 120;       /* 현수막 마킹 시간 — 429매에 120분 */
+  var LOC_MARK_CHECK_EVERY = 80;     /* 마킹 중간점검 — 80매마다 */
+  var LOC_MARK_CHECK_MIN = 5;        /* 중간점검 1회 5분 */
+  var LOC_SORT_MIN = 60;             /* 마킹 종료 후 설치순 정리 — 1시간 */
   var locEtaTimer = null;
   var locFloatResizeBound = false, locFloatResizeT = null;
   /* r177 — 근무시간 창(분, 자정 기준): 오전 09:00~12:00 · 오후 13:00~18:00 (점심 12:00~13:00 제외, 하루 8시간) */
   var LOC_WORK_WINDOWS = [[9 * 60, 12 * 60], [13 * 60, 18 * 60]];
   var LOC_WORK_MAX_DAYS = 400;
-  /* r177 — 현수막 섞는 시간: 매수 기준 80장마다 10분 (마일스톤 80·160·240·320·400…, pg.rows 미만만 · 작업 완료 시점 제외) */
-  var LOC_MIX_EVERY = 80;
-  var LOC_MIX_MIN = 10;
   /* r179 — 근무 모드(ui.locWorkMode · localStorage 유지) — 플로팅 바 [🌙 야근][🛠️ 특근][🔥 특야] 토글
      · ''      기본 : 평일 09:00~12:00 · 13:00~18:00 (점심 12~13시 제외 · 하루 8시간) · 주말은 첫날 09시 이후 작업 중일 때만 그날 18시까지(r177 그대로)
      · 'ot'    야근 : 평일 09:00~12:00 · 13:00~24:00 — 점심 12~13시만 빼고 18:00 이후 야간도 자정까지 연속 작업. 주말(토·일)은 기본과 같음(휴무 · 첫날 09~18시 예외만)
@@ -21836,17 +21834,17 @@
     }
     return t;
   }
-  /* r177 — 현수막 섞는 시간 계획: 80장마다 10분. 마일스톤 marks = [80, 160, 240, …] 중 pg.rows 보다 작은 것만(k < rows — 완료 시점 제외).
-     완료 매수 doneRows 기준으로 아직 지나지 않은 횟수 remMixCnt = doneRows < k 인 개수 · remMixMin = remMixCnt × 10분
-     예: 424매 → [80,160,240,320,400] · done 162 → [240,320,400] 3회 = 30분 · done 405 → 0분 */
-  function locMixPlan(rows, doneRows) {
+  /* r205 — 현수막 마킹 중간점검 계획: 80매마다 5분. 마일스톤 marks = [80, 160, 240, …] 중 pg.rows 보다 작은 것만(k < rows — 완료 시점 제외).
+     완료 매수(doneRows = pg.prep.rows) 기준으로 아직 지나지 않은 횟수 left = doneRows < k 인 개수 · 남은 점검시간 remCheckMin = left × 5분
+     예: 429매 → [80,160,240,320,400] 5회 = 25분 · 346매 → [80,160,240,320] 4회 = 20분 · done 405 → 0회 0분 */
+  function locMarkCheckPlan(rows, doneRows) {
     rows = Number(rows) || 0; doneRows = Number(doneRows) || 0;
     var marks = [], passed = 0, left = 0;
-    for (var k = LOC_MIX_EVERY; k < rows; k += LOC_MIX_EVERY) {
+    for (var k = LOC_MARK_CHECK_EVERY; k < rows; k += LOC_MARK_CHECK_EVERY) {
       marks.push(k);
       if (doneRows < k) left++; else passed++;
     }
-    return { every: LOC_MIX_EVERY, min: LOC_MIX_MIN, marks: marks, passed: passed, left: left, remMixMin: left * LOC_MIX_MIN };
+    return { every: LOC_MARK_CHECK_EVERY, min: LOC_MARK_CHECK_MIN, marks: marks, passed: passed, left: left, remCheckCnt: left, remCheckMin: left * LOC_MARK_CHECK_MIN };
   }
   function locWeekKor(ms) { return '일월화수목금토'.charAt(new Date(ms).getDay()); }
   /* r177 — 날짜 표기: 오늘이면 HH:MM · 내일이면 '익일 HH:MM' · 그 이후는 'M/D(요일) HH:MM' (예: 12/28(월) 09:00) */
@@ -21861,56 +21859,49 @@
   function locEtaInfo(pg, nowMs) {
     pg = pg || locProgress();
     var now = (nowMs === undefined) ? Date.now() : Number(nowMs);
-    var rem = pg.rows - pg.prep.rows;
-    var mix = locMixPlan(pg.rows, pg.prep.rows);
     /* r179 — 근무 모드(ui.locWorkMode): '' 기본(근무시간) · ot 야근모드 · hol 특근모드 · hol_ot 특야모드 */
     var wm = locWorkModeNorm(ui.locWorkMode), wmLabel = locWorkModeLabel(wm);
-    var out = { rem: rem > 0 ? rem : 0, rows: pg.rows, prepRows: pg.prep.rows, pct: pg.prepRowPct,
-      done: rem <= 0, mode: 'base', secPerRow: LOC_ETA_DEFAULT_SEC,
-      workMode: wm, workModeLabel: wmLabel,
-      tsCount: 0, doneWithTs: 0, spanMs: 0, spanWork: true, at: 0, hhmm: '', main: '', sub: '',
-      mixEvery: mix.every, mixMin: mix.min, mixMarks: mix.marks, remMixCnt: mix.left, remMixMin: mix.remMixMin,
-      workMs: 0, mixMs: 0, needMs: 0 };
-    if (rem <= 0) {
-      out.mode = 'done'; out.secPerRow = 0;
-      out.main = '⏱️ 완료!'; out.sub = '100% 완료';
+    var foldRows = (pg.fold ? pg.fold.rows : 0), prepRows = pg.prep.rows;
+    var remFold = Math.max(0, pg.rows - foldRows);
+    var remMark = Math.max(0, pg.rows - prepRows);
+    var chk = locMarkCheckPlan(pg.rows, prepRows);
+    var out = { rem: remMark, rows: pg.rows, prepRows: prepRows, foldRows: foldRows, pct: pg.prepRowPct, foldPct: pg.foldRowPct,
+      done: remMark <= 0, mode: 'plan', workMode: wm, workModeLabel: wmLabel,
+      remFold: remFold, remMark: remMark,
+      foldMin: 0, markMin: 0, remCheckCnt: chk.left, remCheckMin: chk.remCheckMin, sortMin: LOC_SORT_MIN,
+      /* r177 잔재 호환 — 섞기(mix)는 r205부터 80매마다 5분 중간점검(remCheckMin)으로 대체 */
+      mixEvery: chk.every, mixMin: chk.min, mixMarks: chk.marks, remMixCnt: 0, remMixMin: 0,
+      workMs: 0, mixMs: 0, needMs: 0, at: 0, hhmm: '', main: '', sub: '' };
+    if (remMark <= 0) {
+      /* "마킹까지 완료되면 게첨 사전준비 끝" */
+      out.mode = 'done';
+      out.main = '⏱️ 사전준비 완료!';
+      out.sub = '마킹 100% · 설치순 정리 1시간 별도';
       return out;
     }
-    var ts = [], doneRows = 0;
-    locBaseApps().forEach(function (a) {
-      var t = locEtaTsOf(a);
-      if (!t) return;
-      ts.push(t);
-      doneRows += locRowsOf(a).length;
-    });
-    ts.sort(function (x, y) { return x - y; });
-    /* r177 — 경과(span)는 두 타임스탬프 사이의 '근무시간'만 합산(밤·점심·주말 야간 제외 · 토·일 09~18시 구간은 포함)
-       r179 — 선택한 근무 모드의 창으로 합산(야근 = 평일 밤 연속 · 특근 = 토·일 포함 · 특야 = 24시간 연속) */
-    var span = ts.length >= 2 ? locWorkMsBetween(ts[0], ts[ts.length - 1], true, wm) : 0;
-    out.tsCount = ts.length; out.doneWithTs = doneRows; out.spanMs = span;
-    if (ts.length >= 2 && span >= LOC_ETA_MIN_SPAN_MS && doneRows > 0) {
-      var sec = (span / 1000) / doneRows;
-      out.mode = 'measured';
-      out.secPerRow = Math.max(LOC_ETA_MIN_SEC, Math.min(LOC_ETA_MAX_SEC, sec));
-    }
-    /* r177 — 남은 순수 작업시간 + 남은 현수막 섞는 시간(remMixMin) → 근무시간 달력으로 종료 예정 시각
-       (실측 span 은 두 체크 사이 실제로 흐른 근무시간이라 그 사이에 이미 있었던 섞는 시간이 그대로 들어가 있다 → 따로 빼지 않는다)
-       r179 — 선택한 근무 모드(야근·특근·특야)의 근무 규칙으로 계산 */
-    out.workMs = Math.round(out.rem * out.secPerRow * 1000);
-    out.mixMs = Math.round(out.remMixMin * 60000);
-    out.needMs = out.workMs + out.mixMs;
+    var foldMin = remFold * (LOC_FOLD_SEC / 60);
+    var markRawMin = remMark * (LOC_MARK_BASE_MIN / LOC_MARK_BASE_QTY);
+    var foldMs = Math.round(remFold * LOC_FOLD_SEC * 1000);
+    var markMs = Math.round(markRawMin * 60000);
+    var checkMs = out.remCheckCnt * LOC_MARK_CHECK_MIN * 60000;
+    var sortMs = LOC_SORT_MIN * 60000;
+    out.foldMin = foldMin; out.markMin = markRawMin;
+    out.workMs = foldMs + markMs + checkMs + sortMs;
+    out.mixMs = checkMs;
+    out.needMs = foldMs + markMs + checkMs + sortMs;
     out.at = locAddWorkMs(now, out.needMs, wm);
     out.hhmm = locClockOf(out.at, now);
     out.main = '⏱️ 종료 예정 ' + out.hhmm;
-    out.sub = out.mode === 'measured'
-      ? ('실측 매당 ' + (Math.round((out.secPerRow / 60) * 10) / 10) + '분 · ' + wmLabel)
-      : ('예상(매당 2분 · ' + wmLabel + ')');
+    var parts = [];
+    if (remFold > 0) parts.push('접기 ' + Math.round(foldMin) + '분(' + remFold + '매)');
+    parts.push('마킹 ' + Math.round(markRawMin) + '분(' + remMark + '매)');
+    if (out.remCheckMin > 0) parts.push('점검 ' + out.remCheckMin + '분(' + out.remCheckCnt + '회)');
+    parts.push('정리 ' + LOC_SORT_MIN + '분');
+    parts.push(wmLabel);
+    out.sub = parts.join(' · ');
     return out;
   }
-  function locEtaSubTxt(e) {
-    return e.sub + (e.mode === 'done' ? '' : ' · 남은 ' + e.rem + '매') +
-      (e.mode === 'done' || !e.remMixMin ? '' : ' · 섞기 ' + e.remMixMin + '분');
-  }
+  function locEtaSubTxt(e) { return (e && e.sub) ? e.sub : ''; }
   /* 플로팅 바 종료 예정시간 칸 (r204 — #locProgress·진행률 팝업 삭제로 이 칸만 남는다) */
   function locFloatEtaHTML(e) {
     return '<span class="lfb-eta-m">' + esc(e.main) + '</span><span class="lfb-eta-s">' + esc(locEtaSubTxt(e)) + '</span>';
@@ -21967,21 +21958,23 @@
     var list = locBaseApps();
     var exCont = locExcludedContSummary(wkP, ridP, prevPostP);
     var out = { apps: list.length, rows: 0, contApps: exCont.apps, contRows: exCont.rows, newRows: 0, lowRows: 0,
-      prep: { apps: 0, rows: 0 }, deliv: { apps: 0, rows: 0 },
+      prep: { apps: 0, rows: 0 }, deliv: { apps: 0, rows: 0 }, fold: { apps: 0, rows: 0 },
       partial: { apps: 0, rows: 0 },
-      byDay: { '월': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0, cont: 0 },
-        '화': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0, cont: 0 },
-        '수': { rows: 0, prep: 0, deliv: 0, apps: 0, prepApps: 0, cont: 0 } } };
+      byDay: { '월': { rows: 0, prep: 0, deliv: 0, fold: 0, foldApps: 0, apps: 0, prepApps: 0, cont: 0 },
+        '화': { rows: 0, prep: 0, deliv: 0, fold: 0, foldApps: 0, apps: 0, prepApps: 0, cont: 0 },
+        '수': { rows: 0, prep: 0, deliv: 0, fold: 0, foldApps: 0, apps: 0, prepApps: 0, cont: 0 } } };
     list.forEach(function (a) {
       /* r202 — 게시위치 진행률·분모·요일별 집계를 신규 설치 자리(newRows)만으로 계산 */
       var sp = locSplitRowsOf(a, wkP, prevPostP);
       var rows = sp.newRows;
       if (!rows.length) return;
-      var prep = !!a.locPrep, deliv = !!a.delivered;
+      var prep = !!a.locPrep, deliv = !!a.delivered, fold = locFoldedOf(a);
       var missKeys = deliv ? locMissingKeysOf(a) : [];
       out.rows += rows.length;
       out.lowRows += locLowCount(rows);
       if (prep) { out.prep.apps += 1; out.prep.rows += rows.length; }
+      /* r205 — 현수막 접기(locFoldedOf: a.folded || a.locPrep) 단계 */
+      if (fold) { out.fold.apps += 1; out.fold.rows += rows.length; }
       var seen = {}, missRows = 0;
       rows.forEach(function (r) {
         var isMiss = deliv && missKeys.indexOf(locSlotKeyOf(r)) >= 0;
@@ -21990,11 +21983,13 @@
         if (!d) return;
         d.rows += 1;
         if (prep) d.prep += 1;
+        if (fold) d.fold += 1;
         if (deliv && !isMiss) d.deliv += 1;
         if (!seen[r.day]) {
           seen[r.day] = 1;
           d.apps += 1;
           if (prep) d.prepApps += 1;
+          if (fold) d.foldApps += 1;
         }
       });
       if (deliv) {
@@ -22009,10 +22004,14 @@
     out.prepRowPct = locPct(out.prep.rows, out.rows);
     out.delivPct = locPct(out.deliv.apps, out.apps);
     out.delivRowPct = locPct(out.deliv.rows, out.rows);
+    out.foldPct = locPct(out.fold.apps, out.apps);
+    out.foldRowPct = locPct(out.fold.rows, out.rows);
     ['월', '화', '수'].forEach(function (d) {
       var x = out.byDay[d];
       x.pct = locPct(x.prep, x.rows);
       x.appsPct = locPct(x.prepApps, x.apps);
+      x.foldPct = locPct(x.fold, x.rows);
+      x.foldAppsPct = locPct(x.foldApps, x.apps);
     });
     return out;
   }
@@ -22066,8 +22065,10 @@
     var meta = '';
     if (pg.contRows) meta += '<span class="lfb-mb lfb-mb-cont" title="' + esc('이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매는 게시위치 목록·진행률에서 제외') + '">이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매 제외</span>';
     if (pg.lowRows) meta += '<span class="lfb-mb lfb-mb-low" title="저단 게시대 자리도 목록·진행률에 포함">저단 ' + pg.lowRows + '매 포함</span>';
-    /* r204 — 둘째 줄 📦 입고 확인 (현장 순서: 입고 먼저) · 셋째 줄 ✓ 게첨 사전준비 — 늘 보이는 막대그래프 */
-    var partialHtml = (pg.partial && pg.partial.apps) ? ' <b class="lfb-pmiss" title="입고확인은 됐지만 자리별로 덜 들어온 현수막이 있는 건">⚠️ 부분입고 ' + pg.partial.apps + '건 (' + pg.partial.rows + '매 미입고)</b>' : '';
+    /* r205 — ⚠️ 부분입고 배지는 Row 1 .lfb-meta 로 옮겨 세 막대의 폭을 항상 똑같이 유지한다 */
+    if (pg.partial && pg.partial.apps) meta += '<span class="lfb-mb lfb-mb-part" title="입고확인은 됐지만 자리별로 덜 들어온 현수막이 있는 건">⚠️ 부분입고 ' + pg.partial.apps + '건 (' + pg.partial.rows + '매 미입고)</span>';
+    /* r205 — 현장 순서 3단계 늘 보이는 막대그래프: 📦 입고 확인 → 🧺 현수막 접기 → ✓ 마킹(사전준비) */
+    var partialHtml = '';
     box.innerHTML =
       '<div class="lfb-in">' +
         '<div class="lfb-r1">' +
@@ -22087,10 +22088,17 @@
             '<span class="lfb-pnum">' + pg.deliv.rows + ' / ' + pg.rows + '매 (' + pg.delivRowPct.toFixed(1) + '%)</span>' +
             '<span class="lfb-psub">' + pg.deliv.apps + ' / ' + pg.apps + '건' + partialHtml + '</span>' +
           '</div>' +
-          /* r204 — 셋째 줄: ✓ 게첨 사전준비 (파란 막대 .lfb-bar-prep) */
+          /* r205 — 셋째 줄: 🧺 현수막 접기 (호박색 막대 .lfb-bar-fold · 1매당 2분) */
+          '<div class="lfb-prow lfb-prow-fold">' +
+            '<span class="lfb-plab">🧺 현수막 접기</span>' +
+            '<div class="lfb-bar lfb-bar-fold" role="progressbar" aria-label="현수막 접기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pg.foldRowPct.toFixed(1) + '" title="현수막 접기 — 설치현수막 수량(매수) 기준 · 1매당 2분"><i style="width:' + pg.foldRowPct + '%"></i></div>' +
+            '<span class="lfb-pnum">' + pg.fold.rows + ' / ' + pg.rows + '매 (' + pg.foldRowPct.toFixed(1) + '%)</span>' +
+            '<span class="lfb-psub">' + pg.fold.apps + ' / ' + pg.apps + '건</span>' +
+          '</div>' +
+          /* r205 — 넷째 줄: ✓ 마킹(사전준비) (파란 막대 .lfb-bar-prep · 429매에 120분) */
           '<div class="lfb-prow lfb-prow-prep">' +
-            '<span class="lfb-plab">✓ 게첨 사전준비</span>' +
-            '<div class="lfb-bar lfb-bar-prep" role="progressbar" aria-label="게첨 사전준비 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pg.prepRowPct.toFixed(1) + '" title="게첨 사전준비 — 설치현수막 수량(매수) 기준"><i style="width:' + pg.prepRowPct + '%"></i></div>' +
+            '<span class="lfb-plab">✓ 마킹(사전준비)</span>' +
+            '<div class="lfb-bar lfb-bar-prep" role="progressbar" aria-label="마킹(사전준비) 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pg.prepRowPct.toFixed(1) + '" title="마킹(사전준비) — 설치현수막 수량(매수) 기준 · 429매에 120분"><i style="width:' + pg.prepRowPct + '%"></i></div>' +
             '<span class="lfb-pnum">' + pg.prep.rows + ' / ' + pg.rows + '매 (' + pg.prepRowPct.toFixed(1) + '%)</span>' +
             '<span class="lfb-psub">' + pg.prep.apps + ' / ' + pg.apps + '건</span>' +
           '</div>' +
@@ -22185,6 +22193,8 @@
       var deliv = allPhoto ? '📷 게시완료' : (partial ? ('부분입고 · ' + missN + '매 미입고') : (a.delivered ? '입고' : (rows.length ? '미입고' : '—')));
       var tagCls = allPhoto ? 'tag photo-done' : (partial ? 'tag partial' : (a.delivered ? 'tag' : 'tag broken'));
       var prep = a.locPrep ? ' · <b style="color:#2f6b3d">사전준비 완료</b>' : '';
+      /* r205 — 접기완료 태그(마킹·사전준비 완료 전에만 — 사전준비 완료 배지와 중복하지 않는다) */
+      var foldTag = (locFoldedOf(a) && !a.locPrep) ? ' · <b class="li-fold">접기</b>' : '';
       var retLb = a.returnRequested === true ? ' · <b class="li-ret">📦 회수요청</b>' : '';
       var missTxt = partial ? ' · <b class="li-miss">⚠️ ' + esc(locMissingPlaceTxt(a)) + '</b>' : '';
       var photoTxt = phDoneN ? ' · <b class="li-photo">📷 게시완료 ' + phDoneN + '/' + rows.length + '</b>' : '';
@@ -22195,7 +22205,7 @@
         '<span class="li-top"><span class="li-nm">' + (i + 1) + '. ' + esc(a.company) + '</span>' +
         '<span class="' + tagCls + '" style="font-size:10.5px">' + deliv + '</span></span>' +
         '<span class="li-tx">' + esc(a.text || '') + '</span>' +
-        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + lowTxt + contTxt + photoTxt + prep + retLb + missTxt + '</span>' +
+        '<span class="li-sub"><b>' + rows.length + '매</b> · <b class="li-cum">누적 ' + locCum + '매 (' + cumPct.toFixed(1) + '%)</b> · ' + esc(rows.length ? locFirstDayOf(rows) + '요일 시작' : '미배정') + lowTxt + contTxt + photoTxt + foldTag + prep + retLb + missTxt + '</span>' +
         '</button>';
     }).join('') : '<div class="empty">' + (ui.locMissOnly ? '미입고 · 부분입고 건이 없습니다.' : '조건에 맞는 배정·접수 건이 없습니다.') + '</div>';
     renderLocDetail();
@@ -22228,7 +22238,7 @@
       '<div class="loc-detail-actions">' +
         '<button class="btn sm' + (ui.locAddrOpen ? '' : ' primary') + '" id="btnLocAddr" data-locaddr="1" type="button">' +
           (ui.locAddrOpen ? '주소·위치설명 접기' : '주소·위치설명 펼치기') + '</button>' +
-        '<button class="btn sm ghost" data-locprep="' + esc(a.id) + '" type="button">' + (a.locPrep ? '사전준비 완료 취소' : '게첨 사전준비 완료') + '</button>' +
+        '<button class="btn sm ghost" data-locprep="' + esc(a.id) + '" type="button" title="현수막 마킹까지 완료되면 게첨 사전준비 끝">' + (a.locPrep ? '마킹·사전준비 완료 취소' : '✓ 마킹·사전준비 완료') + '</button>' +
         '<button class="btn sm loc-ret-btn' + (retOn ? ' on' : '') + '" data-locreturn="' + esc(a.id) + '" type="button" aria-pressed="' + (retOn ? 'true' : 'false') + '" title="회수 요청 — 누르면 작업지시서의 회수 할 현수막 칸이 짙은 보라 굵은 글씨 + 📦 회수요청 태그로 강조됩니다(다시 누르면 해제)">' + (retOn ? '📦 회수 요청 해제' : '📦 회수 요청') + '</button>' +
         '<button class="btn sm dark" data-locprint="' + esc(a.id) + '" type="button">인쇄(A4)</button>' +
       '</div></div>';
@@ -22239,7 +22249,7 @@
     /* r178 — 입고완료된 건의 각 자리(행)마다 「⚠️ 미입고」 토글 버튼 · 미입고 표시된 자리는 행 경고 배경(tr.loc-row-missing) + 「⚠️ 미입고(부족)」 배지 */
     var table = '<div class="table-wrap"><table class="loc-table' + (ui.locAddrOpen ? '' : ' addr-off') + '"><thead><tr>' +
       '<th style="width:44px">순번</th><th style="width:52px">설치요일</th><th class="loc-place-th">게시장소</th>' +
-      '<th class="loc-date-th" style="width:150px">게시기간</th><th class="loc-addr">게시주소 · 위치설명</th><th class="loc-deliver-th" style="width:176px">입고확인</th></tr></thead><tbody>' +
+      '<th class="loc-date-th" style="width:150px">게시기간</th><th class="loc-addr">게시주소 · 위치설명</th><th class="loc-deliver-th" style="width:258px">입고확인 · 접기</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (r, i) {
         var rowOn = !!ui.locAddrRows[i];
         /* r176 — 설치코스 표 5줄마다 굵은 가로 구분선(tr.loc-row-5) — 화면·인쇄 공용 */
@@ -22272,30 +22282,66 @@
           '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td class="loc-addr"><span class="loc-addr-dong">' + esc(locDongTxt(r)) + '</span><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
-          '<td class="loc-deliver-td" style="text-align:center">' + dlvTd + '</td></tr>';
+          '<td class="loc-deliver-td" style="text-align:center"><span class="loc-dlv-wrap">' + dlvTd + ' ' + locFoldBtnHTML(a) + '</span></td></tr>';
       }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">배정·신청 게시대가 없습니다.</td></tr>') +
       '</tbody></table></div>';
     var days = ['월', '화', '수'].map(function (d) {
       var n = rows.filter(function (r) { return r.day === d; }).length;
       return n ? d + ' ' + n + '곳' : '';
     }).filter(Boolean).join(' · ');
+    /* r205 — 게첨 사전준비 = 입고확인 → 접기 → 마킹 완료 (마킹까지 끝나면 게첨 사전준비 끝 · 이후 설치순 정리 1시간) */
     var prep = '<div class="loc-prep' + (a.locPrep ? '' : ' off') + '">' +
-      '<b>게첨 사전준비</b><span class="sm">' + (a.locPrep ? '완료 — 분류·표시 끝 (사무국 확인 ' + esc(locPrepAtTxt(a.locPrepAt)) + ')' : '아직 — 현수막을 요일별로 분류하고 실명제 박스를 확인한 뒤 체크하세요') + '</span>' +
+      '<b>게첨 사전준비</b><span class="sm">' + (a.locPrep ? '완료 — 입고 → 접기 → 마킹 끝 (확인 ' + esc(locPrepAtTxt(a.locPrepAt)) + ') · 이후 설치순 정리 1시간' : '진행 중 — 입고확인 → 접기 → 마킹 완료 시 게첨 사전준비 끝') + '</span>' +
       '<span class="spacer" style="flex:1"></span><span class="sm">요일별 ' + (days || '—') + '</span>' +
-      '<label class="check" style="margin:0;padding:4px 8px"><input type="checkbox" data-locprep="' + esc(a.id) + '"' + (a.locPrep ? ' checked' : '') + '> <span>게첨 사전준비 완료</span></label></div>';
+      '<label class="check" style="margin:0;padding:4px 8px"><input type="checkbox" data-locprep="' + esc(a.id) + '"' + (a.locPrep ? ' checked' : '') + '> <span>마킹·사전준비 완료</span></label></div>';
     $('#locDetail').innerHTML = head + table + prep;
   }
   function setLocPrep(id, on) {
     var a = findApp(id);
     if (!a) return null;
     a.locPrep = (on === undefined ? !a.locPrep : !!on);
-    /* r173 — 작업 종료 예정시간 실측용 숫자 타임스탬프(ms). 해제 시에는 아예 지운다 */
+    /* r173 — 사전준비 완료 시각(ms) 타임스탬프. 해제 시에는 아예 지운다 */
     if (a.locPrep) a.locPrepAt = Date.now();
     else delete a.locPrepAt;
+    /* r205 — 마킹(=게첨 사전준비)까지 끝낸 건은 접기도 끝난 것으로 본다(데이터 일관성) */
+    if (a.locPrep && !a.folded) { a.folded = true; if (!a.foldedAt) a.foldedAt = Date.now(); }
     audit('게시위치', a.id + ' ' + a.company + ' 게첨 사전준비 ' + (a.locPrep ? '완료 체크' : '완료 취소'));
     save(); renderLoc();
     toast(a.company + ' 게첨 사전준비를 ' + (a.locPrep ? '완료로 체크했습니다.' : '해제했습니다.'));
     return a.locPrep;
+  }
+  /* r205 (2027-01-01 김재봉 님 지시 #68283 "입고확인버튼 우측으로 접기완료 버튼 추가" · "현수막 접는 시간 1매당 2분") —
+     현수막 접기 완료(a.folded · a.foldedAt) 토글.
+     · locFoldedOf(a) = a.folded || a.locPrep — 마킹(게첨 사전준비)까지 끝난 건은 접기도 끝난 것으로 센다
+       (과거 회차 12/28 등에 a.folded 가 없어도 100% 로 보이고, 지난 DB 행은 건드리지 않는다).
+     · 게시위치 화면 권한(canSeePage('loc') · 마스터는 항상)이 있으면 현장·사무실 누구나 체크 가능
+     · a.locPrep === true 인 건은 접기완료를 해제할 수 없다 — 먼저 마킹(사전준비) 완료를 취소한 뒤 해제 */
+  function locFoldedOf(a) { return !!(a && (a.folded || a.locPrep)); }
+  function locFoldBtnHTML(a) {
+    if (locFoldedOf(a)) {
+      return '<button class="btn xs loc-fold-btn on" type="button" data-locfold="' + esc(a.id) + '" aria-pressed="true" title="현수막 접기 완료됨 — 다시 누르면 해제">✓ 접기완료</button>';
+    }
+    return '<button class="btn xs loc-fold-btn" type="button" data-locfold="' + esc(a.id) + '" aria-pressed="false" title="현수막 접기 완료 표시 (1매당 2분)">접기완료</button>';
+  }
+  function setLocFolded(id, on) {
+    var a = findApp(id);
+    if (!a) return null;
+    if (!canSeePage('loc')) {
+      toast('권한 필요 — 접기완료 표시는 게시위치 화면 권한이 있는 사용자만 처리할 수 있습니다. 현재: ' + accessRoleLabel(), true);
+      return null;
+    }
+    var cur = locFoldedOf(a);
+    var next = (on === undefined) ? !cur : !!on;
+    if (!next && a.locPrep === true) {
+      toast('마킹(게첨 사전준비) 완료된 건은 먼저 사전준비 완료를 취소한 뒤 접기완료를 해제해 주세요.', true);
+      return true;
+    }
+    if (next) { a.folded = true; a.foldedAt = Date.now(); }
+    else { delete a.folded; delete a.foldedAt; }
+    audit('게시위치', a.id + ' ' + a.company + ' 현수막 접기 ' + (a.folded ? '완료' : '해제'));
+    save(); renderLoc();
+    toast(a.company + ' 현수막 접기를 ' + (a.folded ? '완료로 표시했습니다.' : '해제했습니다.'));
+    return !!a.folded;
   }
   /* r191 (2026-12-29 김재봉 님 지시 "내가 홈피에서 입고 완료 눌렀는데 아직도 입고 대기로 뜨는거야? 문제점 파악") —
      입고 확인(delivered)과 접수 건 상태(status)를 서로 맞춘다.
@@ -27482,7 +27528,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locfold],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -28123,6 +28169,8 @@
       return;
     }
     if (el.hasAttribute('data-locmissfilter')) { ui.locMissOnly = !ui.locMissOnly; renderLoc(); return; }
+    /* r205 — 현수막 접기완료 버튼(입고확인 바로 오른쪽) */
+    if (el.hasAttribute('data-locfold')) { setLocFolded(el.getAttribute('data-locfold')); return; }
     if (el.hasAttribute('data-locprep')) {
       var lpEl = el;
       if (lpEl.tagName === 'INPUT') setLocPrep(lpEl.getAttribute('data-locprep'), !!lpEl.checked);
@@ -30290,6 +30338,10 @@
     setSlotFlag3: function (pid, code, flag) { var p = setSlotFlags(pid, [String(code)], ({ fault: 1, cover: 1, uninstall: 1, aged: 1 })[flag] ? slotFlagNorm(flag) : ''); return p ? slotFlagOf(p, code) : null; },
     locDetailHtml: function () { renderLocDetail(); return String($('#locDetail') ? $('#locDetail').innerHTML : ''); },
     locPrep: function (id, on) { return setLocPrep(id, on); },
+    /* r205 검증 훅 — 현수막 접기완료(a.folded · a.foldedAt) */
+    locFold: function (id, on) { return setLocFolded(id, on); },
+    locFolded: function (id) { var a = findApp(id); return a ? locFoldedOf(a) : false; },
+    locFoldState: function (id) { var a = findApp(id); return a ? { folded: !!a.folded, foldedAt: a.foldedAt || null, locPrep: !!a.locPrep, locPrepAt: a.locPrepAt || null, foldedOf: locFoldedOf(a) } : null; },
     locPrint: function (id) { return printLoc(id); },
     locFilter: function (day, q) { ui.locDay = day || ''; ui.locq = q || ''; renderLoc(); return locApps().length; },
     locRev: function (on) { if (on !== undefined) { ui.locAppRev = !!on; ui.locRowRev = !!on; ui.locAddrRows = {}; renderLoc(); } return { app: !!ui.locAppRev, row: !!ui.locRowRev }; },
@@ -30305,7 +30357,8 @@
     locWorkMode: function (m) { if (m !== undefined) { setLocWorkMode(m); } return locWorkModeNorm(ui.locWorkMode); },
     locWorkModeLabel: function (m) { return locWorkModeLabel(m === undefined ? ui.locWorkMode : m); },
     locWorkModeToggle: function (m) { return toggleLocWorkMode(m); },
-    locMixPlan: function (rows, doneRows) { return locMixPlan(rows, doneRows); },
+    locMarkCheckPlan: function (rows, doneRows) { return locMarkCheckPlan(rows, doneRows); },
+    locMixPlan: function (rows, doneRows) { return locMarkCheckPlan(rows, doneRows); },
     locClock: function (ms, nowMs) { return locClockOf(ms, nowMs); },
     locEtaText: function (pg, nowMs) { var e = locEtaInfo(pg, nowMs); return { subTxt: locEtaSubTxt(e), floatHtml: locFloatEtaHTML(e) }; },
     locRefreshEta: function () { refreshLocEta(); return true; },
