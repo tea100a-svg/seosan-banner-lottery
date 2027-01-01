@@ -4045,3 +4045,26 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-loc .loc-fold-btn{display:none !important}
   body.print-loc .loc-dlv-wrap{display:inline !important}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r206 (2027-01-01) — 작업 컨디션 % 조절기 (마킹 속도 기준 · 100% = 429매 120분)
+   · 김재봉 님 지시 "현수막 마킹속도가 컨디션 100퍼 값이다.." · "작업컨디션 퍼센트 하나 만들자.플로팅 안에다"
+   · 플로팅 바 Row 1 .lfb-rev 안, 근무 모드(.lfb-modes) 바로 오른쪽 「컨디션 [−] [100%] [+]」
+     — 10%씩 증감 · 50~150% 범위 · 가운데 % 버튼을 누르면 100% 복원
+   · 100% 보다 낮으면(.low) 호박빛, 높으면(.hi) 민트빛으로 % 버튼을 강조
+   ══════════════════════════════════════════════════════════════════════ */
+.loc-float .lfb-cond{gap:2px;border-left:1px solid rgba(190,215,255,.22);padding-left:5px}
+.loc-float .lfb-cstep{min-width:20px;padding:3px 5px;font-weight:900;line-height:1;text-align:center}
+.loc-float .lfb-cstep:disabled{opacity:.38;cursor:default}
+.loc-float .lfb-cstep:disabled:hover{background:rgba(255,255,255,.07)}
+.loc-float .lfb-cval{min-width:42px;text-align:center;font-variant-numeric:tabular-nums;font-weight:900;padding:3px 6px}
+.loc-float .lfb-cval.low{border-color:rgba(251,191,36,.65);background:rgba(245,158,11,.22);color:#fde68a}
+.loc-float .lfb-cval.low:hover{background:rgba(245,158,11,.34)}
+.loc-float .lfb-cval.hi{border-color:rgba(52,211,153,.65);background:rgba(16,185,129,.22);color:#a7f3d0}
+.loc-float .lfb-cval.hi:hover{background:rgba(16,185,129,.34)}
+@media (max-width:760px){
+  .loc-float .lfb-cond{padding-left:4px}
+  .loc-float .lfb-cond .lfb-btn{padding:2px 5px;font-size:10px}
+  .loc-float .lfb-cval{min-width:36px}
+  .loc-float .lfb-cstep{min-width:19px}
+}

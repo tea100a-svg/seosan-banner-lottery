@@ -3761,7 +3761,7 @@
     ranks: { 1: [], 2: [], 3: [] }, slots: {}, rank: 1, designatedOnly: false,
     randomMode: '', randomPool: [], randomLabel: '',
     file: null, filePreview: null, licName: '', licData: '', licMime: '', licNo: '', licNoSrc: '', licNoFail: false, suLicNo: '', suLicNoSrc: '', fcLic: null, drawing: false, daySim: null, appType: 'direct', appTypeTouched: false, advBizTouched: false, offFbTouched: false, adminBrokenOnly: false,
-    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', woLow: false, woSplitSel: '', woSplitOpen: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
+    locSel: '', locDay: '', locq: '', locAppRev: false, locRowRev: false, locWorkMode: '', locCondPct: 100, woLow: false, woSplitSel: '', woSplitOpen: false, ppPer: 1, placeFold: false, applyWarnShown: false, mpSel: '', mpq: '', mpPastq: '', mpOpen: {}, guestAck: false, guestPromptOpen: false, pendingAdvance: '',
     theme: '', pTheme: '', fcTheme: '', fcDay: '', fcDong: '', woDay: '', woAll: true, woShowPhotoDone: false, offDay: '', offSel: {}, authTab: 'login', fcTimeSim: '', fcMode: 'live', liveKind: '',   /* r187 — 작업지시서 「빈 게시대 포함(전체)」 #woAllChk 기본 체크(true) · r192 — 「게시 완료 보기」 #woShowPhotoDoneChk 기본 미체크(false) = 게시 완료 숨김 */
     locAddrOpen: false, locAddrRows: {}, coverOk: {}, fcCover: {}, otherOk: {},
     /* r138 — 접수 완료 연타 방지 · 접수증 모달 배경 클릭 닫기 금지 */
@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r205';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r206';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r205" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r206" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -21759,6 +21759,33 @@
   function locWorkModeLabel(m) { m = locWorkModeNorm(m); return m === 'ot' ? '야근모드' : (m === 'hol' ? '특근모드' : (m === 'hol_ot' ? '특야모드' : '근무시간')); }
   function locWorkModeRead() { try { return locWorkModeNorm(localStorage.getItem(LOC_WORK_MODE_KEY)); } catch (e) { return ''; } }
   function locWorkModeSave(m) { try { if (m) localStorage.setItem(LOC_WORK_MODE_KEY, m); else localStorage.removeItem(LOC_WORK_MODE_KEY); } catch (e) { } }
+  /* r206 — 작업 컨디션 % (마킹 속도 기준 · 100% = 429매 120분) — localStorage 유지
+     김재봉 님 지시 "현수막 마킹속도가 컨디션 100퍼 값이다.." · "작업컨디션 퍼센트 하나 만들자.플로팅 안에다"
+     · 플로팅 바 Row 1 「컨디션 [−] [100%] [+]」 — 10%씩 · 50~150% 범위 · 100% 버튼을 누르면 100% 복원
+     · 마킹 시간 = 남은 매수 × (120/429)분 × (100 / condPct) — 컨디션이 낮을수록 마킹이 느려져 종료 예정이 뒤로 밀린다 */
+  var LOC_COND_KEY = 'seosan.locCondPct';
+  var LOC_COND_MIN = 50, LOC_COND_MAX = 150, LOC_COND_STEP = 10;
+  function locCondNorm(v) {
+    if (v === null || v === undefined || v === '') return 100;
+    var n = Number(v);
+    if (!isFinite(n)) return 100;
+    n = Math.round(n);
+    if (n < 30) n = 30;
+    if (n > 200) n = 200;
+    return n;
+  }
+  function locCondRead() { try { return locCondNorm(localStorage.getItem(LOC_COND_KEY)); } catch (e) { return 100; } }
+  function locCondSave(v) { try { if (Number(v) === 100) localStorage.removeItem(LOC_COND_KEY); else localStorage.setItem(LOC_COND_KEY, String(Number(v))); } catch (e) { } }
+  function setLocCond(v) {
+    ui.locCondPct = locCondNorm(v);
+    locCondSave(ui.locCondPct);
+    try { refreshLocEta(); } catch (e) { }
+    return ui.locCondPct;
+  }
+  function stepLocCond(delta) {
+    var next = Math.max(LOC_COND_MIN, Math.min(LOC_COND_MAX, locCondNorm(ui.locCondPct) + Number(delta || 0)));
+    return setLocCond(next);
+  }
   function locEtaTsOf(a) {
     if (!a || !a.locPrep) return 0;
     var v = a.locPrepAt;
@@ -21861,14 +21888,16 @@
     var now = (nowMs === undefined) ? Date.now() : Number(nowMs);
     /* r179 — 근무 모드(ui.locWorkMode): '' 기본(근무시간) · ot 야근모드 · hol 특근모드 · hol_ot 특야모드 */
     var wm = locWorkModeNorm(ui.locWorkMode), wmLabel = locWorkModeLabel(wm);
+    /* r206 — 작업 컨디션 % (마킹 속도 기준 · 100% = 429매 120분) */
+    var condPct = locCondNorm(ui.locCondPct);
     var foldRows = (pg.fold ? pg.fold.rows : 0), prepRows = pg.prep.rows;
     var remFold = Math.max(0, pg.rows - foldRows);
     var remMark = Math.max(0, pg.rows - prepRows);
     var chk = locMarkCheckPlan(pg.rows, prepRows);
     var out = { rem: remMark, rows: pg.rows, prepRows: prepRows, foldRows: foldRows, pct: pg.prepRowPct, foldPct: pg.foldRowPct,
-      done: remMark <= 0, mode: 'plan', workMode: wm, workModeLabel: wmLabel,
+      done: remMark <= 0, mode: 'plan', workMode: wm, workModeLabel: wmLabel, condPct: condPct,
       remFold: remFold, remMark: remMark,
-      foldMin: 0, markMin: 0, remCheckCnt: chk.left, remCheckMin: chk.remCheckMin, sortMin: LOC_SORT_MIN,
+      foldMin: 0, markMin: 0, markBaseMin: 0, remCheckCnt: chk.left, remCheckMin: chk.remCheckMin, sortMin: LOC_SORT_MIN,
       /* r177 잔재 호환 — 섞기(mix)는 r205부터 80매마다 5분 중간점검(remCheckMin)으로 대체 */
       mixEvery: chk.every, mixMin: chk.min, mixMarks: chk.marks, remMixCnt: 0, remMixMin: 0,
       workMs: 0, mixMs: 0, needMs: 0, at: 0, hhmm: '', main: '', sub: '' };
@@ -21880,12 +21909,14 @@
       return out;
     }
     var foldMin = remFold * (LOC_FOLD_SEC / 60);
-    var markRawMin = remMark * (LOC_MARK_BASE_MIN / LOC_MARK_BASE_QTY);
+    var markBaseMin = remMark * (LOC_MARK_BASE_MIN / LOC_MARK_BASE_QTY);
+    /* r206 — 마킹 속도는 컨디션 100% 가 기준값 → 컨디션 % 만큼 시간이 늘거나 줄어든다 (100 / condPct) */
+    var markRawMin = markBaseMin * (100 / condPct);
     var foldMs = Math.round(remFold * LOC_FOLD_SEC * 1000);
     var markMs = Math.round(markRawMin * 60000);
     var checkMs = out.remCheckCnt * LOC_MARK_CHECK_MIN * 60000;
     var sortMs = LOC_SORT_MIN * 60000;
-    out.foldMin = foldMin; out.markMin = markRawMin;
+    out.foldMin = foldMin; out.markMin = markRawMin; out.markBaseMin = markBaseMin;
     out.workMs = foldMs + markMs + checkMs + sortMs;
     out.mixMs = checkMs;
     out.needMs = foldMs + markMs + checkMs + sortMs;
@@ -21894,7 +21925,7 @@
     out.main = '⏱️ 종료 예정 ' + out.hhmm;
     var parts = [];
     if (remFold > 0) parts.push('접기 ' + Math.round(foldMin) + '분(' + remFold + '매)');
-    parts.push('마킹 ' + Math.round(markRawMin) + '분(' + remMark + '매)');
+    parts.push('마킹 ' + Math.round(markRawMin) + '분(' + remMark + '매' + (condPct !== 100 ? '·' + condPct + '%' : '') + ')');
     if (out.remCheckMin > 0) parts.push('점검 ' + out.remCheckMin + '분(' + out.remCheckCnt + '회)');
     parts.push('정리 ' + LOC_SORT_MIN + '분');
     parts.push(wmLabel);
@@ -21916,6 +21947,20 @@
       var on = (b.getAttribute('data-locworkmode') || '') === (e.workMode || '');
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    /* r206 — 컨디션 컨트롤(.lfb-cval 값·색 클래스 · 증감 버튼 disabled)도 목록을 다시 그리지 않고 함께 갱신 */
+    var cp = locCondNorm(ui.locCondPct);
+    var cv = $('#locFloatBar .lfb-cval');
+    if (cv) {
+      var ccls = 'lfb-btn lfb-cval' + (cp < 100 ? ' low' : (cp > 100 ? ' hi' : ''));
+      if (cv.className !== ccls) cv.className = ccls;
+      if (cv.textContent !== cp + '%') cv.textContent = cp + '%';
+      cv.setAttribute('aria-label', '작업 컨디션 ' + cp + '% — 클릭하면 100%로 초기화');
+      cv.setAttribute('title', '마킹 속도 기준 컨디션 ' + cp + '% (100% = 429매 120분 · 낮을수록 시간 증가 · 클릭 시 100% 복원)');
+    }
+    $$('#locFloatBar [data-loccondstep]').forEach(function (b) {
+      var d = Number(b.getAttribute('data-loccondstep')) || 0;
+      b.disabled = (d < 0 && cp <= LOC_COND_MIN) || (d > 0 && cp >= LOC_COND_MAX);
     });
   }
   /* r179 — 근무 모드 설정·토글(이미 켜진 버튼을 다시 누르면 기본 '' 로 해제 · 다른 버튼이면 그 모드로 전환) */
@@ -22056,6 +22101,17 @@
       return '<button type="button" class="lfb-btn lfb-mode' + (on ? ' on' : '') + '" data-locworkmode="' + x[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(x[2]) + '">' + x[1] + '</button>';
     }).join('');
   }
+  /* r206 — 작업 컨디션 % 조절기(플로팅 바 Row 1 · 근무 모드 바로 오른쪽). 100% = 마킹 속도 기준값(429매 120분) */
+  function locFloatCondCtrl() {
+    var cp = locCondNorm(ui.locCondPct);
+    var cls = cp < 100 ? ' low' : (cp > 100 ? ' hi' : '');
+    return '<span class="lfb-grp lfb-cond" role="group" aria-label="마킹 작업 컨디션 (100% 기준)">' +
+      '<span class="lfb-lbl">컨디션</span>' +
+      '<button type="button" class="lfb-btn lfb-cstep" data-loccondstep="-' + LOC_COND_STEP + '" aria-label="컨디션 ' + LOC_COND_STEP + '% 내리기" title="컨디션 -' + LOC_COND_STEP + '% (마킹 느리게)"' + (cp <= LOC_COND_MIN ? ' disabled' : '') + '>−</button>' +
+      '<button type="button" class="lfb-btn lfb-cval' + cls + '" data-loccondreset aria-label="작업 컨디션 ' + cp + '% — 클릭하면 100%로 초기화" title="마킹 속도 기준 컨디션 ' + cp + '% (100% = 429매 120분 · 낮을수록 시간 증가 · 클릭 시 100% 복원)">' + cp + '%</button>' +
+      '<button type="button" class="lfb-btn lfb-cstep" data-loccondstep="' + LOC_COND_STEP + '" aria-label="컨디션 ' + LOC_COND_STEP + '% 올리기" title="컨디션 +' + LOC_COND_STEP + '% (마킹 빠르게)"' + (cp >= LOC_COND_MAX ? ' disabled' : '') + '>+</button>' +
+    '</span>';
+  }
   function renderLocFloat(pg, wkLabel) {
     var box = $('#locFloatBar');
     if (!box) return;
@@ -22076,6 +22132,7 @@
             '<span class="lfb-grp"><span class="lfb-lbl">광고건</span>' + locFloatRevBtns('data-locapprev', ui.locAppRev) + '</span>' +
             '<span class="lfb-grp"><span class="lfb-lbl">설치지역</span>' + locFloatRevBtns('data-locrowrev', ui.locRowRev) + '</span>' +
             '<span class="lfb-grp lfb-modes" role="group" aria-label="근무 모드 — 야근 · 특근 · 특야"><span class="lfb-lbl">근무</span>' + locFloatModeBtns() + '</span>' +
+            locFloatCondCtrl() +
           '</div>' +
           '<div class="lfb-meta" id="locFloatMeta">' + meta + '</div>' +
           '<div class="lfb-eta" id="locFloatEta" aria-live="polite">' + locFloatEtaHTML(e) + '</div>' +
@@ -27528,7 +27585,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locfold],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locfold],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-loccondstep],[data-loccondreset],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -28160,6 +28217,9 @@
     /* r204 — 진행률 막대그래프는 플로팅 바 2·3째 줄에 상시 노출(r203 팝업 트리거·핸들러 삭제) */
     /* r179 — 근무 모드 토글: 🌙 야근(ot) · 🛠️ 특근(hol) · 🔥 특야(hol_ot). 켜진 것을 다시 누르면 기본('') */
     if (el.hasAttribute('data-locworkmode')) { toggleLocWorkMode(el.getAttribute('data-locworkmode')); return; }
+    /* r206 — 작업 컨디션 % 증감(−/+) · 100% 버튼 클릭 시 초기화 */
+    if (el.hasAttribute('data-loccondstep')) { stepLocCond(Number(el.getAttribute('data-loccondstep'))); return; }
+    if (el.hasAttribute('data-loccondreset')) { setLocCond(100); return; }
     if (el.hasAttribute('data-locdeliver')) { toggleLocDelivered(el.getAttribute('data-locdeliver')); return; }
     /* r178 — 자리별 미입고 토글(자리 행) · 「미입고」 필터 칩 */
     if (el.hasAttribute('data-locmissing')) {
@@ -29868,6 +29928,8 @@
     try { ui.roleLoginPriority = localStorage.getItem(OFFICER_PRI_KEY) === '1'; } catch (e) { ui.roleLoginPriority = false; }
     /* r179 — 게시위치 근무 모드(야근·특근·특야) — 브라우저 localStorage 에 남겨 새로고침해도 유지 */
     try { ui.locWorkMode = locWorkModeRead(); } catch (e) { ui.locWorkMode = ''; }
+    /* r206 — 게시위치 작업 컨디션 %(마킹 속도 기준) — localStorage 에 남겨 새로고침해도 유지 */
+    try { ui.locCondPct = locCondRead(); } catch (e) { ui.locCondPct = 100; }
     /* r182 — 작업지시서 묶음 등분 선택(6등분·5등분·4등분·3등분·해제) — localStorage 에 남겨 새로고침해도 유지 */
     try { ui.woSplitSel = woSplitSelRead(); } catch (e) { ui.woSplitSel = ''; }
     /* r184 — 작업지시서 플로팅 분할표 펼침/접힘 상태 — localStorage 'seosan.woSplitOpen' (기본 접힘) */
@@ -30357,6 +30419,9 @@
     locWorkMode: function (m) { if (m !== undefined) { setLocWorkMode(m); } return locWorkModeNorm(ui.locWorkMode); },
     locWorkModeLabel: function (m) { return locWorkModeLabel(m === undefined ? ui.locWorkMode : m); },
     locWorkModeToggle: function (m) { return toggleLocWorkMode(m); },
+    /* r206 검증 훅 — 작업 컨디션 %(마킹 속도 기준 · 100% = 429매 120분) */
+    locCond: function (v) { if (v !== undefined) { setLocCond(v); } return locCondNorm(ui.locCondPct); },
+    locCondStep: function (d) { return stepLocCond(d); },
     locMarkCheckPlan: function (rows, doneRows) { return locMarkCheckPlan(rows, doneRows); },
     locMixPlan: function (rows, doneRows) { return locMarkCheckPlan(rows, doneRows); },
     locClock: function (ms, nowMs) { return locClockOf(ms, nowMs); },
