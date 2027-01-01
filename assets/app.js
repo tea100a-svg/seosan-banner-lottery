@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20261231r202';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r203';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20261231r202" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r203" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -22022,8 +22022,8 @@
     });
     return out;
   }
-  function renderLocProgress(wkLabel, pg) {
-    if (!$('#locProgress')) return;
+  /* r203 — 진행률 막대그래프 본문 HTML(팝업 본문 공용). 김재봉 님 지시 "게시위치페이지에서 진행률 막대그래프 팝업메뉴로 옮겨줘" */
+  function locProgressInnerHTML(wkLabel, pg) {
     pg = pg || locProgress();
     var days = ['월', '화', '수'].map(function (d) {
       var x = pg.byDay[d];
@@ -22033,7 +22033,7 @@
         d + '요일 <span class="tc">' + x.prep + '/' + x.rows + '매 (' + x.pct.toFixed(1) + '%)</span></button>';
     }).join('');
     /* r172 — 진행률(막대·굵은 숫자)은 설치현수막 수량(매수) 기준, 건수는 보조(.lp-sub) 참고. */
-    $('#locProgress').innerHTML =
+    return (
       '<div class="lp-head"><b>📊 ' + esc(wkLabel) + ' 설치 진행률</b>' +
         '<span class="sm">대상 ' + pg.apps + '건 · ' + pg.rows + '매' +
           (pg.contRows ? ' · <b class="lp-cont-new">이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매 제외</b>' : '') + (pg.lowRows ? ' · <b class="loc-low-head">저단 ' + pg.lowRows + '매 포함</b>' : '') +
@@ -22050,7 +22050,32 @@
         '</span></div>' +
       '<div class="lp-days" id="locProgDays"><span class="lp-days-t">요일별 게첨</span>' + days + '</div>' +
       /* r173 — 작업 종료 예정시간 한 줄 */
-      '<div class="lp-eta" id="locProgEta" aria-live="polite">' + locProgEtaHTML(locEtaInfo(pg)) + '</div>';
+      '<div class="lp-eta" id="locProgEta" aria-live="polite">' + locProgEtaHTML(locEtaInfo(pg)) + '</div>'
+    );
+  }
+  function locWeekLabelNow() {
+    var wk = locWeekStart(), wm = weekMeta(wk);
+    return wm ? wm.label : weekKpiLabel(wk);
+  }
+  /* r203 — 인라인 #locProgress(남아 있으면)와 팝업 #locProgressPop 을 같은 HTML로 갱신 */
+  function renderLocProgress(wkLabel, pg) {
+    pg = pg || locProgress();
+    wkLabel = wkLabel || locWeekLabelNow();
+    var html = locProgressInnerHTML(wkLabel, pg);
+    if ($('#locProgress')) $('#locProgress').innerHTML = html;
+    var pop = $('#locProgressPop');
+    if (pop && $('#modal') && $('#modal').classList.contains('open')) pop.innerHTML = html;
+  }
+  /* r203 — 게시위치 플로팅 바의 📊 진행률을 누르면 여는 팝업(막대그래프 · 요일별 게첨 · 작업 종료 예정시간) */
+  function openLocProgressModal() {
+    var pg = locProgress(), wkLabel = locWeekLabelNow();
+    openModal({
+      title: '📊 ' + wkLabel + ' 설치 진행률',
+      sub: '요일별 게첨을 누르면 목록이 그 요일만 보입니다',
+      body: '<div class="loc-progress loc-progress-pop" id="locProgressPop" aria-live="polite">' + locProgressInnerHTML(wkLabel, pg) + '</div>',
+      foot: '<button class="btn ghost sm" type="button" data-close>닫기</button>'
+    });
+    return true;
   }
   /* r173 — 게시위치 전용 플로팅 바(#locFloatBar, admin-loc.html 에만 있음)
      · position: fixed — 화면을 위아래로 스크롤해도 항상 떠 있다 (인쇄 @media print 에서는 숨김)
@@ -22089,11 +22114,14 @@
           '<span class="lfb-grp"><span class="lfb-lbl">설치지역</span>' + locFloatRevBtns('data-locrowrev', ui.locRowRev) + '</span>' +
           '<span class="lfb-grp lfb-modes" role="group" aria-label="근무 모드 — 야근 · 특근 · 특야"><span class="lfb-lbl">근무</span>' + locFloatModeBtns() + '</span>' +
         '</div>' +
-        '<div class="lfb-pct">' +
+        /* r203 — 진행률 퍼센트 묶음을 팝업 열기 버튼으로 (아래 [data-locprogpop] 핸들러) */
+        '<button type="button" class="lfb-pct lfb-pctbtn" data-locprogpop="1" aria-haspopup="dialog" title="📊 설치 진행률 팝업 열기 — 게첨 사전준비 · 입고 확인 · 요일별 게첨 · 작업 종료 예정시간">' +
+          '<span class="lfb-p-ico" aria-hidden="true">📊</span>' +
           '<span class="lfb-p lfb-p-prep" title="게첨 사전준비 — 설치현수막 수량(매수) 기준"><span class="lfb-p-l">사전준비</span> <b>' + pg.prepRowPct.toFixed(1) + '%</b> <span class="lfb-p-s">(' + pg.prep.rows + '/' + pg.rows + '매)</span></span>' +
           '<span class="lfb-p lfb-p-deliv" title="입고 확인 — 설치현수막 수량(매수) 기준"><span class="lfb-p-l">입고</span> <b>' + pg.delivRowPct.toFixed(1) + '%</b> <span class="lfb-p-s">(' + pg.deliv.rows + '/' + pg.rows + '매)</span>' + ((pg.partial && pg.partial.apps) ? ' <span class="lfb-p-miss">⚠️ 부분입고 ' + pg.partial.apps + '건</span>' : '') + '</span>' +
           (pg.contRows ? '<span class="lfb-p lfb-p-cont" title="이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매는 게시위치 목록·진행률에서 제외">· <span class="lfb-p-s">이어 게시 ' + (pg.contApps ? pg.contApps + '건 ' : '') + pg.contRows + '매 제외</span></span>' : '') +
-        '</div>' +
+          '<span class="lfb-p-more" aria-hidden="true">▾</span>' +
+        '</button>' +
         '<div class="lfb-eta" id="locFloatEta" aria-live="polite">' + locFloatEtaHTML(e) + '</div>' +
       '</div>';
     locFloatSpaceSync();
@@ -27482,7 +27510,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locprogpop],[data-locworkmode],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -28111,6 +28139,8 @@
     if (el.hasAttribute('data-locday')) { ui.locDay = el.getAttribute('data-locday') || ''; renderLoc(); return; }
     if (el.hasAttribute('data-locapprev')) { ui.locAppRev = el.getAttribute('data-locapprev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
     if (el.hasAttribute('data-locrowrev')) { ui.locRowRev = el.getAttribute('data-locrowrev') === '1'; ui.locAddrRows = {}; renderLoc(); return; }
+    /* r203 — 플로팅 바 진행률(📊) 버튼 → 게시위치 진행률 팝업 */
+    if (el.hasAttribute('data-locprogpop')) { openLocProgressModal(); return; }
     /* r179 — 근무 모드 토글: 🌙 야근(ot) · 🛠️ 특근(hol) · 🔥 특야(hol_ot). 켜진 것을 다시 누르면 기본('') */
     if (el.hasAttribute('data-locworkmode')) { toggleLocWorkMode(el.getAttribute('data-locworkmode')); return; }
     if (el.hasAttribute('data-locdeliver')) { toggleLocDelivered(el.getAttribute('data-locdeliver')); return; }
@@ -30295,6 +30325,7 @@
     locAppRev: function (on) { if (on !== undefined) { ui.locAppRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locAppRev; },
     locRowRev: function (on) { if (on !== undefined) { ui.locRowRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locRowRev; },
     locProgress: function () { return locProgress(); },
+    locProgressModal: function () { return openLocProgressModal(); },
     locEta: function (nowMs) { return locEtaInfo(null, nowMs); },
     /* r177 검증 훅 — 근무시간 계산 단위 함수 */
     locEtaWith: function (pg, nowMs) { return locEtaInfo(pg, nowMs); },
