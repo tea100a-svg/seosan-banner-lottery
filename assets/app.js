@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r207';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r208';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r207" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r208" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -22196,6 +22196,11 @@
   function renderLoc() {
     if (!has('locList')) return;
     if (!$('#locList')) return;
+    /* r208 — 왼쪽 상단 중복 도구(.loc-tools: #locSearch·#locDayChips) 삭제: 검색창·미입고 필터 칩이 없으므로
+       혹시 남아 있는 잔재 상태(ui.locq · ui.locMissOnly)로 목록이 숨겨진 필터에 갇히지 않게 비운다.
+       (요일 필터 ui.locDay 는 맨 위 플로팅 바 #locFloatBar [data-locday] 칩이 그대로 조절한다) */
+    if (!$('#locSearch') && ui.locq) ui.locq = '';
+    if (!$('#locDayChips') && ui.locMissOnly) ui.locMissOnly = false;
     var wk = locWeekStart();
     syncWeekSelectEl($('#locWeekSelect'), $('#locWeekBadge'), $('#btnLocWeekNow'), wk, locDefaultWeek());
     var wm = weekMeta(wk);
@@ -22214,6 +22219,8 @@
     /* r174 — 왼쪽 목록 위 정순/역순 칩(r171~r173) 삭제: 최상단 플로팅 바(#locFloatBar)의
        광고건 [↕ 정순][↕ 역순] · 설치지역 [↕ 정순][↕ 역순] 토글이 같은 ui.locAppRev·ui.locRowRev 를 뒤집는다 */
     if ($('#locDayChips')) {
+      /* r208 — #locDayChips 컨테이너는 admin-loc.html 에서 삭제됨(요일·전체 칩은 플로팅 바 [data-locday] · ⚠️ 미입고 칩 삭제).
+         DOM 에 다시 생기면 아래 렌더가 그대로 동작하도록 코드는 남겨 둔다(없으면 건너뜀 — null 안전). */
       $('#locDayChips').innerHTML = [['', '전체'], ['월', '월요일'], ['화', '화요일'], ['수', '수요일']].map(function (x) {
         var on = (ui.locDay || '') === x[0];
         return '<button class="chip' + (on ? ' active' : '') + '" data-locday="' + x[0] + '" type="button">' + x[1] + '</button>';

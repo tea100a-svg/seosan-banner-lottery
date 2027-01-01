@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>협회 관리자 · 📍 게시위치 | 현수막 지정게시대 접수 시스템 · (사)충청남도옥외광고협회 서산시지부</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20270101r207">
+<link rel="stylesheet" href="assets/style.css?v=20270101r208">
 </head>
 <body data-page="admin-loc">
 <header class="site-header">
@@ -126,10 +126,7 @@
       </div>
       <div class="loc-wrap">
         <div class="loc-left">
-          <div class="loc-tools">
-            <div class="chips" id="locDayChips"></div>
-            <input class="input sm" id="locSearch" placeholder="업체·게시내용 검색" style="max-width:190px">
-          </div>
+          <!-- r208 — 왼쪽 상단 중복 도구(.loc-tools: #locDayChips 요일·미입고 칩 + #locSearch 검색) 삭제(맨 위 플로팅 바에 요일 칩이 이미 있음). #locCount·#locList 만 왼쪽 최상단부터 -->
           <div class="loc-count" id="locCount"></div>
           <div class="loc-list" id="locList"></div>
         </div>
@@ -201,6 +198,6 @@
 </div>
 
 <style id="printPageRule"></style>
-  <script src="assets/app.js?v=20270101r207"></script>
+  <script src="assets/app.js?v=20270101r208"></script>
 </body>
 </html>

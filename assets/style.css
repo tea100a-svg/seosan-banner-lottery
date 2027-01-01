@@ -4119,3 +4119,20 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-loc .loc-table-wrap,.loc-table-wrap{max-height:none !important;overflow:visible !important}
   .loc-table-wrap .loc-table thead th{position:static !important;box-shadow:none !important}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r208 (2027-01-01) — 게시위치 왼쪽 상단 중복 도구 삭제 + 목록 상단·하단 높이 정렬
+   · 김재봉 님 지시 #68529 "빨간색 삭제 / 녹색 빨간 높이까지" (2027-01-01 14:35 캡처)
+     — 빨간 네모 .loc-tools(#locDayChips 요일·미입고 칩 + #locSearch 검색) 삭제
+       (요일 칩 전체·월·화·수 는 맨 위 플로팅 바 #locFloatBar #locFloatDays 에 이미 있음)
+     — 초록 네모 #locCount + #locList 만 남겨 왼쪽 칸이 오른쪽 상세(.loc-right) 최상단과 같은 높이에서 시작
+       · .loc-list 최대 높이 520px → 550px: 20매 건 상세(.loc-right 약 592px = 머리 47 + 표 440 + 사전준비 83 + 간격)
+         의 아래끝과 왼쪽 목록 아래끝을 맞춤(1440 폭 실측 기준 — 좌우 top 동일 · bottom 오차 1px 이내)
+       · 900px 이하(1열 배치)에서는 기존 .loc-list max-height:340px 유지 — 데스크톱(≥901px)에만 적용
+   ══════════════════════════════════════════════════════════════════════ */
+
+.loc-left{display:flex;flex-direction:column;min-width:0;align-self:stretch}
+.loc-count{margin-top:0}
+@media (min-width:901px){
+  .loc-list{max-height:550px}
+}
