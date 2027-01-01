@@ -4136,3 +4136,41 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
 @media (min-width:901px){
   .loc-list{max-height:550px}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   r209 (2027-01-01) — 작업지시서(admin-docs.html) 미철거 일반 게시대(P) 자동 이월 표시
+   · 김재봉 님 지시 "이번에 현수막 회수 안한 게시대 있었지.. 엑셀에는 빈 값이야" (한서대·독곶)
+     "돌아오는 주에 음암교차로 안 갈꺼거등 / 회수만 있고 설치가 이어게시라서 / 그런 게시대들 잘 기억햏다가 / 엑셀 빈값이어도 표시 좀 해줘"
+   · 지난 회차에 ✓ 철거완료(또는 게첨사진)로 해결되지 않은 일반 게시대(P01~P82) 회수분을 다음 주 작업지시서 회수 칸에
+     「↩️ 미철거 이월 (12/21)」 배지로 보여 준다 — 저단·정치행정(L01~L32)은 절대 이월하지 않는다("저단은 내가 관리 안해").
+   · 색: 호박색 — 바탕 #fef3c7 · 글씨 #b45309 굵게 · 테두리 #f59e0b
+     (파란 🔁 이어 게시 · 보라 📦 회수요청 · 빨간 ⚠️ 미입고 와 한눈에 구분) · 화면·인쇄 공용
+   · 상단 회수 합계 줄: 기존 회수 매수는 그대로 두고 옆에 「↩️ 미철거 이월 +3매 (2곳 · …) → 실제 회수 합계 408매」 를 덧붙인다
+     (묶음 분할표 · 신규 설치 매수 · 게시대 admin-loc.html 집계는 건드리지 않는다)
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* A) 작업지시서 표 — 미철거 이월 회수 칸 (호박색) */
+#woTable tbody tr td.wo-carry-cell{background:#fef3c7 !important;color:#b45309 !important;font-weight:800 !important;
+  box-shadow:inset 0 0 0 1px #f59e0b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr td.wo-carry-cell .co{color:#b45309 !important;font-weight:800 !important}
+#woTable tbody tr td.wo-carry-cell .wo-carry-tag{display:inline-block;margin-right:4px;padding:0 5px;border:1px solid #f59e0b;border-radius:4px;
+  background:#fffbeb;color:#b45309 !important;font-size:10px;font-weight:900;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#woTable tbody tr td.wo-carry-cell .wo-carry-add{color:#b45309 !important;font-weight:900}
+#woTable tbody tr td.wo-carry-cell .wo-ret-tag{margin-right:4px}
+#woTable tbody tr.wo-row-carry > td.wo-slot{box-shadow:inset 3px 0 0 #f59e0b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* B) 상단 회수 합계 줄 — 「↩️ 미철거 이월 +3매 (2곳 …) → 실제 회수 합계 408매」 */
+.wo-carry-note{color:#b45309;font-weight:800;background:#fef3c7;border:1px solid #f59e0b;border-radius:5px;padding:0 6px;margin-left:4px;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wo-carry-note b{font-weight:900;color:#92400e}
+
+@media print{
+  body.print-wo #woTable tbody tr td.wo-carry-cell{background:#fef3c7 !important;color:#b45309 !important;font-weight:800 !important;
+    box-shadow:inset 0 0 0 1px #f59e0b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr td.wo-carry-cell .co{color:#b45309 !important}
+  body.print-wo #woTable tbody tr td.wo-carry-cell .wo-carry-tag{color:#b45309 !important;border-color:#f59e0b !important;background:#fffbeb !important;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo #woTable tbody tr.wo-row-carry > td.wo-slot{box-shadow:inset 3px 0 0 #f59e0b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo .wo-carry-note{color:#b45309 !important;background:#fef3c7 !important;border:1px solid #f59e0b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-wo .wo-carry-note b{color:#92400e !important}
+}

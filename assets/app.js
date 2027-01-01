@@ -6432,7 +6432,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r208';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r209';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13040,7 +13040,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r208" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r209" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -24455,7 +24455,7 @@
        ③ 이어 게시 — 이번 주 같은 자리(같은 게시대·같은 단)에 같은 현수막(내용·업체)이 다시 게시되면 회수 대상에서 뺀다.
           엑셀 작업지시서 "426건 중 9건을 제외한 417건 철거 ( 월 168매, 화 156매, 수 93매 )" 와 같은 규칙.
           뺀 자리는 continued[pid] 에 모아 표에 '🔁 이어 게시(회수 제외)' 로 보여 준다. */
-  function woData(week) {
+  function woCore(week) {
     var remove = {}, post = {}, continued = {}, postMatched = {}, canceled = 0, contN = 0;
     var wk = weekStartOf(week || woWeekVal());
     var prevWk = addDays(wk, -7);
@@ -24537,9 +24537,76 @@
         delete postMatched[p.id];
       }
     });
-    return { remove: remove, post: post, postNew: postNew, postCont: postCont, postContTotal: postContTotal,
+    return { week: wk, prevWk: prevWk, remove: remove, post: post, postNew: postNew, postCont: postCont, postContTotal: postContTotal,
       continued: continued, continuing: contN,
       brokenPlaces: brokenPlaces, brokenItems: brokenItems, canceled: canceled };
+  }
+
+  /* ── r209 (2027-01-01 김재봉 님 지시) — 미철거 일반 게시대(P) 자동 이월 ───────────────────────
+     · 김재봉 님: "이번에 현수막 회수 안한 게시대 있었지.. 엑셀에는 빈 값이야 / 그래서 홈피에도 빈게시대로 표시되고 있음"(한서대·독곶)
+       "저단은 내가 관리 안해" · "돌아오는 주에 음암교차로 안 갈꺼거등 / 회수만 있고 설치가 이어게시라서 / 그런 게시대들 잘 기억햏다가 / 엑셀 빈값이어도 표시 좀 해줘"
+     · 구조: 작업지시서(woCore)는 「바로 전주(prevWk) 게시분」만 회수로 본다 → 그 전주에 ✓ 철거완료(또는 게첨사진)로 해결되지 않은 회수분은
+       다음 주에 회수·설치 0 이 되어 빈 게시대로 바뀐다 (예: 12/21 게시 → 12/28 회수 대상 → 철거완료 안 누름 → 1/4 에 사라짐).
+     · 그래서 r195 완료 버튼을 쓰기 시작한 주(2026-12-28) 이후 회차 중, 아직 해결되지 않은 회수분을 최대 4주 전까지 거슬러 찾아 carry 에 담는다.
+       - 대상은 일반 지정게시대(placementById(pid) 존재 · P01~P82)만 — 저단·정치행정(L01~L32)은 절대 이월하지 않는다("저단은 내가 관리 안해").
+       - 해결 판정: wCheck ~ prevWk 사이 어느 주차에서든 ① db.woDone[w][pid|동] 기록 ② 게첨사진(hasPhotoForSlot — 게시완료 숨김)
+         ③ 같은 칸(단)에 새 현수막이 설치·교체됨(slotPlan(pid, w).post[code] · 잠금 제외) 중 하나면 이월하지 않는다.
+       - 현장 완료 기록(woDone)이 있는 주차만 거슬러 본다 — r195 이전 회차(2026-12-21 이하)까지 무분별하게 이월하지 않는다.
+     · 반환: d.carry[pid] = [{ app, slot, fromWk, fromTxt, dongKey }] · d.carryTotal · d.carryPlaces · d.carryByDay · d.carryWeeks
+       (remove · postNew · 설치 요약 매수는 그대로 — 화면에서 「회수 N매 + 미철거 이월 M매」로 나란히 보여 준다) */
+  var WO_CARRY_MAXW = 4;            /* 최대 4주 전 게시분까지 이월 */
+  var WO_CARRY_FROM = '2026-12-28'; /* r195 완료 버튼을 쓰기 시작한 주 — 이 전 회차는 이월하지 않는다 */
+  function woShortMD(iso) { var p = String(iso || '').split('-'); return p.length >= 3 ? (Number(p[1]) + '/' + Number(p[2])) : ''; }
+  function woDongKeyOf(pid, code) { return String(pid) + '|' + (/^[A-Z]\d+$/.test(String(code || '')) ? String(code).charAt(0) : ''); }
+  function woDoneWeekHas(wk) {
+    if (!db.woDone || typeof db.woDone !== 'object' || Array.isArray(db.woDone)) return false;
+    var m = db.woDone[wk];
+    return !!(m && typeof m === 'object' && !Array.isArray(m) && Object.keys(m).length);
+  }
+  function woData(week) {
+    var d = woCore(week);
+    var wk = d.week, prevWk = addDays(wk, -7);
+    var carry = {}, carryByDay = { '월': 0, '화': 0, '수': 0 }, carrySeen = {}, carryTotal = 0, carryWeeks = {};
+    var doneDB = (db.woDone && typeof db.woDone === 'object' && !Array.isArray(db.woDone)) ? db.woDone : null;
+    var coreCache = {}, planCache = {};
+    function coreOf(w) { return coreCache[w] || (coreCache[w] = woCore(w)); }
+    function planOf(pid, w) { var pk = pid + '|' + w; return planCache[pk] || (planCache[pk] = slotPlan(pid, w)); }
+    if (doneDB) {
+      for (var k = 1; k <= WO_CARRY_MAXW; k++) {
+        var wCheck = addDays(wk, -7 * k);          /* 이 주차에 회수 대상이었던 게시분을 */
+        if (wCheck < WO_CARRY_FROM) break;         /* r195 이전 회차는 이월하지 않는다 */
+        if (!woDoneWeekHas(wCheck)) continue;      /* 현장 완료 기록이 있는(= 작업이 끝난) 주차만 거슬러 본다 */
+        var wPost = addDays(wCheck, -7);           /* 회수 대상 현수막이 게시됐던 주 */
+        var dc = coreOf(wCheck);
+        Object.keys(dc.remove).forEach(function (pid) {
+          var p = placementById(pid);              /* 일반 지정게시대(P)만 — 저단·정치행정(L*)은 제외 */
+          if (!p || p.broken) return;
+          (dc.remove[pid] || []).forEach(function (a) {
+            var code = '';
+            awardedPlacesOf(a).forEach(function (pl) { if (pl && pl.pid === pid && !code) code = String(pl.slot || slotFor(a, pid) || ''); });
+            if (!code) code = String(slotFor(a, pid) || '');
+            if (!code) return;
+            var ckey = pid + '|' + code;
+            if (carrySeen[ckey]) return;
+            var dkey = woDongKeyOf(pid, code);
+            for (var w = wCheck; w <= prevWk; w = addDays(w, 7)) {
+              if (woDoneWeekHas(w) && doneDB[w] && doneDB[w][dkey]) return;   /* ① 철거완료 · 확인완료 */
+              if (hasPhotoForSlot(w, pid, code)) return;                       /* ② 게첨사진(게시완료) */
+              var pln = planOf(pid, w), pp = pln && pln.post ? pln.post[code] : null;
+              if (pp && pp.kind !== 'lock') return;                            /* ③ 같은 칸 새 현수막 교체 설치 */
+            }
+            carrySeen[ckey] = true;
+            (carry[pid] = carry[pid] || []).push({ app: a, slot: code, fromWk: wPost, fromTxt: woShortMD(wPost), dongKey: dkey });
+            carryByDay[(p.day === '화') ? '화' : (p.day === '수' ? '수' : '월')] += 1;
+            carryWeeks[wPost] = (carryWeeks[wPost] || 0) + 1;
+            carryTotal += 1;
+          });
+        });
+      }
+    }
+    d.carry = carry; d.carryTotal = carryTotal; d.carryPlaces = Object.keys(carry).length;
+    d.carryByDay = carryByDay; d.carryWeeks = carryWeeks;
+    return d;
   }
 
   function woCounts(map) {
@@ -24777,6 +24844,7 @@
     }).join('');
 
     $('#woInfo').textContent = '이번 회차 배정 ' + pc.total + '매 · 회수 ' + rc.total + '매' +
+      (d.carryTotal ? ' + 미철거 이월 ' + d.carryTotal + '매(' + d.carryPlaces + '곳)' : '') +   /* r209 — 미철거 일반 게시대(P) 자동 이월 */
       (d.brokenPlaces ? ' · 고장 ' + d.brokenPlaces + '개소 제외' : '') +
       (d.canceled ? ' · 취소·반려 ' + d.canceled + '건 제외' : '') +
       (ui.woDay ? ' · ' + ui.woDay + '요일만' : '');
@@ -24787,7 +24855,7 @@
     var plist = db.placements.filter(function (p) {
       if (ui.woDay && p.day !== ui.woDay) return false;
       if (ui.woAll) return true;
-      return !!((d.remove[p.id] || []).length || (d.post[p.id] || []).length);
+      return !!((d.remove[p.id] || []).length || (d.post[p.id] || []).length || (d.carry && d.carry[p.id] || []).length);   /* r209 — 이월분도 게시대로 포함 */
     });
     /* 공문전용·정치행정 32개소 — 기본은 작업지시서에서 빼고, '저단 게시대 포함'을 체크하면 동선 순서에 맞춰 함께 인쇄합니다.
        · 일반 지정게시대(77개소 + 관리자가 추가한 게시대)는 항상 포함
@@ -24814,7 +24882,7 @@
 
     if (!plist.length) {
       $('#woLines').innerHTML =
-        '<div>· 철거(회수) : 총 <b>' + rc.total + '매</b> ( 월 ' + rc.byDay['월'] + '매, 화 ' + rc.byDay['화'] + '매, 수 ' + rc.byDay['수'] + '매 )' + woContNote(d, rc) + '</div>' +
+        '<div>· 철거(회수) : 총 <b>' + rc.total + '매</b> ( 월 ' + rc.byDay['월'] + '매, 화 ' + rc.byDay['화'] + '매, 수 ' + rc.byDay['수'] + '매 )' + woContNote(d, rc) + woCarryNote(d, rc) + '</div>' +
         '<div>· 설치(게시) : 총 <b>' + pc.total + '매</b> ( 월 ' + pc.byDay['월'] + '매, 화 ' + pc.byDay['화'] + '매, 수 ' + pc.byDay['수'] + '매 )' + woPostContNote(d, pc) +
         (d.brokenPlaces ? ' · <span style="color:var(--bad);font-weight:800">고장·제외 ' + d.brokenPlaces + '개소(' + d.brokenItems + '매)</span>' : '') +
         '</div>' + woInstallSumHTML(d);
@@ -24833,6 +24901,7 @@
          · 예전에는 plan.remove(slotPlan — 모든 지난 주차 앱)를 써서 칸마다 9~10월 옛 현수막이 떴다. */
       var remMap = woRemoveSlotMap(p.id, d);
       var contMap = woContinueSlotMap(p.id, d);
+      var carryMap = woCarrySlotMap(p.id, d);   /* r209 — 미철거 이월(회수 칸) */
       var folderLabelled = false;
       /* 단(줄) 순서 — **실제 현장 사진 폴더에 찍힌 동 순서**를 따른다 (2026-11-23 김재봉 님 지시)
          예) 석지제사거리는 폴더가 D,E → C,A → A,B 순서라 표도 그 순서로 줄을 놓는다. */
@@ -24848,11 +24917,12 @@
       }).forEach(function (code) {
         var rm = remMap[code] || null, ps = plan.post[code] || null;
         var ct = (!rm && contMap[code]) ? contMap[code] : null;   /* r182 — 이어 게시(회수 제외) */
+        var cy = (!ct) ? (carryMap[code] || null) : null;         /* r209 — 미철거 이월(회수 칸) */
         var ra = rm ? (rm.kind === 'official' ? officialAsApp(rm.official) : rm.app) : null;
         var pa = ps ? (ps.kind === 'official' ? officialAsApp(ps.official) : ps.app) : null;
         /* 철거·설치가 모두 없는 빈 자리는 종이에서 빼 둡니다 (실무자가 빈 줄을 훑지 않도록)
            · '빈 게시대 포함(전체)'을 켠 미리보기에서는 그대로 보여 줍니다 */
-        if (!ra && !ct && !pa) {
+        if (!ra && !ct && !pa && !cy) {
           if (!ui.woAll) { emptySkipped += 1; return; }
         }
         /* 게시동 키 — 동 글자가 있으면(A1 등) 그 글자, 1대 게시대(1~5)는 한 동으로 본다.
@@ -24900,11 +24970,28 @@
         var ctNmTxt = ctAdv ? (ctAdv.name || '') : '';
         var ctCellCls = 'wo-cell' + (ctApp ? ' wo-cont-cell' : ' blank') + (ctRet ? ' wo-ret-cell' : '');
         var ctRmTag = (ctRet ? '<span class="wo-ret-tag">📦 회수요청</span>' : '') + (ctApp ? '<span class="wo-cont-badge">🔁 이어 게시(유지)</span>' : '');
+        /* r209 (2027-01-01 김재봉 님 지시) — 미철거 이월(cy) 회수 칸: 호박색(#fef3c7 바탕 · #b45309 굵은 글씨 · #f59e0b 테두리) + 「↩️ 미철거 이월 (12/21)」 배지.
+           · 이어 게시(ct) 자리는 회수 대상이 아니다 → 이월 표시를 하지 않는다.
+           · 같은 칸에 이번 주 회수분(ra)이 있으면 그 현수막을 먼저 보여 주고 이월분을 뒤에 '+ ' 로 이어 붙인다. */
+        var cyApp = cy ? (cy.app || null) : null;
+        var cyTxt = cyApp ? (cyApp.text || '') : '';
+        var cyAdv = cyApp ? advOfApp(cyApp) : null;
+        var cyNmTxt = cyAdv ? (cyAdv.name || '') : '';
+        var cyRetTag = !!(cyApp && cyApp.returnRequested === true) ? '<span class="wo-ret-tag">📦 회수요청</span> ' : '';
+        var cyTag = cy ? '<span class="wo-carry-tag">↩️ 미철거 이월 (' + esc(cy.fromTxt) + ')</span> ' : '';
+        var cyTitle = cy ? ('↩️ 미철거 이월 (' + cy.fromTxt + ' · ' + cy.fromWk + ' 게시) ') : '';
+        var cyCls = cy ? ' wo-carry-cell' : '';
         var rmCells = ct
           ? '<td class="' + ctCellCls + '"' + (ctApp ? ' title="' + esc('🔁 이어 게시(유지) ' + ctTxt) + '"' : '') + '>' + (ctApp ? ctRmTag + esc(ctTxt) : '') + '</td>' +
             '<td class="' + ctCellCls + '"' + (ctApp ? ' title="' + esc('🔁 이어 게시(유지) ' + ctNmTxt) + '"' : '') + '>' + (ctApp ? '<span class="co">' + esc(ctNmTxt) + '</span>' : '') + '</td>'
-          : '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc((rmReq ? '📦 회수요청 ' : '') + rmTxt) + '"' : '') + '>' + (ra ? rmReqTag + esc(rmTxt) : '') + '</td>' +
-            '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
+          : cy
+            ? (ra
+              ? '<td class="wo-cell' + rmRetCls + cyCls + '" title="' + esc((rmReq ? '📦 회수요청 ' : '') + rmTxt + ' + ' + cyTitle + cyTxt) + '">' + rmReqTag + esc(rmTxt) + ' <span class="wo-carry-add">+</span> ' + cyTag + esc(cyTxt) + '</td>' +
+                '<td class="wo-cell' + rmRetCls + cyCls + '" title="' + esc(rmNmTxt + ' · ' + cyTitle + cyNmTxt) + '">' + '<span class="co">' + esc(rmNmTxt) + '</span> · <span class="co">' + esc(cyNmTxt) + '</span></td>'
+              : '<td class="wo-cell wo-carry-cell" title="' + esc(cyTitle + cyTxt) + '">' + cyTag + cyRetTag + esc(cyTxt) + '</td>' +
+                '<td class="wo-cell wo-carry-cell" title="' + esc(cyTitle + cyNmTxt) + '">' + '<span class="co">' + esc(cyNmTxt) + '</span></td>')
+            : '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc((rmReq ? '📦 회수요청 ' : '') + rmTxt) + '"' : '') + '>' + (ra ? rmReqTag + esc(rmTxt) : '') + '</td>' +
+              '<td class="wo-cell' + (ra ? '' : ' blank') + rmRetCls + '"' + (ra ? ' title="' + esc(rmNmTxt) + '"' : '') + '>' + (ra ? '<span class="co">' + esc(rmNmTxt) + '</span>' : '') + '</td>';
         /* r183 — 일부 미입고(부족) 현수막은 '게시 할 현수막'을 빨간 글씨로 (2026-12-27 김재봉 님 지시) */
         var missPs = !!(pa && woMissingAt(pa, p.id, code));
         /* r190 — 이어 게시 자리는 '게시 할 현수막' 칸(광고내용·업체)에 배지 + 파란 글씨 (ct 인데 이번 주 게시분이 없으면 이어 게시된 전주 현수막을 그대로 보여 준다) */
@@ -24918,8 +25005,8 @@
         var psTitle = psShow ? (psTagTxt + (missPs ? '⚠️ 미입고 ' : '') + psTxt) : '';
         var psCoTitle = psShow ? ((ct ? '🔁 이어 게시 ' : '') + psNmTxt) : '';
         rows.push({ dong: codeLetter, code: code, pid: p.id, day: (p.day === '화') ? '화' : (p.day === '수' ? '수' : '월'),
-          dongKey: p.id + '|' + codeLetter, hasInstall: !!(pa || ct), hasRemove: !!ra,
-          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, dongPhoto: dongPhoto, folderLb: !!folderLb, low: !!p.low, html: '<tr' + ((ct || p.low) ? ' class="' + ((ct ? 'wo-row-cont ' : '') + (p.low ? 'wo-row-low' : '')).trim() + '"' : '') + '>' +
+          dongKey: p.id + '|' + codeLetter, hasInstall: !!(pa || ct), hasRemove: !!ra, carry: !!cy, carryFrom: cy ? cy.fromWk : '', carryTxt: cyTxt,
+          assoc: woAssoc, cont: !!ct, ret: (rmReq || ctRet), miss: missPs, photo: phDone, dongPhoto: dongPhoto, folderLb: !!folderLb, low: !!p.low, html: '<tr' + ((ct || p.low || cy) ? ' class="' + ((ct ? 'wo-row-cont ' : '') + (p.low ? 'wo-row-low ' : '') + (cy ? 'wo-row-carry' : '')).trim() + '"' : '') + '>' +
           '<td class="wo-slot">' + esc(p.name + code) + locLowMarkHTML(p.low) + folderLb + '</td>' + rmCells +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psTitle) + '"' : '') + '>' + (psShow ? (ct ? '<span class="wo-cont-badge">🔁 이어 게시</span> ' : '') + (phDone ? '<span class="wo-photo-tag">📷 게시완료</span>' : '') + pmTag + (missPs ? '<span class="wo-miss-tag">⚠️ 미입고</span>' : '') + esc(psTxt) : WO_DONE_SLOT) + '</td>' +
           '<td class="wo-cell' + psCls + '"' + (psShow ? ' title="' + esc(psCoTitle) + '"' : '') + '>' + (psShow ? '<span class="co">' + esc(psNmTxt) + '</span>' : '') + '</td>' +
@@ -24973,7 +25060,7 @@
       var g = dongAgg[r.dongKey] || (dongAgg[r.dongKey] = { photo: false, install: false, remove: false });
       if (r.dongPhoto) g.photo = true;
       if (r.hasInstall) g.install = true;
-      if (r.hasRemove) g.remove = true;
+      if (r.hasRemove || r.carry) g.remove = true;   /* r209 — 미철거 이월도 회수 대상 → 그 동에 ✅ 철거완료 버튼 */
     });
     Object.keys(dongAgg).forEach(function (k) {
       var g = dongAgg[k];
@@ -24992,7 +25079,7 @@
     var vrows = rows.filter(function (r) { return !r.hide; });
     WO_LAST_PLAN = rows.map(function (r) {
       return { pid: r.pid, dong: r.dong, code: r.code, day: r.day, assoc: r.assoc, photo: r.photo, dongPhoto: r.dongPhoto, hide: r.hide, ret: r.ret, miss: r.miss,
-        cont: r.cont, marks: (r.marks || []).length,
+        cont: r.cont, carry: r.carry, carryFrom: r.carryFrom, carryTxt: r.carryTxt, marks: (r.marks || []).length,
         dongKey: r.dongKey, hasInstall: r.hasInstall, hasRemove: r.hasRemove,
         woDoneEligible: r.woDoneEligible, woDoneKind: r.woDoneKind, isManualDone: r.isManualDone };
     });
@@ -25001,7 +25088,7 @@
     var woDoneBtnPlaced = {};
     vrows.forEach(function (r, i) {
       var lastOfDong = (i === vrows.length - 1) || (vrows[i + 1].dong !== r.dong) || (vrows[i + 1].pid !== r.pid);
-      var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '') + (r.photo ? ' wo-row-photo' : '');
+      var cls = (lastOfDong ? 'wo-dong-end' : '') + (r.marks ? ' wo-bundle-end' : '') + (r.cont ? ' wo-row-cont' : '') + (r.ret ? ' wo-row-ret' : '') + (r.photo ? ' wo-row-photo' : '') + (r.carry ? ' wo-row-carry' : '');
       cls = cls.trim();
       /* r195 — 완료 버튼은 그 동의 첫 번째 보이는 행의 '게시 할 현수막' 광고내용 칸에만 */
       var doneBtn = '';
@@ -25009,7 +25096,7 @@
       body += woDoneSlotHTML(r.html, doneBtn).replace(/^<tr( class="[^"]*")?>/, '<tr' + (cls ? ' class="' + cls + '"' : '') +
         ' data-wo-day="' + r.day + '"' + (r.assoc ? ' data-wo-assoc="1"' : '') +
         (lastOfDong ? ' data-dong-end="1"' : '') + (r.marks ? ' data-bundle-end="1"' : '') + (r.cont ? ' data-cont="1"' : '') +
-        (r.ret ? ' data-wo-ret="1"' : '') +
+        (r.ret ? ' data-wo-ret="1"' : '') + (r.carry ? ' data-wo-carry="1" data-wo-carry-from="' + esc(r.carryFrom) + '"' : '') +
         (r.miss ? ' data-wo-miss="1"' : '') + (r.photo ? ' data-wo-photo="1"' : '') +
         (r.woDoneEligible ? ' data-wo-done="' + r.woDoneKind + '"' + (r.isManualDone ? ' data-wo-done-done="1"' : '') : '') + '>');
       (r.marks || []).forEach(function (mk) {
@@ -25022,7 +25109,7 @@
     }
 
     $('#woLines').innerHTML =
-      '<div>· 철거(회수) : 총 <b>' + rc.total + '매</b> ( 월 ' + rc.byDay['월'] + '매, 화 ' + rc.byDay['화'] + '매, 수 ' + rc.byDay['수'] + '매 )' + woContNote(d, rc) + '</div>' +
+      '<div>· 철거(회수) : 총 <b>' + rc.total + '매</b> ( 월 ' + rc.byDay['월'] + '매, 화 ' + rc.byDay['화'] + '매, 수 ' + rc.byDay['수'] + '매 )' + woContNote(d, rc) + woCarryNote(d, rc) + '</div>' +
       '<div>· 설치(게시) : 총 <b>' + pc.total + '매</b> ( 월 ' + pc.byDay['월'] + '매, 화 ' + pc.byDay['화'] + '매, 수 ' + pc.byDay['수'] + '매 )' + woPostContNote(d, pc) +
       (directItems ? ' · <span style="color:var(--warn);font-weight:800">직접 설치 ' + directItems + '매 (접수자 게첨 — 협회 설치 아님)</span>' : '') +
       (pendItems ? ' · <span style="color:var(--muted);font-weight:700">입고 전 ' + pendItems + '매 (수 18:00까지 입고 시 협회 설치)</span>' : '') +
@@ -25064,6 +25151,23 @@
       if (!map[x.slot]) map[x.slot] = { app: x.app, slot: x.slot };
     });
     return map;
+  }
+  /* r209 — 미철거 이월(woData().carry)을 게시대·칸(단)별로 나눈다 — 한 칸에 여러 장이면 첫 장만 */
+  function woCarrySlotMap(pid, d) {
+    var map = {};
+    ((d && d.carry && d.carry[pid]) || []).forEach(function (x) {
+      if (!x || !x.slot) return;
+      if (!map[x.slot]) map[x.slot] = x;
+    });
+    return map;
+  }
+  /* r209 — 철거(회수) 줄 뒤 '↩️ 미철거 이월 +3매 (2곳 · 월 2매, 화 0매, 수 1매) → 실제 회수 합계 408매'
+     · 기존 회수 매수(rc.total)는 그대로 두고, 이월이 있을 때만 옆에 덧붙인다 (묶음 분할표 · 신규 설치 매수는 건드리지 않는다) */
+  function woCarryNote(d, rc) {
+    if (!d || !d.carryTotal) return '';
+    var bd = d.carryByDay || {};
+    return ' · <span class="wo-carry-note" title="지난 회차에 회수(철거)하지 못해 남은 일반 게시대 현수막을 이번 주 회수 칸에 함께 표시합니다 — 현장에서 철거한 뒤 ✓ 철거완료를 누르면 사라집니다">↩️ 미철거 이월 <b>+' + d.carryTotal +
+      '매</b> (' + d.carryPlaces + '곳 · 월 ' + (bd['월'] || 0) + '매, 화 ' + (bd['화'] || 0) + '매, 수 ' + (bd['수'] || 0) + '매) → 실제 회수 합계 <b>' + ((rc && rc.total ? rc.total : 0) + d.carryTotal) + '매</b></span>';
   }
   /* 철거(회수) 줄 뒤 '🔁 이어 게시 N매는 회수 제외 (전주 게시 M매 중)' */
   function woContNote(d, rc) {
