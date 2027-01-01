@@ -24551,7 +24551,7 @@
        - 대상은 일반 지정게시대(placementById(pid) 존재 · P01~P82)만 — 저단·정치행정(L01~L32)은 절대 이월하지 않는다("저단은 내가 관리 안해").
        - 해결 판정: wCheck ~ prevWk 사이 어느 주차에서든 ① db.woDone[w][pid|동] 기록 ② 게첨사진(hasPhotoForSlot — 게시완료 숨김)
          ③ 같은 칸(단)에 새 현수막이 설치·교체됨(slotPlan(pid, w).post[code] · 잠금 제외) 중 하나면 이월하지 않는다.
-       - 현장 완료 기록(woDone)이 있는 주차만 거슬러 본다 — r195 이전 회차(2026-12-21 이하)까지 무분별하게 이월하지 않는다.
+       - 현장 작업이 끝난 주차(완료 기록 woDone 또는 그 주차 게첨사진이 있는 주차)만 거슬러 본다 — r195 이전 회차(2026-12-21 이하)까지 무분별하게 이월하지 않는다.
      · 반환: d.carry[pid] = [{ app, slot, fromWk, fromTxt, dongKey }] · d.carryTotal · d.carryPlaces · d.carryByDay · d.carryWeeks
        (remove · postNew · 설치 요약 매수는 그대로 — 화면에서 「회수 N매 + 미철거 이월 M매」로 나란히 보여 준다) */
   var WO_CARRY_MAXW = 4;            /* 최대 4주 전 게시분까지 이월 */
@@ -24568,14 +24568,23 @@
     var wk = d.week, prevWk = addDays(wk, -7);
     var carry = {}, carryByDay = { '월': 0, '화': 0, '수': 0 }, carrySeen = {}, carryTotal = 0, carryWeeks = {};
     var doneDB = (db.woDone && typeof db.woDone === 'object' && !Array.isArray(db.woDone)) ? db.woDone : null;
-    var coreCache = {}, planCache = {};
+    var coreCache = {}, planCache = {}, photoWeeks = null;
     function coreOf(w) { return coreCache[w] || (coreCache[w] = woCore(w)); }
     function planOf(pid, w) { var pk = pid + '|' + w; return planCache[pk] || (planCache[pk] = slotPlan(pid, w)); }
+    /* 그 주차가 현장에서 작업된 주인지 — 완료 기록(woDone)이 있거나 그 주차 게첨사진이 올라와 있으면 */
+    function workedWeek(w) {
+      if (woDoneWeekHas(w)) return true;
+      if (!photoWeeks) {
+        photoWeeks = {};
+        if (Array.isArray(db.photos)) db.photos.forEach(function (ph) { if (ph && ph.week) photoWeeks[weekStartOf(ph.week)] = true; });
+      }
+      return !!photoWeeks[w];
+    }
     if (doneDB) {
       for (var k = 1; k <= WO_CARRY_MAXW; k++) {
         var wCheck = addDays(wk, -7 * k);          /* 이 주차에 회수 대상이었던 게시분을 */
         if (wCheck < WO_CARRY_FROM) break;         /* r195 이전 회차는 이월하지 않는다 */
-        if (!woDoneWeekHas(wCheck)) continue;      /* 현장 완료 기록이 있는(= 작업이 끝난) 주차만 거슬러 본다 */
+        if (!workedWeek(wCheck)) continue;         /* 현장 작업이 끝난 주차만 거슬러 본다 */
         var wPost = addDays(wCheck, -7);           /* 회수 대상 현수막이 게시됐던 주 */
         var dc = coreOf(wCheck);
         Object.keys(dc.remove).forEach(function (pid) {
