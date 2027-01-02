@@ -6433,7 +6433,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r214';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r215';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12913,28 +12913,36 @@
   }
   function reportCoverHTML(w) {
     var rows = reportRowsOf(w), t = reportSummaryOf(rows), wk = reportWeekOf(w), date = reportDateOf(w);
-    var head = '<thead><tr>' + ['업체', '건수', '매수', '수수료', '세액', '인지대', '금액', '비고']
-      .map(function (h, i) { return '<th' + (i === 0 ? ' style="width:20%"' : '') + '>' + h + '</th>'; }).join('') + '</tr></thead>';
+    /* r215 (2027-01-02 김재봉 님 지시 — 엑셀 원본 양식대로) — 금액 칸은 「원」 없이 천단위 콤마 숫자만 */
+    function wonNum(n) { return String(won(n)).replace(/원\s*$/, ''); }
+    var head = '<thead><tr>' + ['업  체', '건<br>수', '매<br>수', '수수료', '세  액', '인지대', '금  액', '비  고']
+      .map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead>';
+    /* r215 — 엑셀 원본 열 너비 그대로 (합 100%) — 업체 24% 로 「서산태안중장비운전학원·오스카55플란트치과의원」도 한 줄에 들어간다 */
+    var colgroup = '<colgroup>' + ['24%', '6%', '7%', '13%', '12%', '13%', '14%', '11%']
+      .map(function (cw) { return '<col style="width:' + cw + '">'; }).join('') + '</colgroup>';
     var body = rows.map(function (r) {
       return '<tr><td class="c-name">' + esc(r.company) + '</td><td>' + r.count + ' 건</td><td>' + r.seats + ' 매</td>' +
-        '<td>' + won(r.fee) + '</td><td>' + won(r.tax) + '</td>' +
-        '<td class="c-city' + (r.official ? ' off' : '') + '">' + (r.official ? '-' : won(r.city)) + '</td>' +
-        '<td>' + won(r.total) + '</td><td></td></tr>';
+        '<td class="c-muted c-num">' + wonNum(r.fee) + '</td><td class="c-muted c-num">' + wonNum(r.tax) + '</td>' +
+        '<td class="c-city c-num' + (r.official ? ' off' : '') + '">' + (r.official ? '' : wonNum(r.city)) + '</td>' +
+        '<td class="c-muted c-num">' + wonNum(r.total) + '</td><td></td></tr>';
     }).join('');
     var blank = '';
-    for (var i = rows.length; i < 26; i++) blank += '<tr class="blank"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
-    var sum = '<div class="report-summary">' +
+    /* r215 (2027-01-02 김재봉 님 지시 — "신고표지 한페이지에 45건 밎 합계 출력") — 빈 줄도 45줄까지 채운다 */
+    for (var i = rows.length; i < 45; i++) blank += '<tr class="blank"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    /* r215 — 엑셀 원본처럼 32건 이하는 빈 줄 위에 요약 박스를 겹치고(overlay), 33건 이상은 업체 줄을 가리지 않게 합계 행 아래에 둔다 */
+    var overlay = rows.length <= 32;
+    var sum = '<div class="report-summary' + (overlay ? ' overlay' : '') + '">' +
       '<div>' + t.count + ' 건 - ' + t.offCount + '건(공문) = <b>' + t.genCount + ' 건</b></div>' +
       '<div>' + t.seats + ' 매 - ' + t.offSeats + '매(공문) = <b>' + t.genSeats + ' 매</b></div>' +
       '<div class="two"><span>' + t.genCount + ' 건</span><span>' + t.genSeats + ' 매</span></div>' +
-      '<div class="two"><span>인지대</span><b>₩' + won(t.genSeats * 3000) + '</b></div>' +
+      '<div class="two"><span>인지대</span><b>₩' + wonNum(t.genSeats * 3000) + '</b></div>' +
       '</div>';
     var totalRow = '<tfoot><tr class="report-total"><td>합  계</td><td>' + t.count + ' 건</td><td>' + t.seats + ' 매</td>' +
-      '<td>' + won(t.fee) + '</td><td>' + won(t.tax) + '</td><td>' + won(t.city) + '</td><td>' + won(t.amount) + '</td><td></td></tr></tfoot>';
+      '<td class="c-muted c-num">' + wonNum(t.fee) + '</td><td class="c-muted c-num">' + wonNum(t.tax) + '</td><td class="c-num">' + wonNum(t.city) + '</td><td class="c-muted c-num">' + wonNum(t.amount) + '</td><td></td></tr></tfoot>';
     return '<div class="report-sheet" data-week="' + esc(wk) + '">' +
       '<h2 class="report-title">■ ' + esc(date) + ' 현수막 접수현황</h2>' +
-      '<table class="report-table">' + head + '<tbody>' + body + blank + '</tbody>' + totalRow + '</table>' +
-      sum + '</div>';
+      '<div class="report-table-wrap"><table class="report-table">' + colgroup + head + '<tbody>' + body + blank + '</tbody>' + totalRow + '</table>' +
+      sum + '</div></div>';
   }
   function showReportCover() {
     var rows = reportRowsOf(), t = reportSummaryOf(rows), cont = reportContSummary();
@@ -12950,7 +12958,18 @@
     });
   }
   function printReportCover() {
-    printWithStyle('print-report', '@page{size:A4 portrait;margin:10mm}');
+    /* r215 — 모달 없이 패널의 「A4 1장 인쇄」 버튼을 누른 경우엔 #reportSheet 가 없으므로 임시로 만들고,
+       이미 있으면(모달에서 연 표지·이전에 만든 임시 표지) 지금 날짜 기준으로 내용을 다시 채운다 */
+    var rs = $('#reportSheet');
+    if (!rs) {
+      rs = document.createElement('div');
+      rs.id = 'reportSheet';
+      rs.setAttribute('data-tmp', '1');
+      document.body.appendChild(rs);
+    }
+    rs.innerHTML = reportCoverHTML();
+    /* r215 — 45줄 + 합계 + 요약 박스가 A4 세로 1장에 들어가도록 여백 8mm (방금 만든 임시 표지는 정리 대상에서 제외) */
+    printWithStyle('print-report', '@page{size:A4 portrait;margin:8mm}', true);
   }
   function renderReportPanel() {
     if (!has('reportPreview')) return;
@@ -13278,7 +13297,8 @@
     var periodStr = Number(st.slice(5, 7)) + '/' + Number(st.slice(8, 10)) + ' ~ ' + Number(ed.slice(5, 7)) + '/' + Number(ed.slice(8, 10));
     var todayD = byeoljiReceiptISO();   /* r198 — 홈페이지 가동 전까지 오늘(한국 시간) 날짜 */
     var y = todayD.slice(0, 4), mo = todayD.slice(5, 7), da = todayD.slice(8, 10);
-    var repName = m.owner || m.rep || advName || g.company || '';
+    /* r215 (2027-01-02 김재봉 님 지시 — "디자인신세계 문준석외 1인 은 시청양식에서는 문준석만표기") — 시청 제출용 별지에서는 대표자명 뒤 「외 N인」을 뺀다 (DB 원본 유지) */
+    var repName = String(m.owner || m.rep || advName || g.company || '').replace(/\s*외\s*\d+\s*인\s*$/, '').trim();
     var bizNo = m.biz || m.bizNo || (g.apps[0] && (g.apps[0].advertiserBiz || g.apps[0].bizNo)) || '316-01-00000';
     var addr = m.addr || '충남 서산시';
     var tel = m.tel || (g.apps[0] && g.apps[0].tel) || '041-665-1216';
@@ -13290,7 +13310,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r214" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r215" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
@@ -13447,16 +13467,28 @@
      afterprint 가 오지 않는 환경은 fallback 타이머 60초로 넉넉히 둔다. */
   var printClsNow = '', printClsTimer = null;
   function printAfterCleanup() { printCleanup(); }
-  function printCleanup() {
+  function printCleanup(keepTmp) {
     if (printClsNow) String(printClsNow).split(/\s+/).forEach(function (c) { if (c && document.body && document.body.classList) document.body.classList.remove(c); });
     printClsNow = '';
+    if (!keepTmp) {
+      var tmpRp = document.querySelector('#reportSheet[data-tmp]');
+      if (tmpRp && tmpRp.parentNode) tmpRp.parentNode.removeChild(tmpRp);   /* r215 — 패널 인쇄용 임시 표지 정리 */
+    }
     var rule = $('#printPageRule');
     if (rule && rule.textContent) rule.textContent = '';
     if (printClsTimer) { try { clearTimeout(printClsTimer); } catch (e) {} printClsTimer = null; }
     try { window.removeEventListener('afterprint', printAfterCleanup); } catch (e) { }
   }
-  function printWithStyle(cls, ruleText) {
-    printCleanup();                       /* 앞선 인쇄가 남긴 클래스·@page 규칙을 먼저 지운다 */
+  /* r215 — admin-report.html 에서 인쇄 버튼·모달 없이 Ctrl+P 만 눌렀을 때도 신고 표지(#reportPreview)가 접힌 패널 안에서도 찍히도록 인쇄 직전에 패널을 펼친다 */
+  try {
+    if (PAGE === 'admin-report') window.addEventListener('beforeprint', function () {
+      if (String(document.body.className || '').indexOf('print') >= 0) return;
+      var rp = $('#reportPanel');
+      if (rp && !rp.open) { rp.open = true; try { renderReportPanel(); } catch (e) { } }
+    });
+  } catch (e) { }
+  function printWithStyle(cls, ruleText, keepTmp) {
+    printCleanup(keepTmp);                /* 앞선 인쇄가 남긴 클래스·@page 규칙을 먼저 지운다 */
     var rule = $('#printPageRule');
     if (rule) rule.textContent = ruleText || '';
     printClsNow = cls || '';
