@@ -3445,6 +3445,7 @@
     try { renderAdminPwPanel(); } catch (ePwR) { }   /* r161 — 직책을 바꾸면 초기화 권한 표시도 갱신 */
     renderEventPanel();
     renderPolPanel();
+    try { if (PAGE === 'admin-loc') renderLoc(); } catch (eLoc) { }   /* r216 — 직책을 바꾸면 공문 [📍 위치 수정] 버튼도 바로 갱신 */
     /* r139 — 직책을 바꾸면 시안 심사 목록이 통째로 비어 버리던 문제(옛 상태값 '심사중'으로 거르고 있었음).
        실제 상태값은 '시안심사중' 이고, 페이지 첫 렌더와 같은 이번 회차 기준으로 다시 그린다. */
     try { renderReview((db.apps || []).filter(function (a) { return a.status === '시안심사중' && a.round === ROUND.id; })); } catch (e) { }
@@ -6433,7 +6434,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r215';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r216';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13310,7 +13311,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r215" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r216" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
@@ -22680,7 +22681,9 @@
        ("날짜도 게시대동단 옆으로 옮겨줘" — 게시장소 바로 뒤에 굵은 게시기간 날짜 · 엑셀 원본과 같은 흐름) */
     /* r178 — 입고완료된 건의 각 자리(행)마다 「⚠️ 미입고」 토글 버튼 · 미입고 표시된 자리는 행 경고 배경(tr.loc-row-missing) + 「⚠️ 미입고(부족)」 배지 */
     /* r207 — 설치코스 표만 세로 스크롤(.loc-table-wrap · 헤더 sticky 고정) — 다른 페이지의 .table-wrap 은 그대로 */
-    var table = '<div class="table-wrap loc-table-wrap"><table class="loc-table' + (ui.locAddrOpen ? '' : ' addr-off') + '"><thead><tr>' +
+    /* r216 — 공문 건(협회직원·마스터 · 게시종료 전)만 마지막 칸에 [📍 위치 수정] 버튼 — 그만큼 칸을 넓힌다(인쇄에서는 숨김) */
+    var offEditOn = isOfficialApp(a) && assigned && a.status !== '게시종료' && canEditOfficialSlot();
+    var table = '<div class="table-wrap loc-table-wrap"><table class="loc-table' + (ui.locAddrOpen ? '' : ' addr-off') + (offEditOn ? ' off-edit-on' : '') + '"><thead><tr>' +
       '<th style="width:44px">순번</th><th style="width:52px">설치요일</th><th class="loc-place-th">게시장소</th>' +
       '<th class="loc-date-th" style="width:150px">게시기간</th><th class="loc-addr">게시주소 · 위치설명</th><th class="loc-deliver-th" style="width:258px">입고확인 · 접기</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (r, i) {
@@ -22715,7 +22718,7 @@
           '<td class="mono loc-date" title="' + esc(r.periodFull + ' (' + wd(r.start) + '~' + wd(r.end) + ')' + (r.explicitPeriod ? ' · 공문 기간' : '')) + '"><b>' + esc(r.period) + '</b></td>' +
           '<td class="loc-addr"><span class="loc-addr-dong">' + esc(locDongTxt(r)) + '</span><b>' + esc(r.addr || '—') + '</b>' +
             '<em>' + esc(r.desc || '') + '</em></td>' +
-          '<td class="loc-deliver-td" style="text-align:center"><span class="loc-dlv-wrap">' + dlvTd + ' ' + locFoldBtnHTML(a) + '</span></td></tr>';
+          '<td class="loc-deliver-td" style="text-align:center"><span class="loc-dlv-wrap">' + dlvTd + ' ' + locFoldBtnHTML(a) + (offEditOn ? locOffEditSlotHTML(a, r) : '') + '</span></td></tr>';
       }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">배정·신청 게시대가 없습니다.</td></tr>') +
       '</tbody></table></div>';
     var days = ['월', '화', '수'].map(function (d) {
@@ -22880,6 +22883,330 @@
     toast(a.company + ' — ' + (next ? '📦 회수 요청으로 표시했습니다. 작업지시서 회수 칸에 강조됩니다.' : '📦 회수 요청 표시를 해제했습니다.'));
     return next;
   }
+  /* ══════════════════════════════════════════════════════════════════════════
+     r216 (2027-01-02 김재봉 님 지시 #70237 · #70254 · #70272) —
+     공문(official) 전용 「📍 위치 수정」.
+       · 대상: isOfficialApp(a) === true 인 공문 건만. 일반 건은 추첨 공정성 보호를 위해 완전 잠금
+         (버튼 미노출 + applyOfficialSlotEdit() 내부에서도 즉시 거부).
+       · 권한: 협회직원(proxy_staff · 옛 staff/field/office) + 마스터(super)만.
+         비회원(게스트)은 화면 기본값(ui.adminRole='super')에 기대어 통과하지 못한다(canEditOfficialSlot).
+       · 버튼: admin-loc 설치코스 표 공문 행 마지막 칸 [📍 위치 수정] (.loc-offedit-btn · 인쇄 시 숨김)
+       · 모달: 현재 자리·이어 게시 주의·자동 반영 안내 + 현재 주차의 빈 자리만(요일·구분·한글 IME 검색)
+       · 저장: assignedPlaces[idx] 의 pid·slot 만 교체 → audit('공문위치수정') → save() → renderLoc()
+         → 게시 지정서·작업지시서·시청 신고 표지는 assignedPlaces 를 그대로 읽어 자동 반영
+       · 저장 직후 [복사용 변경 안내 문구] 모달(복사 버튼 + 선택 가능한 textarea)
+     ══════════════════════════════════════════════════════════════════════════ */
+  var OFF_SLOT_ACTIVE = ['입고대기', '입고완료', '게시중', '잔여석확정'];
+  function officialSlotRoleKey(rk) { return String(rk == null ? '' : rk).split(':')[0]; }
+  function officialSlotStaffKey(rk) {
+    var s = officialSlotRoleKey(rk);
+    if (s === 'super') return true;                 /* 마스터 */
+    if (isProxyStaffKey(s)) return true;            /* 협회직원(proxy_staff·staff·field·proxy_office·proxy_field) */
+    return /^(proxy[_-])?(staff|office|field)$/i.test(s);   /* 옛 직원 roleKey 호환 */
+  }
+  /* 비회원이 시연용 직책 전환·직책 로그인으로 직책을 명시적으로 고른 적이 있는가 */
+  function officialSlotExplicitRole() {
+    try {
+      if (localStorage.getItem(DEMO_ROLE_ON_KEY) === '1') return true;
+      if (localStorage.getItem(OFFICER_KEY)) return true;
+    } catch (e) { }
+    return false;
+  }
+  /* r216 — 공문 위치 수정 권한: 협회직원 + 마스터만 (일반 회원·비회원·심사위원 불가)
+     · 로그인한 회원이 있으면 그 계정의 권한(roleFromMember: 협회직원 proxy_staff · 마스터 super · 심사팀 team:…)으로만 판단한다
+       → 일반 회원(assoc·agency·direct)·심사위원은 시연용 직책을 마스터로 바꿔도 통과하지 못한다.
+     · 비회원이면, 시연용 직책 전환·직책 로그인으로 직책을 명시적으로 고른 경우(OFFICER_KEY · DEMO_ROLE_ON_KEY)만 통과한다
+       → 새 브라우저의 기본값(ui.adminRole='super')에 기대어 게스트가 통과하지 못한다. */
+  function canEditOfficialSlot() {
+    var m = currentMember();
+    if (m) return officialSlotStaffKey(roleFromMember(m));
+    if (!officialSlotExplicitRole()) return false;
+    return officialSlotStaffKey(currentAccessRole());
+  }
+  function officialSlotEditorName() {
+    var d = accessDisplay() || {};
+    var lb = String(d.label || accessRoleLabel() || '');
+    var nm = String(d.name || '');
+    if (!nm || nm === '마스터' || nm === '미임명' || nm === lb) return lb;
+    return lb + ' ' + nm;
+  }
+  function officialSlotWeek() { return weekStartOf(locWeekStart()); }
+  /* 현재 주차의 활성 접수 건 — 점유된 자리 집계 대상 */
+  function officialSlotActiveApps(wk) {
+    wk = weekStartOf(wk || officialSlotWeek());
+    return db.apps.filter(function (b) {
+      if (!b || OFF_SLOT_ACTIVE.indexOf(b.status) < 0) return false;
+      var w = b.start || b.postStart || (/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/.test(String(b.week || '')) ? b.week : '');
+      return !!w && weekStartOf(w) === wk;
+    });
+  }
+  /* 점유된 (pid:slot) 집합 — 자기 자신의 현재 자리(exemptKey)만 제외 */
+  function officialSlotOccupied(wk, selfAppId, exemptKey) {
+    var out = {};
+    officialSlotActiveApps(wk).forEach(function (b) {
+      awardedPlacesOf(b).forEach(function (pl) {
+        if (!pl || !pl.pid) return;
+        var s = String(pl.slot || '');
+        var k = pl.pid + ':' + s;
+        if (selfAppId && b.id === selfAppId && k === exemptKey) return;
+        out[k] = b.id;
+        if (!s) out[pl.pid + ':*'] = b.id;
+      });
+    });
+    return out;
+  }
+  function officialSlotPlaceTxt(pid, slot, spaced) {
+    var p = boardById(pid);
+    var code = String(slot == null ? '' : slot);
+    if (!p) return String(pid || '') + (code ? ' ' + code : '');
+    var nm = locGroupName(p.name);
+    var day = p.day ? (spaced ? ' (' + p.day + ')' : '(' + p.day + ')') : '';
+    return nm + (code ? ' ' + code : '') + day;
+  }
+  /* 이어 게시 연결 — 직전 주차(locContinueKeysOf) 또는 다음 주차 같은 (업체·내용·pid·slot) */
+  function officialSlotInfoOf(a) {
+    var wk = officialSlotWeek();
+    var nextApps = officialSlotActiveApps(addDays(wk, 7)).filter(function (b) {
+      return b.id !== a.id && String(b.company || '') === String(a.company || '') && String(b.text || '') === String(a.text || '');
+    });
+    return { wk: wk, prevKeys: locContinueKeysOf(a, wk), nextApps: nextApps };
+  }
+  function officialSlotLinked(a, pid, slot, info) {
+    info = info || officialSlotInfoOf(a);
+    var key = pid + ':' + String(slot == null ? '' : slot);
+    var prev = !!info.prevKeys[key];
+    var next = false;
+    info.nextApps.forEach(function (b) {
+      if (next) return;
+      awardedPlacesOf(b).forEach(function (pl) {
+        if (!pl || pl.pid !== pid) return;
+        var s = String(pl.slot || '');
+        if (!s || !slot || s === String(slot)) next = true;
+      });
+    });
+    return { prev: prev, next: next, any: prev || next };
+  }
+  function officialSlotAssignedIdx(a, pid, slot) {
+    var ap = (a && Array.isArray(a.assignedPlaces)) ? a.assignedPlaces : [];
+    for (var i = 0; i < ap.length; i++) {
+      if (ap[i] && ap[i].pid === pid && String(ap[i].slot || '') === String(slot == null ? '' : slot)) return i;
+    }
+    return -1;
+  }
+  function officialSlotEditBtnHTML(a, r, idx) {
+    if (!a || !r || idx < 0) return '';
+    if (!isOfficialApp(a) || a.status === '게시종료' || !canEditOfficialSlot()) return '';
+    var slotKey = locSlotKeyOf(r);
+    return '<button class="btn xs loc-offedit-btn" type="button" data-offlocedit="' + esc(a.id + '|' + slotKey + '|' + idx) + '" title="' +
+      esc(locPlaceTxt(r) + ' — 공문 전용 위치 수정 (협회직원·마스터)') + '">📍 위치 수정</button>';
+  }
+  function locOffEditSlotHTML(a, r) {
+    var idx = officialSlotAssignedIdx(a, r.pid, r.slot);
+    return idx >= 0 ? (' ' + officialSlotEditBtnHTML(a, r, idx)) : '';
+  }
+  /* 현재 주차(wk)에 비어 있는 후보 자리 — 점유되지 않았고 고장·설치불가가 아닌 (pid, slot) */
+  function officialSlotCandidates(a, idx, wk) {
+    wk = weekStartOf(wk || officialSlotWeek());
+    var ap = (a && Array.isArray(a.assignedPlaces)) ? a.assignedPlaces : [];
+    idx = Number(idx) || 0;
+    var cur = ap[idx] || {};
+    var curPid = String(cur.pid || ''), curSlot = String(cur.slot || '');
+    var occ = officialSlotOccupied(wk, a && a.id, curPid + ':' + curSlot);
+    var selfPids = {};
+    ap.forEach(function (pl) { if (pl && pl.pid) selfPids[pl.pid] = 1; });
+    var out = [];
+    allBoardList().forEach(function (p) {
+      if (!p || !p.id) return;
+      if (boardKindOf(p) === 'political') return;        /* 정치행정 전용 게시대 — 공문 대상 아님 */
+      if (p.broken) return;                              /* 고장 게시대 */
+      var nm = locGroupName(p.name);
+      var low = isLowBoard(p);
+      slotCodeListOf(p).forEach(function (code) {
+        if (p.id === curPid && String(code) === curSlot) return;                 /* 현재 자리 */
+        if (occ[p.id + ':' + code] || occ[p.id + ':*']) return;                   /* 다른 현수막이 쓰는 자리 */
+        if (!slotValid(p, code)) return;
+        if (slotIsBlocked(p, code)) return;                                      /* 고장·설치불가·기타 차단 */
+        out.push({ pid: p.id, slot: String(code), name: nm, dong: String(p.dong || ''), day: p.day || '월', low: low,
+          kind: low ? 'L' : 'P', addr: String(p.addr || ''), desc: String(p.desc || ''), code: String(p.code || ''),
+          slotTxt: slotName(p, code), same: !!selfPids[p.id] });
+      });
+    });
+    out.forEach(function (c, i) { c.ord = i; });
+    out.sort(function (x, y) { return (locDayOrder(x.day) - locDayOrder(y.day)) || (x.ord - y.ord); });
+    return out;
+  }
+  function officialSlotCompact(s) { return String(s == null ? '' : s).toLowerCase().split(' ').join(''); }
+  function officialSlotFiltered(a, idx) {
+    var st = ui.offLocEdit || {};
+    var q = officialSlotCompact(st.q || '');
+    return officialSlotCandidates(a, idx).filter(function (c) {
+      if (st.day && c.day !== st.day) return false;
+      if (st.kind && c.kind !== st.kind) return false;
+      if (q) {
+        var hay = officialSlotCompact(c.name + ' ' + c.slot + ' ' + c.slotTxt + ' ' + c.dong + ' ' + c.addr + ' ' + c.desc + ' ' + c.code);
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function offLocCandHTML(c, selected) {
+    var dcls = c.day === '화' ? 'tue' : (c.day === '수' ? 'wed' : 'mon');
+    var place = c.name + ' ' + c.slot;
+    return '<button type="button" class="offloc-cand' + (selected ? ' sel' : '') + '" data-offslotpick="' + esc(c.pid + '|' + c.slot) + '" aria-pressed="' + (selected ? 'true' : 'false') + '" title="' +
+      esc(place + ' (' + c.slotTxt + ') · ' + c.addr) + '">' +
+      '<span class="oc-day d-' + dcls + '">' + esc(c.day) + '</span>' +
+      '<span class="oc-main"><span class="oc-name">' + esc(place) + '</span><span class="oc-sub">' + esc(c.slotTxt + (c.dong ? ' · ' + c.dong : '')) + '</span></span>' +
+      '<span class="oc-tags">' + (c.low ? '<span class="oc-tag low">저단</span>' : '') + (c.same ? '<span class="oc-tag same">⚠️ 동일 게시대</span>' : '') + '</span></button>';
+  }
+  function renderOffLocCands() {
+    var st = ui.offLocEdit;
+    if (!st || !$('#offLocCands')) return;
+    var a = findApp(st.appId);
+    if (!a) return;
+    var all = officialSlotCandidates(a, st.idx);
+    var list = officialSlotFiltered(a, st.idx);
+    var sel = ui.offLocSel;
+    if ($('#offLocCandSum')) $('#offLocCandSum').textContent = '빈 자리 ' + list.length + '곳' +
+      (list.length !== all.length ? ' (전체 빈 자리 ' + all.length + '곳)' : '') + ' — ' + officialSlotWeek() + ' 주차에 비어 있는 자리만 보입니다.';
+    $('#offLocCands').innerHTML = list.length ? list.map(function (c) {
+      return offLocCandHTML(c, !!(sel && sel.pid === c.pid && sel.slot === c.slot));
+    }).join('') : '<div class="empty offloc-empty">조건에 맞는 빈 자리가 없습니다.</div>';
+    var cur = (a.assignedPlaces || [])[st.idx] || {};
+    var curTxt = officialSlotPlaceTxt(cur.pid, cur.slot, false);
+    var bar = $('#offLocSelBar');
+    if (bar) {
+      bar.innerHTML = sel
+        ? '<span class="from">변경 전: ' + esc(curTxt) + '</span><span class="arrow">→</span><span class="to" id="offLocSelTxt">' + esc(officialSlotPlaceTxt(sel.pid, sel.slot, false)) + '</span>'
+        : '<span class="from">아래 빈 자리 하나를 골라 주세요. · 변경 전: ' + esc(curTxt) + '</span>';
+    }
+    var btn = $('#btnOffLocApply');
+    if (btn) btn.disabled = !sel;
+  }
+  function officialSlotEditModalHTML(a, idx, info) {
+    var ap = a.assignedPlaces || [];
+    var cur = ap[idx] || {};
+    var pid = String(cur.pid || ''), slot = String(cur.slot || '');
+    var link = officialSlotLinked(a, pid, slot, info);
+    var wk = info.wk;
+    var phDone = hasPhotoForSlot(wk, pid, slot);
+    var st = ui.offLocEdit || {};
+    function chip(x, attr, curVal) {
+      var on = (curVal || '') === x[0];
+      return '<button type="button" class="chip offloc-chip' + (on ? ' active' : '') + '" ' + attr + '="' + esc(x[0]) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(x[1]) + '</button>';
+    }
+    var dayChips = [['', '전체'], ['월', '월'], ['화', '화'], ['수', '수']].map(function (x) { return chip(x, 'data-offlocday', st.day); }).join('');
+    var kindChips = [['', '전체'], ['P', '일반 P'], ['L', '저단 L']].map(function (x) { return chip(x, 'data-offlockind', st.kind); }).join('');
+    return '<div id="offLocEditBody">' +
+      '<div class="offloc-info">' +
+        '<div class="oi-wide"><span class="oi-k">업체 · 공문명</span><span class="oi-v">' + esc(a.company || '') + ' · ' + esc(a.text || '') + '</span></div>' +
+        '<div><span class="oi-k">현재 주차</span><span class="oi-v">' + esc(wk) + '</span></div>' +
+        '<div><span class="oi-k">현재 자리</span><span class="oi-v" id="offLocCurPlace">' + esc(officialSlotPlaceTxt(pid, slot, true)) + '</span></div>' +
+      '</div>' +
+      (link.any ? '<div class="callout warn offloc-link-warn" id="offLocLinkWarn" role="alert">' + IC.alert +
+        '<div>⚠️ 이어 게시 연결 자리입니다. 이번 주차 자리만 변경되며 이전·다음 주 기록은 바뀌지 않습니다.' +
+        '<br><span class="sm">' + (link.prev ? '직전 주차(' + esc(addDays(wk, -7)) + ') 같은 자리에 같은 현수막이 있어 이어 게시로 판정되었습니다. ' : '') +
+        (link.next ? '다음 주차(' + esc(addDays(wk, 7)) + ')에도 같은 자리로 이어 게시가 예정되어 있습니다.' : '') + '</span></div></div>' : '') +
+      ((phDone || a.delivered || a.locPrep) ? '<div class="callout info offloc-reflect" id="offLocReflect">' + IC.info +
+        '<div>ℹ️ 작업지시서·게시 지정서·시청 신고 표지에 자동 반영됩니다.</div></div>' : '') +
+      '<div class="offloc-filters">' +
+        '<div class="offloc-chips" id="offLocDayChips" role="group" aria-label="요일 필터">' + dayChips + '</div>' +
+        '<div class="offloc-chips" id="offLocKindChips" role="group" aria-label="구분 필터">' + kindChips + '</div>' +
+        '<input class="input sm offloc-search" id="offSlotSearch" type="search" inputmode="search" autocomplete="off" placeholder="게시대명·동·주소 검색 (한글)" aria-label="빈 자리 게시대 검색" value="' + esc(st.q || '') + '">' +
+      '</div>' +
+      '<div class="offloc-sum" id="offLocCandSum"></div>' +
+      '<div class="offloc-cands" id="offLocCands" role="listbox" aria-label="빈 자리 목록"></div>' +
+      '<div class="offloc-selbar" id="offLocSelBar"></div>' +
+    '</div>';
+  }
+  function openOfficialSlotEditModal(appId, idx) {
+    var a = findApp(appId);
+    idx = Number(idx) || 0;
+    if (!a) return false;
+    if (!isOfficialApp(a)) { toast('일반 접수 건은 추첨 공정성 보호를 위해 위치를 수정할 수 없습니다 — 공문 건만 가능합니다.', true); return false; }
+    if (!canEditOfficialSlot()) { toast('권한 필요 — 공문 위치 수정은 협회직원·마스터만 할 수 있습니다. 현재: ' + accessRoleLabel(), true); return false; }
+    if (a.status === '게시종료') { toast('게시종료된 건은 위치를 수정할 수 없습니다.', true); return false; }
+    var ap = Array.isArray(a.assignedPlaces) ? a.assignedPlaces : [];
+    if (!ap.length || !ap[idx] || !ap[idx].pid) { toast('배정된 자리가 없어 위치를 수정할 수 없습니다.', true); return false; }
+    var info = officialSlotInfoOf(a);
+    ui.offLocEdit = { appId: a.id, idx: idx, day: '', kind: '', q: '' };
+    ui.offLocSel = null;
+    openModal({
+      wide: true,
+      title: '📍 공문 위치 수정 — ' + (a.company || ''),
+      sub: a.id + ' · ' + (a.text || '') + ' · ' + info.wk + ' 주차',
+      body: officialSlotEditModalHTML(a, idx, info),
+      foot: '<button class="btn ghost" data-close type="button">취소</button>' +
+        '<button class="btn primary" id="btnOffLocApply" data-offlocapply="1" type="button" disabled>이 자리로 변경</button>',
+      after: function () { renderOffLocCands(); }
+    });
+    return true;
+  }
+  function officialSlotEditNoticeText(o) {
+    return '[공문 위치 변경 안내]\n' +
+      '· 주차: ' + o.wk + '\n' +
+      '· 업체/공문: ' + o.company + ' · ' + o.text + '\n' +
+      '· 변경: ' + o.oldTxt + ' → ' + o.newTxt + '\n' +
+      '· 반영: 홈페이지 게시위치·지정서·작업지시서·신고표지 자동 반영';
+  }
+  function showOfficialSlotEditNotice(o) {
+    var txt = officialSlotEditNoticeText(o);
+    openModal({
+      title: '📋 공문 위치 변경 안내 문구',
+      sub: '복사해서 사무실·현장에 공유하세요.',
+      body: '<div class="callout ok">' + IC.check + '<div><b>위치를 변경했습니다.</b> ' + esc(o.oldTxt) + ' → ' + esc(o.newTxt) +
+        ' — 게시 지정서·작업지시서·시청 신고 표지에 자동 반영됩니다.</div></div>' +
+        '<textarea id="offLocNoticeText" class="offloc-notice-ta" readonly rows="6" aria-label="복사용 변경 안내 문구">' + esc(txt) + '</textarea>',
+      foot: '<button class="btn ghost" data-close type="button">닫기</button>' +
+        '<button class="btn primary" id="btnOffLocNoticeCopy" data-offlocnoticecopy="1" type="button">📋 복사</button>'
+    });
+    return txt;
+  }
+  /* r216 — 공문 자리(위치) 저장: assignedPlaces[idx] 의 pid·slot 만 교체.
+     일반 건(!isOfficialApp)·권한 없음·게시종료·점유 충돌이면 false (무변경). */
+  function applyOfficialSlotEdit(appId, idx, newPid, newSlot) {
+    var a = findApp(appId);
+    if (!a) return false;
+    if (!isOfficialApp(a)) { toast('일반 접수 건은 추첨 공정성 보호를 위해 위치를 수정할 수 없습니다 — 공문 건만 가능합니다.', true); return false; }
+    if (!canEditOfficialSlot()) { toast('권한 필요 — 공문 위치 수정은 협회직원·마스터만 할 수 있습니다. 현재: ' + accessRoleLabel(), true); return false; }
+    if (a.status === '게시종료') { toast('게시종료된 건은 위치를 수정할 수 없습니다.', true); return false; }
+    var ap = Array.isArray(a.assignedPlaces) ? a.assignedPlaces : null;
+    idx = Number(idx) || 0;
+    if (!ap || !ap[idx] || !ap[idx].pid) { toast('수정할 배정 자리를 찾지 못했습니다.', true); return false; }
+    var p = boardById(newPid);
+    newSlot = String(newSlot == null ? '' : newSlot);
+    if (!p || boardKindOf(p) === 'political') { toast('선택한 게시대를 찾지 못했습니다.', true); return false; }
+    if (!slotValid(p, newSlot)) { toast('선택한 게시대에 없는 단수입니다.', true); return false; }
+    if (slotIsBlocked(p, newSlot)) { toast('고장·설치불가 단수는 선택할 수 없습니다.', true); return false; }
+    var wkLoc = officialSlotWeek();
+    var oldPid = String(ap[idx].pid), oldSlot = String(ap[idx].slot || '');
+    if (oldPid === String(newPid) && oldSlot === newSlot) { toast('지금과 같은 자리입니다 — 다른 빈 자리를 골라 주세요.', true); return false; }
+    /* 저장 직전 이중 점검 — 그 주차에 다른 현수막이 쓰는 자리면 차단 */
+    var occ = officialSlotOccupied(wkLoc, a.id, oldPid + ':' + oldSlot);
+    if (occ[newPid + ':' + newSlot] || occ[newPid + ':*']) {
+      toast('이미 다른 현수막이 쓰는 자리입니다 — 다른 빈 자리를 골라 주세요.', true);
+      return false;
+    }
+    var oldKey = oldPid + ':' + oldSlot, newKey = String(newPid) + ':' + newSlot;
+    ap[idx].pid = String(newPid);
+    ap[idx].slot = newSlot;
+    if (Array.isArray(a.missingSlots) && a.missingSlots.indexOf(oldKey) >= 0) {
+      var ms = a.missingSlots.map(function (k) { return k === oldKey ? newKey : k; });
+      a.missingSlots = ms.filter(function (k, i) { return ms.indexOf(k) === i; });
+    }
+    var oldTxt = officialSlotPlaceTxt(oldPid, oldSlot, false);
+    var newTxt = officialSlotPlaceTxt(newPid, newSlot, false);
+    audit('공문위치수정', a.id + ' ' + (a.company || '') + ' · ' + (a.text || '') + ' · ' + wkLoc + ' · ' + oldTxt + ' → ' + newTxt + ' · ' + officialSlotEditorName());
+    save();
+    try { renderLoc(); } catch (e) { }
+    try { renderAdmin(); } catch (e2) { }
+    try { if (PAGE === 'admin-docs') renderWorkOrder(); } catch (e3) { }
+    try { if (PAGE === 'admin-desig') renderDesigBatch(); } catch (e4) { }
+    try { if (PAGE === 'admin-report') renderReportPanel(); } catch (e5) { }
+    toast((a.company || '') + ' — 공문 자리를 ' + oldTxt + ' → ' + newTxt + ' 로 변경했습니다.');
+    showOfficialSlotEditNotice({ appId: a.id, wk: wkLoc, company: a.company || '', text: a.text || '', oldTxt: oldTxt, newTxt: newTxt });
+    return true;
+  }
+
   /* 인쇄(A4 세로) — 게시위치 설치코스만 종이로 */
   function printLoc(id) {
     if (id) ui.locSel = id;
@@ -28077,7 +28404,7 @@
       e.preventDefault();
       return;
     }
-    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locfold],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-loccondstep],[data-loccondreset],[data-locprep],[data-locreturn],[data-locprint],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
+    var el = (t && t.closest) ? t.closest('[data-aikeybtn],[data-airetry],[data-boardmap],[data-boardroad],[data-boardsplit],[data-schedpage],[data-randexcl],[data-offslotmodal],[data-login-open],[data-auth-tab],[data-login-preset],[data-logout],[data-slotpick],[data-slotmodal],[data-slotjump],[data-evvote],[data-evraj],[data-evrejdo],[data-evproxy],[data-revproxy],[data-evsave],[data-desig],[data-offday],[data-offpick],[data-offnext],[data-offprev],[data-offstep],[data-offmode],[data-mbdel],[data-offapprove],[data-offcancel],[data-offreject],[data-offperiod],[data-offrejdo],[data-offrejfb],[data-offsetperiod],[data-offfbgo],[data-theme],[data-wosplitn],[data-woftoggle],[data-wodone],[data-woday],[data-ptheme],[data-fctheme],[data-themeedit],[data-themedel],[data-rank],[data-broken],[data-slotflag],[data-sfbatch],[data-slotadmin],[data-delplace],[data-renameplace],[data-kindfilter],[data-brokenfilter],[data-qty-step],[data-qty-set],[data-unpaid],[data-precancel],[data-selfcancel],[data-forcecancel],[data-shortagefill],[data-shortagecancel],[data-penrelease],[data-close],[data-tab],[data-day],[data-pday],[data-dong],[data-pick],[data-detail],[data-apply],[data-book],[data-unpick],[data-receipt],[data-goto],[data-smssend],[data-smsauto],[data-smsverify],[data-guestlogin],[data-guestsignup],[data-guestcontinue],[data-draftclear],[data-guestnotice],[data-mpverify],[data-rolelogin],[data-mptoggle],[data-mppastclear],[data-polrange-add],[data-polrange-week],[data-polrange-del],#btnDrawPrint,#btnDrawResultPrint,#btnPermSave,#btnPermReset,#btnRoleQuotaSave,#btnRoleQuotaReset,[data-ma-filter],[data-ma-team],[data-ma-appoint],[data-ma-unappoint],[data-ma-appointer],[data-openapproval],[data-repedit],[data-repeatoff],[data-mppick],[data-mpback],[data-dupscan],[data-officeradd],[data-mbapprove],[data-mbreject],[data-officerapprove],[data-officerreject],[data-officerrevoke],[data-officerremove],[data-adminsub],[data-gsubtab],[data-spage],[data-sall],[data-ppage],[data-pall],[data-calprev],[data-calnext],[data-caltoday],[data-calweek] ,[data-weekapply],[data-sulicsample],#btnSuLicSample,#btnTop,#btnWeekCal,#btnWeekCalClose,#btnDesigBatchAllPrint,#btnDesigBatchSelPrint,#desigBatchAll,#btnReportShow,#btnReportPrint2,#btnPhotoPick,#btnPhotoSample,[data-pffilter],[data-pffolder],[data-pfpick],#btnOffFilePick,#btnViewToggle,#btnViewAuto,[data-offsample],[data-offzoom],[data-photodel],[data-photoview],[data-photodl],[data-photoproof],[data-locpick],[data-locdeliver],[data-locmissing],[data-locfold],[data-locmissfilter],[data-locaddr],[data-locaddrrow],[data-locday],[data-locapprev],[data-locrowrev],[data-locworkmode],[data-loccondstep],[data-loccondreset],[data-locprep],[data-locreturn],[data-locprint],[data-offlocedit],[data-offlocday],[data-offlockind],[data-offslotpick],[data-offlocapply],[data-offlocnoticecopy],[data-licopen],[data-zoom],[data-zoomapprove],[data-zoomreject],[data-approve],[data-reject],[data-payconfirm],[data-payundo],[data-deliverconfirm],[data-poststart],[data-fcday],[data-fctime],[data-fclistday],[data-fccover],[data-fcmode],[data-fcpick],[data-fccard],[data-fcslotmodal],[data-fcunpick],[data-fcqty-step],[data-fcqty-set],[data-livebook],[data-autodraw],[data-sfother],[data-assocsave],[data-gradesave],[data-gradedelete],[data-sort],[data-psort],[data-polapprove],[data-polphone],[data-offphone],[data-polreject],[data-polrejdo],[data-polpick],[data-polreg],#btnPhoneProxyConfirm,[data-caltoggle],[data-woweek],[data-desigweek],[data-byeoljiweek],[data-offlow],[data-offview],[data-offfoldall],[data-permrole],[data-demodow],[data-thuholy],[data-democal],[data-democalnav],[data-democalday],[data-fcweek],[data-drawsort],[data-paysort],[data-dlvsort],[data-offrec],[data-foldopen],[data-prevapps],[data-prevpick],[data-mpstatus],[data-drawmore],[data-drawstat],[data-drawkind],[data-offnearok],[data-auth-forgot],[data-pwreset],[data-pwresetreq],[data-pwreqdrop],[data-pwchange],[data-mpemailsave]') : null;
     if (!el) return;
     if (el.hasAttribute('data-aikeybtn')) { e.stopPropagation(); e.preventDefault(); openAiVisionKeyModal(el.getAttribute('data-aikeybtn') || 'apply'); return; }
     if (el.hasAttribute('data-airetry')) {
@@ -28731,6 +29058,46 @@
     }
     if (el.hasAttribute('data-locreturn')) { toggleReturnRequested(el.getAttribute('data-locreturn')); return; }
     if (el.hasAttribute('data-locprint')) { printLoc(el.getAttribute('data-locprint')); return; }
+    /* r216 — 공문 전용 위치 수정: 버튼(공문 행) · 요일/구분 필터 · 빈 자리 선택 · 적용 · 안내문구 복사 */
+    if (el.hasAttribute('data-offlocedit')) {
+      var ole = String(el.getAttribute('data-offlocedit') || '').split('|');
+      if (ole.length >= 3) openOfficialSlotEditModal(ole[0], Number(ole[2]));
+      return;
+    }
+    if (el.hasAttribute('data-offlocday')) {
+      if (ui.offLocEdit) ui.offLocEdit.day = el.getAttribute('data-offlocday') || '';
+      $$('#offLocDayChips .chip').forEach(function (c2) { var on = c2 === el; c2.classList.toggle('active', on); c2.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      renderOffLocCands();
+      return;
+    }
+    if (el.hasAttribute('data-offlockind')) {
+      if (ui.offLocEdit) ui.offLocEdit.kind = el.getAttribute('data-offlockind') || '';
+      $$('#offLocKindChips .chip').forEach(function (c3) { var on = c3 === el; c3.classList.toggle('active', on); c3.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      renderOffLocCands();
+      return;
+    }
+    if (el.hasAttribute('data-offslotpick')) {
+      var ops = String(el.getAttribute('data-offslotpick') || '').split('|');
+      if (ops.length >= 2 && ui.offLocEdit) { ui.offLocSel = { pid: ops[0], slot: ops[1] }; renderOffLocCands(); }
+      return;
+    }
+    if (el.hasAttribute('data-offlocapply')) {
+      var ola = ui.offLocEdit;
+      if (!ola) return;
+      if (!ui.offLocSel) { toast('아래 빈 자리 하나를 골라 주세요.', true); return; }
+      applyOfficialSlotEdit(ola.appId, ola.idx, ui.offLocSel.pid, ui.offLocSel.slot);
+      return;
+    }
+    if (el.hasAttribute('data-offlocnoticecopy')) {
+      var nta = $('#offLocNoticeText');
+      var ntxt = nta ? String(nta.value || '') : '';
+      copyToClipboard(ntxt, function (ok) {
+        if (ok) { toast('변경 안내 문구를 복사했습니다.'); return; }
+        toast('복사가 막혔습니다 — 아래 칸의 글을 길게 눌러 직접 복사해 주세요.', true);
+        if (nta) { try { nta.focus(); nta.select(); } catch (e4) { } }
+      });
+      return;
+    }
     if (el.hasAttribute('data-licopen')) {
       var lo = findApp(el.getAttribute('data-licopen'));
       if (lo) {
@@ -28906,6 +29273,8 @@
     koSearchBind('maSearch', function (el) { ui.maSearch = el.value; renderMemberAppointPanel({ rowsOnly: true }); });
     koSearchBind('pwAdminSearch', function (el) { ui.pwq = String(el.value || ''); renderAdminPwPanel({ rowsOnly: true }); });
     koSearchBind('mpSearch', function (el) { ui.mpq = el.value; applyMypageSearch(); });
+    /* r216 — 공문 위치 수정 모달 빈 자리 검색 (한글 조합 IME 안전 · compositionend 뒤 1회 적용) */
+    koSearchBind('offSlotSearch', function (el) { if (ui.offLocEdit) { ui.offLocEdit.q = String(el.value || ''); renderOffLocCands(); } });
     if ($('#gradeFilter')) onEl('#gradeFilter', 'change', function () { renderMemberGradesPanel(); });
     /* 5인 투표 내역 팝업 — 마우스 호버(PC)와 탭(모바일) 모두 (2026-11-23 김재봉 님 지시) */
     document.addEventListener('mouseover', function (e) {
@@ -30950,6 +31319,52 @@
     locFolded: function (id) { var a = findApp(id); return a ? locFoldedOf(a) : false; },
     locFoldState: function (id) { var a = findApp(id); return a ? { folded: !!a.folded, foldedAt: a.foldedAt || null, locPrep: !!a.locPrep, locPrepAt: a.locPrepAt || null, foldedOf: locFoldedOf(a) } : null; },
     locPrint: function (id) { return printLoc(id); },
+    /* r216 — 공문(official) 전용 위치 수정 검증용 훅 */
+    canEditOfficialSlot: function () { return canEditOfficialSlot(); },
+    offLocRoleInfo: function () { return { role: currentAccessRole(), label: accessRoleLabel(), editor: officialSlotEditorName(), can: canEditOfficialSlot(), demo: demoRoleOn(), member: currentMember() ? currentMember().id : null, pri: !!ui.roleLoginPriority }; },
+    offLocOpen: function (appId, idx) { return openOfficialSlotEditModal(appId, Number(idx) || 0); },
+    offLocApply: function (appId, idx, pid, slot) { return applyOfficialSlotEdit(appId, idx, pid, slot); },
+    offLocOccupied: function (wk) { return Object.keys(officialSlotOccupied(wk || officialSlotWeek(), '', '')).sort(); },
+    offLocUniverse: function () {
+      var out = [];
+      allBoardList().forEach(function (p) {
+        if (!p || !p.id || boardKindOf(p) === 'political' || p.broken) return;
+        slotCodeListOf(p).forEach(function (code) { if (!slotIsBlocked(p, code)) out.push(p.id + ':' + code); });
+      });
+      return out.sort();
+    },
+    offLocCandidates: function (appId, idx) {
+      var a = findApp(appId); if (!a) return [];
+      return officialSlotCandidates(a, Number(idx) || 0).map(function (c) { return { pid: c.pid, slot: c.slot, name: c.name, day: c.day, low: c.low, same: c.same, slotTxt: c.slotTxt }; });
+    },
+    offLocSetFilter: function (o) {
+      if (!ui.offLocEdit) return null;
+      o = o || {};
+      if (o.day !== undefined) ui.offLocEdit.day = String(o.day || '');
+      if (o.kind !== undefined) ui.offLocEdit.kind = String(o.kind || '');
+      if (o.q !== undefined) ui.offLocEdit.q = String(o.q || '');
+      renderOffLocCands();
+      return { day: ui.offLocEdit.day, kind: ui.offLocEdit.kind, q: ui.offLocEdit.q };
+    },
+    offLocPick: function (pid, slot) { ui.offLocSel = { pid: pid, slot: slot }; renderOffLocCands(); return ui.offLocSel; },
+    offLocLinked: function (appId, pid, slot) { var a = findApp(appId); if (!a) return null; var l = officialSlotLinked(a, pid, slot); return { prev: l.prev, next: l.next, any: l.any }; },
+    offLocState: function () {
+      var st = ui.offLocEdit;
+      if (!st) return null;
+      var box = $('#offLocCands');
+      return { appId: st.appId, idx: st.idx, day: st.day, kind: st.kind, q: st.q, sel: ui.offLocSel || null,
+        open: !!($('#modal') && $('#modal').classList.contains('open')),
+        title: $('#modalTitle') ? String($('#modalTitle').textContent) : '',
+        candCount: box ? box.querySelectorAll('.offloc-cand').length : 0,
+        candSum: $('#offLocCandSum') ? String($('#offLocCandSum').textContent) : '',
+        curPlace: $('#offLocCurPlace') ? String($('#offLocCurPlace').textContent) : '',
+        warn: $('#offLocLinkWarn') ? String($('#offLocLinkWarn').textContent || '').split(String.fromCharCode(10)).join(' ').trim() : '',
+        reflect: $('#offLocReflect') ? String($('#offLocReflect').textContent || '').trim() : '',
+        applyDisabled: $('#btnOffLocApply') ? !!$('#btnOffLocApply').disabled : null,
+        selBar: $('#offLocSelBar') ? String($('#offLocSelBar').textContent || '') : '',
+        noticeTa: $('#offLocNoticeText') ? String($('#offLocNoticeText').value || '') : '',
+        modalSub: $('#modalSub') ? String($('#modalSub').textContent || '') : '' };
+    },
     locFilter: function (day, q) { ui.locDay = day || ''; ui.locq = q || ''; renderLoc(); return locApps().length; },
     locRev: function (on) { if (on !== undefined) { ui.locAppRev = !!on; ui.locRowRev = !!on; ui.locAddrRows = {}; renderLoc(); } return { app: !!ui.locAppRev, row: !!ui.locRowRev }; },
     locAppRev: function (on) { if (on !== undefined) { ui.locAppRev = !!on; ui.locAddrRows = {}; renderLoc(); } return !!ui.locAppRev; },
@@ -31103,6 +31518,12 @@
     reportRows: function (w) { return reportRowsOf(w); },
     reportSummary: function (w) { return reportSummaryOf(reportRowsOf(w)); },
     reportContSummary: function (w) { return reportContSummary(w); },   /* r212 — 신고 표지에서 빠진 이어 게시 건수·매수 */
+    /* r216 — 공문 위치 수정 자동 반영 확인용: 게시 지정서 데이터(desigData) */
+    desigSummary: function (id, opts) {
+      var d = desigData(id, opts);
+      return d ? { no: d.no, qty: d.qty, company: d.company, text: d.text, official: !!d.official,
+        rows: d.rows.map(function (r) { return { pid: r.pid, slot: r.slot, name: r.name, term: r.term }; }) } : null;
+    },
     reportCover: function (w) { return reportCoverHTML(w); },
     reportDate: function (w) { return reportDateOf(w); },
     /* 단수 차단 검증 — 한 게시대의 한 칸만 남기고 '설치불가(옛 aged)'일 때와 정상일 때 추첨 결과를 비교 */
