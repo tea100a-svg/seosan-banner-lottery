@@ -6434,7 +6434,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r218';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r219';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12702,6 +12702,8 @@
     }
     return { app: a, official: o };
   }
+  /* r219 — 시청 제출용 서식(게시 지정서·별지 제1호서식)의 대표자명: DB 원본은 그대로 두고 「외 N인」만 떼어 낸다 */
+  function cityFormRepName(raw) { return String(raw || '').replace(/\s*외\s*\d+\s*인\s*$/, '').trim(); }
   /* 게시 지정서 데이터 — 광고주·업체·수량·게시대별 7일 게시기간 */
   function desigData(id, opts) {
     var src = desigSource(id);
@@ -12726,7 +12728,13 @@
       (o.pids || []).forEach(function (pid) { push(pid, 1, officialSlotFor(o, pid)); });
     } else {
       out.no = a.id; out.status = awardedOf(a) > 0 ? '확정' : '가접수';
-      out.advertiser = advOfApp(a).name; out.company = a.company; out.phone = a.phone;
+      /* r219 (2027-01-02 김재봉 님 지시 #70447 · #70480 — "게시지정서에서 광고주가 왜 업체이름으로 뜨지?" → "대표자 이름") —
+         광고주(옥외광고사업자) 칸 = 접수대장 D열 대표자 성명(회원 owner · 「외 N인」 제거) · 업소명(업체명)은 a.company 그대로.
+         회원 매칭이 없거나 대표자명이 비면 advOfApp(a).name 으로 안전 폴백. */
+      var mDes = ((a.memberId && (db.members || []).filter(function (x) { return x.id === a.memberId; })[0]) ||
+        (db.members || []).filter(function (x) { return x.company === a.company; })[0] || {});
+      out.advertiser = cityFormRepName(mDes.owner || mDes.rep) || advOfApp(a).name;
+      out.company = a.company; out.phone = a.phone;
       out.text = a.text; out.appliedAt = a.appliedAt || ''; out.official = isOfficialApp(a);   /* r171 — 엑셀·미니앱 공문도 공문(면제) 형식 */
       var aw = awardedPlacesOf(a);
       var useAw = (skipCont && Object.keys(contKeys).length)
@@ -13301,7 +13309,7 @@
     var todayD = byeoljiReceiptISO();   /* r198 — 홈페이지 가동 전까지 오늘(한국 시간) 날짜 */
     var y = todayD.slice(0, 4), mo = todayD.slice(5, 7), da = todayD.slice(8, 10);
     /* r215 (2027-01-02 김재봉 님 지시 — "디자인신세계 문준석외 1인 은 시청양식에서는 문준석만표기") — 시청 제출용 별지에서는 대표자명 뒤 「외 N인」을 뺀다 (DB 원본 유지) */
-    var repName = String(m.owner || m.rep || advName || g.company || '').replace(/\s*외\s*\d+\s*인\s*$/, '').trim();
+    var repName = cityFormRepName(m.owner || m.rep || advName || g.company || '');
     var bizNo = m.biz || m.bizNo || (g.apps[0] && (g.apps[0].advertiserBiz || g.apps[0].bizNo)) || '316-01-00000';
     var addr = m.addr || '충남 서산시';
     var tel = m.tel || (g.apps[0] && g.apps[0].tel) || '041-665-1216';
@@ -13313,7 +13321,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r218" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r219" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
