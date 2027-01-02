@@ -2698,17 +2698,21 @@ details.special-fold > .sf-body{padding:16px 20px 20px}
 .byeolji-mode .bm-opt.on{background:#1d4ed8;color:#fff;box-shadow:0 2px 6px rgba(29,78,216,.32)}
 .byeolji-mode .bm-opt:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
 @media print{
+  /* r212 — 별지 제1호서식 전용 페이지: A4 세로 · 여백 0을 이름 붙은 페이지 규칙으로 못 박는다 */
+  @page byeolji{size:A4 portrait;margin:0}
   .byeolji-mode{display:none !important}
   body.printing-byeolji *{visibility:hidden}
   body.printing-byeolji #byeoljiSheet,body.printing-byeolji #byeoljiSheet *{visibility:visible}
   body.printing-byeolji #byeoljiSheet img.byeolji-bg{display:none !important;visibility:hidden !important}
   body.printing-byeolji #byeoljiSheet.with-bg img.byeolji-bg{display:block !important;visibility:visible !important;opacity:1}
-  body.printing-byeolji #byeoljiSheet{position:fixed;inset:0;width:210mm;height:297mm;max-width:none;border:none;box-shadow:none;margin:0}
+  /* r212 — 다른 PC·프린터 드라이버(Windows 125% 배율 등)에서 297mm 정높이가 0.5~1px만 넘쳐도 생기던 빈 종이 방지:
+     높이를 295.5mm 로 1.5mm 줄이고(배경 img 는 inset:0·100% 라 육안 차이 없음) 넘침을 자른다 */
+  body.printing-byeolji #byeoljiSheet{page:byeolji;position:fixed;inset:0;width:210mm;height:295.5mm !important;max-width:none;box-sizing:border-box !important;border:none;box-shadow:none;margin:0;overflow:hidden !important;break-inside:avoid !important;page-break-inside:avoid !important}
   body.printing-byeolji-batch *{visibility:hidden}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap,body.printing-byeolji-batch #byeoljiBatchPrintWrap *{visibility:visible}
-  body.printing-byeolji-batch #byeoljiBatchPrintWrap{display:block;position:fixed;inset:0;width:210mm;margin:0;padding:0}
-  body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet{position:relative;width:210mm;height:297mm;max-width:none;border:none;box-shadow:none;margin:0;page-break-after:always;break-after:page}
-  body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet:last-child{page-break-after:auto;break-after:auto}
+  body.printing-byeolji-batch #byeoljiBatchPrintWrap{page:byeolji;display:block;position:fixed;inset:0;width:210mm;margin:0 !important;padding:0 !important;overflow:hidden !important}
+  body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet{page:byeolji;position:relative;width:210mm;height:295.5mm !important;max-width:none;box-sizing:border-box !important;border:none;box-shadow:none;margin:0;overflow:hidden !important;page-break-after:always;break-after:page;break-inside:avoid !important;page-break-inside:avoid !important}
+  body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet:last-child{page-break-after:auto !important;break-after:auto !important}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet img.byeolji-bg{display:none !important;visibility:hidden !important}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap .byeolji-sheet.with-bg img.byeolji-bg{display:block !important;visibility:visible !important;opacity:1}
   /* r198 — 배경 그래픽 옵션과 무관하게 서식 <img>·글씨 색을 그대로 인쇄 */
@@ -3301,7 +3305,7 @@ html.big-text .tabs{flex-wrap:wrap}
   /* ④ 별지 제1호서식 일괄 — position:fixed 라 페이지로 나뉘지 못하고 첫 장만 찍혔다.
      static 이면 뒤의 화면 높이가 같이 계산돼 뒤에 빈 장이 붙으므로 absolute(top:0)로 둔다 */
   body.printing-byeolji-batch #byeoljiBatchPrintWrap{position:absolute !important;inset:auto !important;
-    top:0 !important;left:0 !important;width:210mm !important;height:auto !important}
+    top:0 !important;left:0 !important;width:210mm !important;height:auto !important;margin:0 !important;padding:0 !important;overflow:hidden !important}
 }
 
 /* ---------- r158 공용 서버 동기화 상태 배지 (하단 푸터) ---------- */
