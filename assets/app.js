@@ -6434,7 +6434,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r216';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r217';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12931,7 +12931,9 @@
     /* r215 (2027-01-02 김재봉 님 지시 — "신고표지 한페이지에 45건 밎 합계 출력") — 빈 줄도 45줄까지 채운다 */
     for (var i = rows.length; i < 45; i++) blank += '<tr class="blank"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     /* r215 — 엑셀 원본처럼 32건 이하는 빈 줄 위에 요약 박스를 겹치고(overlay), 33건 이상은 업체 줄을 가리지 않게 합계 행 아래에 둔다 */
-    var overlay = rows.length <= 32;
+    /* r217 — 32건 이하(overlay)는 키운 5.5mm 줄로 A4 가득, 33건 초과는 .is-dense 컴팩트(4.4mm)로 1페이지 유지 */
+    var dense = rows.length > 32;
+    var overlay = !dense;
     var sum = '<div class="report-summary' + (overlay ? ' overlay' : '') + '">' +
       '<div>' + t.count + ' 건 - ' + t.offCount + '건(공문) = <b>' + t.genCount + ' 건</b></div>' +
       '<div>' + t.seats + ' 매 - ' + t.offSeats + '매(공문) = <b>' + t.genSeats + ' 매</b></div>' +
@@ -12940,7 +12942,7 @@
       '</div>';
     var totalRow = '<tfoot><tr class="report-total"><td>합  계</td><td>' + t.count + ' 건</td><td>' + t.seats + ' 매</td>' +
       '<td class="c-muted c-num">' + wonNum(t.fee) + '</td><td class="c-muted c-num">' + wonNum(t.tax) + '</td><td class="c-num">' + wonNum(t.city) + '</td><td class="c-muted c-num">' + wonNum(t.amount) + '</td><td></td></tr></tfoot>';
-    return '<div class="report-sheet" data-week="' + esc(wk) + '">' +
+    return '<div class="report-sheet' + (dense ? ' is-dense' : '') + '" data-week="' + esc(wk) + '">' +
       '<h2 class="report-title">■ ' + esc(date) + ' 현수막 접수현황</h2>' +
       '<div class="report-table-wrap"><table class="report-table">' + colgroup + head + '<tbody>' + body + blank + '</tbody>' + totalRow + '</table>' +
       sum + '</div></div>';
@@ -12969,8 +12971,8 @@
       document.body.appendChild(rs);
     }
     rs.innerHTML = reportCoverHTML();
-    /* r215 — 45줄 + 합계 + 요약 박스가 A4 세로 1장에 들어가도록 여백 8mm (방금 만든 임시 표지는 정리 대상에서 제외) */
-    printWithStyle('print-report', '@page{size:A4 portrait;margin:8mm}', true);
+    /* r217 — 45줄 표지가 A4 세로를 가득 채우되 인쇄 하단 1cm 안전 여백을 확보: 위 8·양옆 8·아래 10mm (가용 높이 279mm) */
+    printWithStyle('print-report', '@page{size:A4 portrait;margin:8mm 8mm 10mm 8mm}', true);
   }
   function renderReportPanel() {
     if (!has('reportPreview')) return;
@@ -13311,7 +13313,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r216" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r217" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */

@@ -1396,8 +1396,8 @@ html[data-device-view="mobile"] .ev-who{height:40px;font-size:13px}
 .btn-dl.done small{color:#d6f4e7}
 .dl-hint{margin-top:10px;font-size:11.5px;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
 .dl-hint b{color:var(--body)}
-/* 인쇄 기본 — A4 세로 10mm 여백 (작업지시서 인쇄는 JS가 가로로 덮어씁니다) */
-@page{size:A4 portrait;margin:10mm}
+/* 인쇄 기본 — A4 세로 여백 (작업지시서 인쇄는 JS가 가로로 덮어씁니다). r217: 시청 신고 표지 직접 Ctrl+P 용 하단 10mm 안전 여백 (위 8·양옆 8·아래 10mm) */
+@page{size:A4 portrait;margin:8mm 8mm 10mm 8mm}
 @media print{
   html,body{margin:0 !important;padding:0 !important;background:#fff !important;height:auto !important;overflow:visible !important}
   /* 인쇄 대상이 아닌 화면 요소는 '자리까지' 없앤다 — visibility:hidden 만 쓰면 빈 자리가 남아
@@ -1782,30 +1782,37 @@ a.mp-back{text-decoration:none}
 
 /* ---------- 시청 신고 표지 — 현수막 접수현황 ---------- */
 /* r215 (2027-01-02 김재봉 님 지시 — "신고표지 한페이지에 45건 밎 합계 출력 / 5줄 마다 굵은선 / 수수료,세액,금액 흐린 글씨체 / 업체명 두줄 하지말고 칸 넘어가면 글씨가림으로") */
+/* r217 (2027-01-02 김재봉 님 지시 — "신고표지 a4에 가득(인쇄는 되게끔 하단 1센티 확보) 줄높이 재조정") — 기본(32건 이하)은 45줄 행 높이 5.5mm·글씨 8.3pt 로 키워 A4 세로를 가득 채우고(하단 인쇄 여백 10mm), 32건 초과(.is-dense)만 컴팩트 4.4mm·7.8pt 유지 */
 .report-preview{overflow-x:auto;max-width:100%;background:#f4f6fa;border:1px solid var(--line);border-radius:10px;padding:10px}
 .report-sheet{background:#fff;color:#111;width:194mm;max-width:100%;margin:0 auto;padding:3mm 4mm;box-sizing:border-box;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif}
-.report-title{font-size:15pt;font-weight:900;letter-spacing:-.01em;margin:0 0 2.5mm;color:#000}
+.report-title{font-size:16pt;font-weight:900;letter-spacing:-.01em;margin:0 0 3mm;color:#000}
 .report-table-wrap{position:relative}
 .report-table{width:100%;border-collapse:collapse;table-layout:fixed}
-.report-table th,.report-table td{border:1px solid #111;text-align:center;font-size:7.8pt;line-height:1.05;padding:0.55mm 0.8mm;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.report-table th{background:#92d050;font-weight:900;line-height:1.12;padding:0.6mm 0.4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.report-table tbody td{height:4.4mm;box-sizing:border-box}
+.report-table th,.report-table td{border:1px solid #111;text-align:center;font-size:8.3pt;line-height:1.05;padding:0.55mm 0.8mm;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.report-table th{background:#92d050;font-weight:900;font-size:7.8pt;line-height:1.12;padding:0.6mm 0.4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.report-table tbody td{height:5.5mm;box-sizing:border-box}
 .report-table td.c-name{text-align:left;padding-left:1.6mm;padding-right:0.5mm;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .report-table td.c-num{text-align:right;padding-right:1.5mm}
 .report-table td.c-city{font-weight:700}
 .report-table td.c-city.off{background:#fbe2cf;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.report-table tr.blank td{height:4.4mm}
+.report-table tr.blank td{height:5.5mm}
 .report-table tbody tr:nth-child(5n) td{border-bottom:2px solid #000 !important}
 .report-table tbody td.c-muted{color:#8c8c8c;font-weight:400;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.report-table tr.report-total td{background:#92d050;font-weight:900;font-size:8.2pt;padding:1.1mm 0.8mm;border-top:2px solid #000 !important;border-bottom:2px solid #000 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.report-table tr.report-total td{background:#92d050;font-weight:900;font-size:8.8pt;padding:1.1mm 0.8mm;border-top:2px solid #000 !important;border-bottom:2px solid #000 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .report-table tr.report-total td.c-num{padding-right:1.5mm}
 .report-table tfoot tr.report-total td.c-muted{color:#4d6b30;font-weight:500;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .report-summary{display:flex;flex-direction:column;gap:0;margin:2.5mm 0 0 auto;width:90mm;border:2px solid #111;outline:1px solid #111;outline-offset:2px;background:#fff;box-sizing:border-box}
-.report-summary.overlay{position:absolute;left:37%;top:71%;width:48.5%;margin:0;z-index:2}
-.report-summary > div{display:flex;align-items:center;justify-content:center;gap:6px;padding:1.2mm 2.5mm;border-bottom:1.2px solid #111;font-size:9pt;font-weight:800;color:#111}
+.report-summary.overlay{position:absolute;left:37%;top:200.6mm;width:48.5%;margin:0;z-index:2}
+.report-summary > div{display:flex;align-items:center;justify-content:center;gap:6px;padding:1.9mm 3mm;border-bottom:1.2px solid #111;font-size:9.5pt;font-weight:800;color:#111}
 .report-summary > div:last-child{border-bottom:0}
 .report-summary .two{justify-content:space-between}
 .report-summary b{font-weight:900}
+/* r217 — 32건 초과(.is-dense, 요약 박스가 합계 행 아래 흐름으로 내려가는 상태)는 r215 컴팩트 규격 유지: 45업체 가득 + 합계 + 요약 박스도 A4 1페이지 */
+.report-sheet.is-dense .report-title{font-size:15pt;margin:0 0 2.5mm}
+.report-sheet.is-dense .report-table tbody td{height:4.4mm;font-size:7.8pt}
+.report-sheet.is-dense .report-table tr.blank td{height:4.4mm}
+.report-sheet.is-dense .report-table tr.report-total td{font-size:8.2pt;padding:1.1mm 0.8mm}
+.report-sheet.is-dense .report-summary > div{padding:1.2mm 2.5mm;font-size:9pt}
 @media print{
   body.print-report *{visibility:hidden}
   body.print-report #reportSheet, body.print-report #reportSheet *{visibility:visible}
