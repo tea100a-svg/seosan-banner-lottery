@@ -1345,7 +1345,7 @@ html[data-device-view="mobile"] .ev-who{height:40px;font-size:13px}
 .desig-signline{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:12px;font-size:11px;font-weight:800;color:#111}
 .desig-signline span{white-space:nowrap}
 .desig-signline i{flex:1 1 auto;min-width:56px;height:15px;border-bottom:1.2px solid #111;display:inline-block}
-.desig-note{font-size:10.8px;font-weight:700;color:#222;margin-top:9px;line-height:1.45}
+.desig-note{font-size:10.8px;font-weight:700;color:#222;margin-top:9px;line-height:1.45;text-align:center}
 .desig-note b{color:#000}
 
 /* ---------- print ---------- */

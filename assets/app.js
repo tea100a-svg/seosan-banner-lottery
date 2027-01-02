@@ -6433,7 +6433,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r213';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r214';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -13290,7 +13290,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r213" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r214" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
