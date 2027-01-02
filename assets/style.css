@@ -4300,3 +4300,67 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   .offloc-search{flex:1 1 100%}
   .offloc-selbar{font-size:11.5px;padding:7px 14px 10px;margin:0 -20px -18px}
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   r218 (2027-01-02 김재봉 님 지시 #70354 · #70372 · #70390 · #70401 · #70410 · #70415) —
+   홈피 시연 공문(db.official) [📍 위치 수정] 버튼 · 자리 목록 모달 + 게시위치 하단 시연 공문 접힘 폴더
+   · 실데이터 목록(#locList · #locFloatBar · #locInfo · #locCount)은 100% 그대로 — 시연 공문은 아래 접힘 폴더에서만 본다
+   · 인쇄(@media print)에서는 시연 폴더·앰버 배너 숨김
+   ══════════════════════════════════════════════════════════════════════════ */
+.btn.xs.offdb-edit-btn,.btn.sm.offdb-edit-btn{border:1px solid #e7c06d;background:#fff6df;color:#7a5200;font-weight:800}
+.btn.xs.offdb-edit-btn:hover,.btn.sm.offdb-edit-btn:hover{border-color:#d6a53a;background:#ffeecc;color:#5f3f00}
+#offTable .off-place-slot{display:inline-block;padding:0 5px;border-radius:5px;background:#eef4ff;color:#1c55a3;border:1px solid #c9d8f2;font-size:10.5px;font-weight:900;white-space:nowrap}
+.offdb-tag{display:inline-block;font-size:10px;font-weight:800;border-radius:999px;padding:1px 7px;background:#fff3d6;color:#8a5a00;border:1px solid #f0cf85;white-space:nowrap}
+.offdb-note{font-size:12px;font-weight:700;color:#7a5a12;background:#fffaf0;border:1px dashed #e7c06d;border-radius:9px;padding:7px 11px;margin:0 0 10px}
+.offdb-slots{display:flex;flex-direction:column;gap:6px;max-height:min(48vh,420px);overflow-y:auto;overflow-x:hidden}
+.offdb-slotrow{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;font-family:inherit;font-size:12px;color:var(--ink);min-width:0}
+.offdb-slotrow:hover{border-color:#e0b65a;background:#fffaf0}
+.offdb-slotrow .ods-no{flex:0 0 20px;font-weight:900;color:var(--muted);text-align:center}
+.offdb-slotrow .oc-day{flex:0 0 auto;font-size:11px;font-weight:900;border-radius:6px;padding:3px 6px;color:#fff;line-height:1}
+.offdb-slotrow .oc-day.d-mon{background:#c9631f}
+.offdb-slotrow .oc-day.d-tue{background:#2f7d48}
+.offdb-slotrow .oc-day.d-wed{background:#1c6fb8}
+.offdb-slotrow .ods-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.offdb-slotrow .oc-name{font-size:13px;font-weight:900;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offdb-slotrow .oc-sub{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offdb-slotrow .ods-slot{display:inline-block;font-size:11px;font-weight:900;color:#1c55a3;background:#eef4ff;border:1px solid #c9d8f2;border-radius:5px;padding:0 5px;margin-left:3px}
+.offdb-slotrow .ods-noslot,.offdb-noslot{font-size:11px;font-weight:800;color:#8a5a00;background:#fff3d6;border:1px solid #f0cf85;border-radius:5px;padding:0 5px;margin-left:3px;white-space:nowrap}
+.offdb-noslot{margin-left:0}
+.offdb-slotrow .ods-go{flex:0 0 auto;font-size:11.5px;font-weight:900;color:#8a5a00;white-space:nowrap}
+.offdb-slotcode{font-weight:900;color:#1c55a3}
+/* 게시위치 왼쪽 목록 바로 아래 — 🧪 홈피 접수(시연) 공문 접힘 폴더 */
+.loc-demo-box{margin-top:10px}
+.loc-demo{border-top:2px dashed #e0b65a;padding-top:8px}
+.loc-demo-sum{display:flex;align-items:center;flex-wrap:wrap;gap:5px 7px;width:100%;box-sizing:border-box;text-align:left;border:1px dashed #e0b65a;background:#fffaf0;color:#7a5200;border-radius:10px;padding:8px 10px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:900}
+.loc-demo-sum:hover{background:#fff3d6;border-color:#d6a53a}
+.loc-demo-sum .ld-t{font-weight:900}
+.loc-demo-sum .ld-sub{font-size:10.5px;font-weight:800;color:#9a7a2a}
+.loc-demo-sum .ld-arrow{margin-left:auto;color:#b0862a}
+.loc-demo-body{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.loc-demo-note{font-size:11.5px;font-weight:800;color:#7a5a12;background:#fffaf0;border:1px dashed #e7c06d;border-radius:8px;padding:7px 10px}
+.loc-demo-go{align-self:flex-start}
+.loc-demo-item{display:block;width:100%;box-sizing:border-box;text-align:left;border:1px solid #ecd9a8;background:#fffdf7;border-radius:9px;padding:7px 9px;cursor:pointer;font-family:inherit;color:var(--ink);min-width:0}
+.loc-demo-item:hover{border-color:#d6a53a;background:#fff6df}
+.loc-demo-item.on{border-color:#c8911c;background:#fff0cf;box-shadow:0 0 0 2px rgba(200,145,28,.18)}
+.loc-demo-item .ldi-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.loc-demo-item .ldi-id{font-size:11.5px;font-weight:900;color:#8a5a00;font-variant-numeric:tabular-nums}
+.loc-demo-item .ldi-st{font-size:10px;font-weight:900;border-radius:999px;padding:1px 6px;background:#e8f7ee;color:#1a6a3a;border:1px solid #b9e2c8;white-space:nowrap}
+.loc-demo-item .ldi-st.pend{background:#fff3d6;color:#8a5a00;border-color:#f0cf85}
+.loc-demo-item .ldi-org{display:block;font-size:12.5px;font-weight:900;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loc-demo-item .ldi-sub{display:block;font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 게시위치 오른쪽 시연 공문 상세 */
+.loc-demo-banner{background:#fff3d6;border:1px solid #e7c06d;border-left:6px solid #d6a53a;color:#7a5200;font-weight:900;font-size:13px;border-radius:10px;padding:9px 12px;margin-bottom:10px}
+.offdb-table{table-layout:fixed;width:100%}
+.offdb-table .offdb-st{text-align:center}
+.offdb-table .offdb-act{text-align:center}
+.offdb-table .offdb-slot{text-align:center}
+.loc-demo-foot{margin-top:8px;color:#8a6a22;font-weight:700;line-height:1.5}
+@media print{
+  .loc-demo-box{display:none !important}
+  .loc-demo-banner{display:none !important}
+}
+@media (max-width:600px){
+  .offdb-slotrow .ods-go{font-size:10.5px}
+  .offdb-slots{max-height:36vh}
+  .loc-demo-banner{font-size:12px;padding:7px 9px}
+}
