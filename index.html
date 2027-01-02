@@ -6,7 +6,7 @@
 <script>document.documentElement.setAttribute('data-device-view','pc');</script>
 <title>서산시 현수막 지정게시대 · 접수·게시대 현황</title>
 <meta name="description" content="(사)충청남도옥외광고협회 서산시지부 현수막 지정게시대 추첨·접수·게시 통합관리 시스템">
-<link rel="stylesheet" href="assets/style.css?v=20270102r221">
+<link rel="stylesheet" href="assets/style.css?v=20270103r222">
 </head>
 <body data-page="home">
 <header class="site-header">
@@ -128,8 +128,8 @@
   <!-- ② 두 갈래 접수 — 회원가입 없이 바로 접수하는 길을 가장 크게 -->
   <div class="hx-sec">
     <div>
-      <h2><span class="hx-bar" aria-hidden="true"></span>어떤 방법으로 접수하시나요?</h2>
-      <p>회원으로 가입하시면 다음부터 <b>내 정보·등록증 자동 입력</b>으로 더 편합니다. 오늘 한 건만 급하시면 <b>회원가입 없이 바로</b> 접수하셔도 됩니다.</p>
+      <h2><span class="hx-bar" aria-hidden="true"></span><span id="hxSecTitleTx">어떤 방법으로 접수하시나요?</span></h2>
+      <p id="hxSecSub">회원가입 시 업체 정보가 자동 입력되어 편리하게 접수할 수 있습니다. 오늘 한 건만 급하시면 <b>회원가입 없이 바로</b> 접수하셔도 됩니다.</p>
     </div>
   </div>
 
@@ -158,7 +158,7 @@
     <article class="hx-pcard member">
       <div class="hx-eyebrow"><span class="who">회원 로그인 · 일반사업자 · 광고대행사</span></div>
       <h3>가입하고 편하게 접수합니다</h3>
-      <p class="desc"><b>일반사업자도 회원가입하시면 편합니다.</b> 내 정보·등록증이 자동 입력되고, 지난 접수 불러오기와 여러 건 관리까지 한 화면에서 됩니다.</p>
+      <p class="desc">회원가입 시 업체 정보가 자동 입력되어 편리하게 접수할 수 있습니다. 지난 접수 불러오기와 여러 건 관리까지 한 화면에서 됩니다.</p>
       <div class="hx-cta">
         <a class="btn hx-btn-xl hx-btn-outline" href="apply.html">회원 로그인
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg>
@@ -166,7 +166,7 @@
       </div>
       <div class="grow"></div>
       <ul class="hx-checks">
-        <li><span class="no" aria-hidden="true">✓</span>내 정보·등록증 사본 자동 입력</li>
+        <li><span class="no" aria-hidden="true">✓</span>업체 정보 자동 입력</li>
         <li><span class="no" aria-hidden="true">✓</span>지난 접수 문구 그대로 불러오기</li>
         <li><span class="no" aria-hidden="true">✓</span>여러 건 접수·입금·게첨 현황 관리</li>
       </ul>
@@ -174,6 +174,39 @@
         <a class="hx-inline-link" href="apply.html">회원가입 안내</a></p>
     </article>
   </div>
+
+  <!-- r222 — 등록증 제출 안내 (로그아웃 상태에서만 표시 · 로그인 시에는 회원 유형별 한 줄을 #hxMemberPanel 안에 표시) -->
+  <div class="hx-lic-note" id="hxGuestLicNote">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12v17H6Z"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg>
+    <div>
+      <p><b>일반광고주·일반사업자</b>: 신청할 때마다 현수막 출력업체의 옥외광고업 등록증 사본을 첨부해 주세요.</p>
+      <p><b>광고대행사</b>: 회원가입 시 제출한 등록증이 자동 적용되므로 다시 첨부할 필요가 없습니다.</p>
+    </div>
+  </div>
+
+  <!-- r222 — 로그인 회원 전용 카드 (로그인 상태에서만 표시 · 로그아웃 시 숨김) -->
+  <article class="hx-pcard member hx-mpanel hidden" id="hxMemberPanel">
+    <div class="hx-mpanel-top">
+      <div class="hx-mpanel-copy">
+        <div class="hx-eyebrow"><span class="who" id="hxMemberWho">회원 로그인 완료</span></div>
+        <h3>지금 바로 접수하실 수 있습니다</h3>
+        <p class="desc">회원가입 시 업체 정보가 자동 입력되어 편리하게 접수할 수 있습니다.</p>
+      </div>
+      <div class="hx-cta hx-mpanel-cta">
+        <a class="btn primary hx-btn-xl" href="apply.html" id="hxMemberApplyBtn">주간 추첨 접수하기
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></svg>
+        </a>
+        <div class="hx-mpanel-sub">
+          <a class="btn hx-btn-outline" href="mypage.html">내 접수 조회</a>
+          <a class="btn hx-btn-outline" href="remain.html">잔여석 접수</a>
+        </div>
+      </div>
+    </div>
+    <p class="hx-mrule" id="hxMemberLicRule">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12v17H6Z"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg>
+      <span id="hxMemberLicRuleTx"></span>
+    </p>
+  </article>
 
   <div class="callout info" id="hxEventGuide" style="margin-top:16px">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 15l-4.8 2.6.9-5.3L4.3 8.6l5.3-.8Z"/></svg>
@@ -283,6 +316,6 @@
 </div>
 
 <style id="printPageRule"></style>
-  <script src="assets/app.js?v=20270102r221"></script>
+  <script src="assets/app.js?v=20270103r222"></script>
 </body>
 </html>

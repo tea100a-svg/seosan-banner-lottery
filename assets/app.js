@@ -6435,7 +6435,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r221';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270103r222';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -8105,9 +8105,12 @@
       title: '로그인하고 접수할까요, 가입 없이 접수할까요?',
       sub: '접수 진행 전 확인 — 회원 로그인 · 회원가입 · 회원가입 없이 바로 접수',
       body: '<div class="callout info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>' +
-        '<div><b>일반사업자도 회원가입하시면 다음부터 자동 입력되어 편리합니다.</b><br>' +
-        '로그인하시면 <b>업체 정보·등록증 사본</b>(업체명·대표자·연락처·사업자번호·이메일·옥외광고업 등록번호)이 접수 1단계에 <b>자동 입력</b>되고, 지난 접수 불러오기와 여러 건 관리도 한 화면에서 됩니다.<br>' +
-        '아직 가입 전이시면 아래 <b>「회원가입 없이 바로 접수」</b>로 진행하세요. (회원가입은 협회 승인을 받은 뒤에 쓸 수 있어 오늘 바로 접수되지 않습니다.)</div></div>',
+        '<div><b>회원가입 시 업체 정보가 자동 입력되어 편리하게 접수할 수 있습니다.</b><br>' +
+        '회원으로 로그인하시면 <b>업체명·대표자·연락처·사업자번호·이메일</b>이 접수 1단계에 <b>자동 입력</b>되고, 지난 접수 불러오기와 여러 건 관리도 한 화면에서 됩니다.<br>' +
+        '아직 가입 전이시면 아래 <b>「회원가입 없이 바로 접수」</b>로 진행하세요. (회원가입은 협회 승인을 받은 뒤에 쓸 수 있어 오늘 바로 접수되지 않습니다.)' +
+        '<div style="margin-top:9px;padding-top:9px;border-top:1px dashed #c9d8ec"><b>등록증 제출 안내</b><br>' +
+        '일반광고주·일반사업자: 신청할 때마다 현수막 출력업체의 옥외광고업 등록증 사본을 첨부해 주세요.<br>' +
+        '광고대행사: 회원가입 시 제출한 등록증이 자동 적용되므로 다시 첨부할 필요가 없습니다.</div></div></div>',
       /* r137 — 70대 초보자: 오늘 바로 접수할 수 있는 길을 맨 위 파란 주 단추로,
          당일 접수가 안 되는 회원가입은 맨 아래 보조 단추로 내린다. (r139 — 업종이 아니라 이용 방식 기준 문구) */
       foot: '<button class="btn primary guest-first" data-guestcontinue="1" type="button">회원가입 없이 바로 접수</button>' +
@@ -9095,6 +9098,7 @@
     var openW = applyOpenWeek(), openInfo = weekStateOf(openW), hereInfo = weekStateOf(post);
     var hereOpen = hereInfo.step === 'open';
     if ($('#hxApplyBtn')) $('#hxApplyBtn').href = 'apply.html?week=' + encodeURIComponent(openW);
+    if ($('#hxMemberApplyBtn')) $('#hxMemberApplyBtn').href = 'apply.html?week=' + encodeURIComponent(openW);
     if ($('#hxTitleSuffix')) $('#hxTitleSuffix').textContent = hereOpen ? '현수막 접수' : '전산 추첨 대기';
     var openLine = $('#hxOpenLine');
     if (openLine) {
@@ -13438,7 +13442,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r221" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270103r222" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
@@ -17685,6 +17689,41 @@
     });
     return out;
   }
+  /* r222 — 첫 화면(index.html) 로그인 상태 카드 전환
+     · 로그아웃: 두 갈래 카드(.hx-paths) + 등록증 제출 안내(#hxGuestLicNote) 그대로
+     · 로그인: .hx-paths·#hxGuestLicNote 숨김, #hxMemberPanel 표시 + 회원 유형별 등록증 안내 한 줄
+     · 로그아웃하면 원래 문구로 되돌리고 회원 이름·안내 글자를 모두 비운다 */
+  var HOME_SEC_TITLE_OFF = '어떤 방법으로 접수하시나요?';
+  var HOME_SEC_SUB_OFF_HTML = '회원가입 시 업체 정보가 자동 입력되어 편리하게 접수할 수 있습니다. 오늘 한 건만 급하시면 <b>회원가입 없이 바로</b> 접수하셔도 됩니다.';
+  var HOME_LIC_DIRECT = '일반광고주·일반사업자: 신청할 때마다 현수막 출력업체의 옥외광고업 등록증 사본을 첨부해 주세요.';
+  var HOME_LIC_AGENCY = '광고대행사: 회원가입 시 제출한 등록증이 자동 적용되므로 다시 첨부할 필요가 없습니다.';
+  function renderHomeAuth() {
+    var panel = $('#hxMemberPanel');
+    if (!panel) return false;
+    var paths = document.querySelector('.hx-paths');
+    var note = $('#hxGuestLicNote');
+    var m = currentMember();
+    if (m) {
+      if (paths) paths.classList.add('hidden');
+      if (note) note.classList.add('hidden');
+      panel.classList.remove('hidden');
+      if ($('#hxSecTitleTx')) $('#hxSecTitleTx').textContent = m.company + '님, 로그인되어 있습니다';
+      if ($('#hxSecSub')) $('#hxSecSub').innerHTML = '<b>' + esc(memberTypeLabel(m)) + '</b> 회원으로 로그인되어 있습니다. 회원가입 시 업체 정보가 자동 입력되어 편리하게 접수할 수 있습니다.';
+      if ($('#hxMemberWho')) $('#hxMemberWho').textContent = memberTypeLabel(m) + ' 회원';
+      if ($('#hxMemberLicRuleTx')) $('#hxMemberLicRuleTx').textContent = memberKeepsLicense(m) ? HOME_LIC_AGENCY : HOME_LIC_DIRECT;
+      if ($('#hxMemberApplyBtn')) $('#hxMemberApplyBtn').href = 'apply.html?week=' + encodeURIComponent(applyOpenWeek());
+    } else {
+      panel.classList.add('hidden');
+      if (paths) paths.classList.remove('hidden');
+      if (note) note.classList.remove('hidden');
+      if ($('#hxSecTitleTx')) $('#hxSecTitleTx').textContent = HOME_SEC_TITLE_OFF;
+      if ($('#hxSecSub')) $('#hxSecSub').innerHTML = HOME_SEC_SUB_OFF_HTML;
+      if ($('#hxMemberWho')) $('#hxMemberWho').textContent = '';
+      if ($('#hxMemberLicRuleTx')) $('#hxMemberLicRuleTx').textContent = '';
+      if ($('#hxMemberCompany')) $('#hxMemberCompany').textContent = '';
+    }
+    return true;
+  }
   /* 헤더 로그인 버튼 ↔ 회원 정보 칩 */
   function renderAuth() {
     var m = currentMember();
@@ -17699,6 +17738,7 @@
       if ($('#authName')) $('#authName').textContent = '';
       if ($('#authSub')) $('#authSub').textContent = '';
     }
+    try { renderHomeAuth(); } catch (eHome) { }   /* r222 — 첫 화면 로그인 상태 카드 전환 */
     renderMemberBanner();
     try { syncNavAuthTabs(); } catch (e) { }   /* r143 — 로그인·로그아웃 즉시 상단 탭 갱신 */
   }
