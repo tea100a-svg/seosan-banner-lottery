@@ -6025,8 +6025,8 @@
         ' <i>' + meta + '</i></span>';
     }).join('') + '</div>';
   }
-  function awardsTxt(a, max) {
-    var names = awardedPlacesOf(a).map(function (x) {
+  function awardsTxtFromPlaces(aw, max) {
+    var names = (aw || []).map(function (x) {
       var p = placementById(x.pid) || boardById(x.pid);
       if (!p) return null;
       /* 슬롯 표기는 '4'가 아니라 '4단' / 'B동 2단'으로 — 단위 누락 방지 (r131) */
@@ -6035,6 +6035,7 @@
     if (!max || names.length <= max) return names.join(', ');
     return names.slice(0, max).join(', ') + ' 외 ' + (names.length - max) + '개소';
   }
+  function awardsTxt(a, max) { return awardsTxtFromPlaces(awardedPlacesOf(a), max); }
   /* r188 — 배정 자리별 상태 — 게첨사진이 있는 자리는 '📷 게시완료', 없으면 app.status (입고대기·게시중…) */
   function awardPhotoStatusHTML(a) {
     var aw = awardedPlacesOf(a);
@@ -6432,7 +6433,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270101r209';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r210';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12700,13 +12701,17 @@
     return { app: a, official: o };
   }
   /* 게시 지정서 데이터 — 광고주·업체·수량·게시대별 7일 게시기간 */
-  function desigData(id) {
+  function desigData(id, opts) {
     var src = desigSource(id);
     var a = src.app, o = src.official;
     if (!a && !o) return null;
     var rows = [], out = { rows: rows };
     /* r160 — 이 건이 게첨되는 주(월요일). 접수 건 start · 공문 start/week 순서로 본다. */
     var wkStart = weekStartOf((a && (a.start || a.week)) || (o && (o.start || o.week)) || ROUND.postStart);
+    /* r210 — 일괄 출력(opts.skipContinued)은 게시위치(r201·r202)와 같은 기준으로 이어 게시 자리를 빼고 신규 자리만 그린다.
+       단건(showDesignation)은 opts 없이 호출 → 종전 그대로 배정 자리 전체를 그린다. */
+    var skipCont = !!(opts && opts.skipContinued) && !!a;
+    var contKeys = skipCont ? locContinueKeysOf(a, wkStart) : {};
     function push(pid, times, slot) {
       var p = boardById(pid);
       if (!p) return;
@@ -12721,7 +12726,12 @@
       out.no = a.id; out.status = awardedOf(a) > 0 ? '확정' : '가접수';
       out.advertiser = advOfApp(a).name; out.company = a.company; out.phone = a.phone;
       out.text = a.text; out.appliedAt = a.appliedAt || ''; out.official = isOfficialApp(a);   /* r171 — 엑셀·미니앱 공문도 공문(면제) 형식 */
-      awardedPlacesOf(a).forEach(function (x) { push(x.pid, x.qty || 1, x.slot || slotFor(a, x.pid)); });
+      var aw = awardedPlacesOf(a);
+      var useAw = (skipCont && Object.keys(contKeys).length)
+        ? aw.filter(function (x) { return x && x.pid && !contKeys[docPlaceKey(x, a)]; })
+        : aw;
+      if (!useAw.length) useAw = aw;   /* r210 — 전 자리 이어 게시면(단건 등) 종전처럼 전체 자리 표시 */
+      useAw.forEach(function (x) { push(x.pid, x.qty || 1, x.slot || slotFor(a, x.pid)); });
     }
     out.qty = rows.length;
     out.start = rows.length ? rows.map(function (r) { return r.start; }).sort()[0] : '';
@@ -12735,8 +12745,8 @@
     }
     return '<tr>' + cells(rows[n], n + 1) + cells(rows[n + 30], n + 31) + '</tr>';
   }
-  function designationHTML(id) {
-    var d = desigData(id);
+  function designationHTML(id, opts) {
+    var d = desigData(id, opts);
     if (!d) return '';
     var body = '';
     for (var n = 0; n < 30; n++) body += desigPairHTML(d.rows, n);
@@ -12765,7 +12775,7 @@
   }
   /* r160 — 일괄 출력 모달 안의 지정서를 눌렀을 때 전역 [data-desig] 클릭 핸들러가
      단건 모달로 덮어쓰던 문제 → 속성 이름을 data-desig-page 로 분리(핸들러 대상 아님) */
-  function designationPageHTML(id) { return '<div class="desig-page" data-desig-page="' + esc(id) + '">' + designationHTML(id) + '</div>'; }
+  function designationPageHTML(id, opts) { return '<div class="desig-page" data-desig-page="' + esc(id) + '">' + designationHTML(id, opts) + '</div>'; }
   /* ── 시청 신고 표지 (현수막 접수현황) — 협회직원 출력용 (김재봉 님 지시 2026-11-22) ──
      · 제목 ■ YYYY/MM/DD 현수막 접수현황 · 연두색(#92d050) 헤더
      · 일반·행사 확정 건은 업체별 집계(1매 10,700원), 공문 확정 건은 '(공문)'으로 아래쪽에 모으고 인지대 '-'·살구색 음영
@@ -12976,26 +12986,55 @@
     }
     return rep + suffix;
   }
+  /* ── r210 (2027-01-02 김재봉 님 지시 — "시청신고서류 일괄에서 이어게시 공문이 왜합산되지?") ─────────────
+     시청신고서류(별지 제1호서식 · 게시 지정서 일괄 출력)에서도 게시위치(r201·r202)·작업지시서와 같은 기준으로
+     이어 게시 자리(직전 주차 같은 게시대·같은 단·같은 현수막 — woSameBanner)를 빼고 신규 설치 자리만 센다.
+     판정은 이미 있는 locPrevWeekPostList · locContinueKeysOf · locSplitRowsOf 를 그대로 재사용한다(새 판정식 없음).
+     · 전 자리 이어 게시인 건(예: 2027-01-04 광고랜드 군소음 14매 · 민방위 5매)은 합산에서 건 자체를 뺀다.
+     · 혼합 건(일부 자리만 이어 게시)은 신규 설치 자리만 합산한다. */
+  function docPlaceKey(pl, a) { return String((pl && pl.pid) || '') + ':' + String((pl && (pl.slot || slotFor(a, pl.pid))) || ''); }
+  function docNewPlacesOf(a, wk, prevPost) {
+    /* awardedPlacesOf(a) 중 이어 게시 자리를 뺀 신규 설치 자리 — 원래 순서 유지 */
+    var aw = awardedPlacesOf(a) || [];
+    if (!aw.length) return [];
+    var ck = locContinueKeysOf(a, wk, prevPost || locPrevWeekPostList(wk));
+    return aw.filter(function (pl) { return pl && pl.pid && !ck[docPlaceKey(pl, a)]; });
+  }
+  function byeoljiContQtyOfWeek(wk) {
+    /* 그 주 별지 합산에서 이어 게시로 빠진 매수 (locSplitRowsOf 와 같은 판정) */
+    var prevPost = locPrevWeekPostList(wk);
+    var n = 0;
+    byeoljiAppsOfWeek(wk).forEach(function (a) { n += locSplitRowsOf(a, wk, prevPost).contN; });
+    return n;
+  }
   function byeoljiGroupsOfWeek(wk) {
     var apps = byeoljiAppsOfWeek(wk);
+    var prevPost = locPrevWeekPostList(wk);
     var map = {}, out = [];
     apps.forEach(function (a) {
+      /* r210 — 전 자리 이어 게시인 건은 g.apps·문구·기간·매수 어디에도 넣지 않는다 */
+      var sp = locSplitRowsOf(a, wk, prevPost);
+      if (!sp.newRows.length) return;
       var k = byeoljiGroupKeyOf(a);
       var g = map[k];
-      if (!g) { g = map[k] = { key: k, company: String(a.company || ''), memberId: '', apps: [], _wk: wk }; out.push(g); }
+      if (!g) { g = map[k] = { key: k, company: String(a.company || ''), memberId: '', apps: [], _wk: wk, _cont: {} }; out.push(g); }
       if (!g.memberId && a.memberId) g.memberId = a.memberId;
       g.apps.push(a);
+      g._cont[a.id] = sp.contKeys;
     });
     out.forEach(function (g) {
       g.apps.sort(byIdNum);
       g.qty = 0; g.pids = []; g.pidQty = {}; g.texts = []; g.advNames = [];
       g.start = ''; g.end = '';
       g.apps.forEach(function (a) {
-        g.qty += awardedOf(a);
+        var contKeys = g._cont[a.id] || {};
         awardedPlacesOf(a).forEach(function (pl) {
           if (!pl || !pl.pid) return;
+          if (contKeys[docPlaceKey(pl, a)]) return;   /* r210 — 이어 게시 자리는 신규 설치가 아니므로 뺀다 */
+          var pq = Math.max(1, Number(pl.qty) || 1);
           if (g.pidQty[pl.pid] === undefined) { g.pidQty[pl.pid] = 0; g.pids.push(pl.pid); }
-          g.pidQty[pl.pid] += Math.max(1, Number(pl.qty) || 1);
+          g.pidQty[pl.pid] += pq;
+          g.qty += pq;
         });
         var tx = String(a.text || '').trim();
         if (tx && g.texts.indexOf(tx) < 0) g.texts.push(tx);
@@ -13010,6 +13049,8 @@
       g.textN = g.texts.length;
       g.advN = g.advNames.length;
     });
+    /* r210 — 이어 게시 자리만 남아 매수 0이 된 업체는 묶음에서도 뺀다(인쇄 장 수 제외) */
+    out = out.filter(function (g) { return g.qty > 0; });
     out.sort(function (x, y) { return cmpIdNum(x.company, y.company) || (x.key < y.key ? -1 : 1); });
     return out;
   }
@@ -13040,7 +13081,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270101r209" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r210" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -13103,6 +13144,7 @@
     }
     var groups = byeoljiGroupsOfWeek(wk);
     var totalQty = groups.reduce(function (s, g) { return s + g.qty; }, 0);
+    var contQty = byeoljiContQtyOfWeek(wk);   /* r210 — 이어 게시로 빠진 매수 안내 */
     if ($('#btnByeoljiBatchPrint')) {
       $('#btnByeoljiBatchPrint').textContent = '🖨️ 이번 회차 전체 일괄 인쇄 (' + groups.length + '업체 · 총 ' + totalQty + '매)';
       $('#btnByeoljiBatchPrint').disabled = !groups.length;
@@ -13121,7 +13163,8 @@
     var target = groups.filter(function (g) { return g.key === ui.byeoljiGroupKey; })[0] || groups[0];
     if ($('#byeoljiInfo')) $('#byeoljiInfo').textContent = weekRangeTxt(wk) + ' · ' +
       (target ? (target.company + ' · ' + target.qty + '매' + (target.apps.length > 1 ? ' (' + target.apps.length + '건 합산)' : '') +
-        ' (전체 ' + groups.length + '업체 · 총 ' + totalQty + '매)') : '배정 건 0건');
+        ' (전체 ' + groups.length + '업체 · 총 ' + totalQty + '매)') : '배정 건 0건') +
+      (contQty ? ' · 이어 게시 ' + contQty + '매 제외' : '');
     if (!target) {
       $('#byeoljiPreview').innerHTML = '<div class="photo-empty">선택한 주차(' + esc(weekRangeTxt(wk)) + ')에 배정된 접수 건이 없습니다. 위 달력이나 빠른 주 버튼으로 다른 주를 선택해 보세요.</div>';
       return;
@@ -13138,13 +13181,29 @@
   }
 
   /* 게시 지정서 일괄 출력 — 이번 회차 확정·배정 건을 A4 1장씩 이어 인쇄 (김재봉 님 지시 2026-11-22) */
-  function desigBatchList() {
-    var wk = weekStartOf(ui.statusWeek || ROUND.postStart);
+  function desigBatchBaseApps(wk) {
     return db.apps.filter(function (a) {
       if (a.status === '반려' || a.status === '미입고취소' || a.status === '미입금취소' || a.status === '강제취소' || a.status === '본인취소' || a.status === '접수취소' || a.status === '부족당첨취소') return false;
       if (weekStartOf(a.start || ROUND.postStart) !== wk) return false;
       return awardedOf(a) > 0;
     });
+  }
+  function desigBatchListOf(wk) {
+    var prevPost = locPrevWeekPostList(wk);
+    /* r210 — 전 자리 이어 게시인 건(직전 주와 같은 자리·같은 현수막)은 게시 지정서 일괄에서 뺀다 */
+    return desigBatchBaseApps(wk).filter(function (a) { return !locIsAllContinued(a, wk, prevPost); });
+  }
+  function desigBatchList() { return desigBatchListOf(weekStartOf(ui.statusWeek || ROUND.postStart)); }
+  function desigContSummary(wk) {
+    /* r210 — 게시 지정서 일괄에서 이어 게시로 빠진 건수(전 자리 이어 게시 = 목록 제외) · 매수(혼합 건 포함) — locExcludedContSummary 와 같은 셈 */
+    var prevPost = locPrevWeekPostList(wk);
+    var apps = 0, qty = 0;
+    desigBatchBaseApps(wk).forEach(function (a) {
+      if (!awardedPlacesOf(a).length) return;
+      var sp = locSplitRowsOf(a, wk, prevPost);
+      if (sp.contN > 0) { qty += sp.contN; if (!sp.newRows.length) apps += 1; }
+    });
+    return { apps: apps, qty: qty };
   }
   function showDesigBatch(ids) {
     var list = (ids && ids.length) ? ids : desigBatchList().map(function (a) { return a.id; });
@@ -13153,7 +13212,7 @@
       title: '게시 지정서 일괄 출력', sub: list.length + '건 · 건마다 A4 1장', wide: true,
       body: '<div class="callout info" style="margin-bottom:12px">' + IC.doc +
         '<div><b>' + list.length + '건</b>을 <b>A4 세로 1장씩</b>(건별 페이지 나눔) 이어서 인쇄합니다. 미리보기에서 확인한 뒤 인쇄해 주세요.</div></div>' +
-        '<div id="desigBatch">' + list.map(designationPageHTML).join('') + '</div>',
+        '<div id="desigBatch">' + list.map(function (id) { return designationPageHTML(id, { skipContinued: true }); }).join('') + '</div>',
       foot: '<button class="btn ghost" data-close type="button">닫기</button>' +
         '<button class="btn" id="btnDesigBatchNewWin" type="button">인쇄용 새 창</button>' +
         '<button class="btn" id="btnDesigBatchSave" type="button">HTML 저장</button>' +
@@ -13266,7 +13325,10 @@
       }).join('');
     }
     var list = desigBatchList();
-    if ($('#desigBatchInfo')) $('#desigBatchInfo').textContent = weekKpiLabel(wkS) + ' (' + weekRangeTxt(wkS) + ') · ' + list.length + '건';
+    var prevPost = locPrevWeekPostList(wkS);
+    var cont = desigContSummary(wkS);
+    if ($('#desigBatchInfo')) $('#desigBatchInfo').textContent = weekKpiLabel(wkS) + ' (' + weekRangeTxt(wkS) + ') · ' + list.length + '건' +
+      (cont.qty ? ' · 이어 게시 ' + (cont.apps ? cont.apps + '건 ' : '') + cont.qty + '매 제외' : '');
     /* 출력 버튼은 배정 건이 0건이어도 **항상** 보인다 (2026-11-23 김재봉 님 지시 —
        "게시지정서 일괄출력 버튼이 안보여" → 협회직원이 버튼을 못 찾는 일이 없도록).
        0건일 때 누르면 showDesigBatch([])가 안내 toast만 띄운다. */
@@ -13282,11 +13344,15 @@
       '<th style="width:34px"><input type="checkbox" id="desigBatchAll" aria-label="전체 선택"></th>' +
       '<th>접수번호</th><th>업체 · 실제 광고주</th><th style="text-align:right">배정</th><th>게시대</th><th>상태</th></tr></thead><tbody>' +
       list.map(function (a) {
+        /* r210 — 혼합 건(일부 자리만 이어 게시)은 신규 설치 자리만 매수·게시대로 보여 준다 */
+        var np = docNewPlacesOf(a, wkS, prevPost);
+        var rowQty = np.length ? np.reduce(function (s, x) { return s + Math.max(1, Number(x.qty) || 1); }, 0) : awardedOf(a);
+        var contN = awardedOf(a) - rowQty;
         return '<tr><td><input type="checkbox" class="desig-chk" value="' + esc(a.id) + '" aria-label="선택"></td>' +
           '<td class="mono">' + appNoHTML(a) + '</td>' +
           '<td><span class="co">' + esc(a.company) + '</span><span class="sm">' + esc(advOfApp(a).name) + '</span></td>' +
-          '<td class="mono" style="text-align:right"><b>' + awardedOf(a) + '매</b></td>' +
-          '<td class="sm">' + esc(awardsTxt(a, 2)) + '</td>' +
+          '<td class="mono" style="text-align:right"' + (contN > 0 ? ' title="배정 ' + awardedOf(a) + '매 중 이어 게시 ' + contN + '매 제외"' : '') + '><b>' + rowQty + '매</b></td>' +
+          '<td class="sm">' + esc(np.length ? awardsTxtFromPlaces(np, 2) : awardsTxt(a, 2)) + '</td>' +
           '<td>' + statusBadge(a.status) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
@@ -31352,6 +31418,7 @@
         hasCheck: !!tr.querySelector('.pdchk') };
     },
     byeoljiGroups: function (wk) { return byeoljiGroupsMeta(weekStartOf(wk)); },
+    byeoljiContQty: function (wk) { return byeoljiContQtyOfWeek(weekStartOf(wk)); },   /* r210 — 별지 합산에서 빠진 이어 게시 매수 */
     byeoljiApps: function (wk) { return byeoljiAppsOfWeek(weekStartOf(wk)).map(function (a) { return { id: a.id, company: a.company, qty: awardedOf(a), status: a.status }; }); },
     byeoljiState: function () {
       var d = document.getElementById('byeoljiPanel'); if (d && !d.open) d.open = true;
@@ -31678,8 +31745,10 @@
     repeatPreviewEnd: function (weeks) { return addDays(weekStartOf(ui.applyWeek || ROUND.postStart), Number(weeks) * 7 - 1); },
 
     /* 현수막 게시 지정서 검증용 */
-    designation: function (id) { return designationHTML(id); },
-    desigData: function (id) { return desigData(id); },
+    designation: function (id, opts) { return designationHTML(id, opts); },
+    desigData: function (id, opts) { return desigData(id, opts); },
+    desigBatchIds: function (wk) { var l = wk ? desigBatchListOf(weekStartOf(wk)) : desigBatchList(); return l.map(function (a) { return a.id; }); },
+    desigContSummary: function (wk) { return desigContSummary(weekStartOf(wk || ui.statusWeek || ROUND.postStart)); },
     desigTerm: function (pid) { var p = boardById(pid); return p ? desigTerm(p) : ''; },
     showDesig: function (id) { showDesignation(id); return true; },
     woOfficial: function () {
