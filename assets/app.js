@@ -6433,7 +6433,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r210';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r211';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -9564,7 +9564,27 @@
       '<div class="bs-fold-body" id="offFoldBody-' + def.k + '"' + (open ? '' : ' hidden') + '>' + innerHTML + '</div>' +
     '</section>';
   }
-  function renderBoardSchedulePage() {
+  /* r211 — 게시현황 1주·4주 접힘 폴더의 접기/펼치기 스위치 연결 (다시 그리지 않고 그 자리에서 열고 닫는다) */
+  function bsBindFoldToggles(scope) {
+    var bsFold = bsFoldState();
+    (scope || document).querySelectorAll('[data-bsfoldtoggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var fk = btn.getAttribute('data-bsfoldtoggle');
+        var on = !bsFold[fk];
+        bsFold[fk] = on;
+        var sec = btn.closest('.bs-fold');
+        if (sec) {
+          sec.classList.toggle('open', on);
+          btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+          var body = sec.querySelector('.bs-fold-body');
+          if (body) body.hidden = !on;
+        }
+        var x = btn.querySelector('.bs-fold-x');
+        if (x) x.textContent = on ? '▾ 접기' : '📂 펼쳐보기';
+      });
+    });
+  }
+  function renderBoardSchedulePage(opts) {
     if (!has('bsScheduleRoot')) return;
     var root = $('#bsScheduleRoot');
     var allBs = allBoardList();
@@ -9772,26 +9792,20 @@
     });
     if (!foldsHTML) foldsHTML = '<div class="empty">해당 조건의 게시대가 없습니다.</div>';
 
+    /* r211 — 검색어 입력 시에는 결과(폴더)만 갈아 끼운다 — 검색칸(#bsSearchIn)은 그대로 두어 한글 조합·커서가 끊기지 않는다 */
+    var rootEl = root;
+    if (opts && opts.resultsOnly && rootEl.querySelector('#bsFoldsWrap')) {
+      var fw = rootEl.querySelector('#bsFoldsWrap');
+      fw.innerHTML = foldsHTML;
+      bsBindFoldToggles(fw);
+      return;
+    }
+
     root.innerHTML = '<div class="card" style="padding:14px 16px">' + topBar +
-      '<div class="bs-folds">' + foldsHTML + '</div></div>';
+      '<div class="bs-folds" id="bsFoldsWrap">' + foldsHTML + '</div></div>';
 
     /* 폴더 접기/펼치기 — 다시 그리지 않고 그 자리에서 열고 닫는다(스크롤·검색 커서가 튀지 않게) */
-    root.querySelectorAll('[data-bsfoldtoggle]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var fk = btn.getAttribute('data-bsfoldtoggle');
-        var on = !bsFold[fk];
-        bsFold[fk] = on;
-        var sec = btn.closest('.bs-fold');
-        if (sec) {
-          sec.classList.toggle('open', on);
-          btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-          var body = sec.querySelector('.bs-fold-body');
-          if (body) body.hidden = !on;
-        }
-        var x = btn.querySelector('.bs-fold-x');
-        if (x) x.textContent = on ? '▾ 접기' : '📂 펼쳐보기';
-      });
-    });
+    bsBindFoldToggles(root);
     root.querySelectorAll('[data-bsmode]').forEach(function (b) {
       b.addEventListener('click', function () {
         ui.bsMode = b.getAttribute('data-bsmode') === '4w' ? '4w' : '1w';
@@ -9819,26 +9833,7 @@
         renderBoardSchedulePage();
       });
     }
-    /* 김재봉 님 2026-12-01 지시: 구분·코스 필터를 없앴으므로 그 버튼 처리는 두지 않는다.
-       검색은 입력이 멈추면 다시 그리되, 다시 그린 뒤 입력칸에 초점과 커서를 되돌려 준다. */
-    var srIn = root.querySelector('#bsSearchIn');
-    if (srIn) {
-      var qTimer = null;
-      var applyQ = function () {
-        var caret = srIn.selectionStart;
-        ui.bsQ = srIn.value;
-        renderBoardSchedulePage();
-        var ni = root.querySelector('#bsSearchIn');
-        if (ni) {
-          ni.focus();
-          try { ni.setSelectionRange(caret, caret); } catch (e) { }
-        }
-      };
-      srIn.addEventListener('input', function () {
-        if (qTimer) clearTimeout(qTimer);
-        qTimer = setTimeout(applyQ, 120);
-      });
-    }
+    /* r211 — 검색은 koSearchBind('bsSearchIn', …, 120)이 결과 폴더만 갱신한다 (한글 조합 보호 · 입력칸 유지) */
     var allBtn = root.querySelector('#bsShowAll');
     if (allBtn) {
       allBtn.addEventListener('click', function () {
@@ -10819,6 +10814,23 @@
   function openRandExcludeModal() {
     if (!db || !db.placements) return;
     var q = '';
+    /* r211 — 목록(#reListBox)만 따로 그리는 함수 — 검색 중에는 입력칸(#reSearch)을 다시 만들지 않는다 */
+    function reListInner() {
+      var map = loadRandExclMap();
+      var ql = q.trim().toLowerCase();
+      var listHTML = db.placements.filter(function (p) {
+        if (!ql) return true;
+        return (p.name + ' ' + p.dong + ' ' + p.day + '요일').toLowerCase().indexOf(ql) >= 0;
+      }).map(function (p) {
+        var on = !!map[p.id];
+        return '<label class="re-item' + (on ? ' on' : '') + '">' +
+          '<input type="checkbox" data-rechk="' + esc(p.id) + '"' + (on ? ' checked' : '') + '>' +
+          '<span><b>' + esc(p.name) + '</b></span>' +
+          '<span class="re-sub">' + esc(p.dong) + ' · ' + esc(p.day) + '</span>' +
+        '</label>';
+      }).join('');
+      return listHTML || '<div style="padding:12px;color:#64748b">검색 결과가 없습니다.</div>';
+    }
     function renderBody() {
       var map = loadRandExclMap();
       var dongs = {};
@@ -10835,19 +10847,6 @@
         return '<button type="button" class="re-dong-chip' + cls + '" data-redong="' + esc(dn) + '">' +
           esc(dn) + ' (' + (d.excl ? (d.excl + '/' + d.total) : d.total) + ')</button>';
       }).join('');
-      var ql = q.trim().toLowerCase();
-      var shown = db.placements.filter(function (p) {
-        if (!ql) return true;
-        return (p.name + ' ' + p.dong + ' ' + p.day + '요일').toLowerCase().indexOf(ql) >= 0;
-      });
-      var listHTML = shown.map(function (p) {
-        var on = !!map[p.id];
-        return '<label class="re-item' + (on ? ' on' : '') + '">' +
-          '<input type="checkbox" data-rechk="' + esc(p.id) + '"' + (on ? ' checked' : '') + '>' +
-          '<span><b>' + esc(p.name) + '</b></span>' +
-          '<span class="re-sub">' + esc(p.dong) + ' · ' + esc(p.day) + '</span>' +
-        '</label>';
-      }).join('');
       var cnt = Object.keys(map).length;
       return '<div class="re-top">' +
           '<span class="hint-txt" style="margin:0">현재 제외됨: <b style="color:#b91c1c">' + cnt + '곳</b> / 전체 ' + db.placements.length + '곳</span>' +
@@ -10858,7 +10857,7 @@
         '</div>' +
         '<div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px">읍면동 일괄 제외/해제 (클릭)</div>' +
         '<div class="re-dongs" id="reDongBox">' + dongChips + '</div>' +
-        '<div class="re-list" id="reListBox">' + (listHTML || '<div style="padding:12px;color:#64748b">검색 결과가 없습니다.</div>') + '</div>';
+        '<div class="re-list" id="reListBox">' + reListInner() + '</div>';
     }
     openModal({
       title: '🚫 빼고 싶은 게시대 (자동 배정에서 제외)',
@@ -10886,16 +10885,26 @@
           syncRandExclBadges();
           renderPickUI();
         }
-        function bindInside() {
-          if ($('#reSearch')) {
-            onEl('#reSearch', 'input', function () {
-              q = this.value;
-              var curPos = this.selectionStart || q.length;
+        function bindReList() {
+          $$('#reListBox [data-rechk]').forEach(function (chk) {
+            chk.addEventListener('change', function () {
+              var pid = this.getAttribute('data-rechk');
+              var map = loadRandExclMap();
+              if (this.checked) map[pid] = true; else delete map[pid];
+              saveRandExclMap(map);
               refreshModal();
-              var rs = $('#reSearch');
-              if (rs) { try { rs.focus(); rs.setSelectionRange(curPos, curPos); } catch (e) { } }
             });
-          }
+          });
+        }
+        function bindInside() {
+          /* r211 — 빼기 모달 검색: 조합 중에는 목록을 건드리지 않고, 조합이 끝나면 목록만 갱신한다 */
+          koSearchBind('reSearch', function (el) {
+            q = el.value || '';
+            var lb = document.getElementById('reListBox');
+            if (!lb) return;
+            lb.innerHTML = reListInner();
+            bindReList();
+          });
           if ($('#btnReClearAll')) {
             onEl('#btnReClearAll', 'click', function () {
               saveRandExclMap({});
@@ -10915,15 +10924,7 @@
               toast(dn + (allOn ? ' 일괄 제외를 해제했습니다.' : ' 전체(' + ids.length + '곳)를 자동 배정에서 뺐습니다.'));
             });
           });
-          $$('#reListBox [data-rechk]').forEach(function (chk) {
-            chk.addEventListener('change', function () {
-              var pid = this.getAttribute('data-rechk');
-              var map = loadRandExclMap();
-              if (this.checked) map[pid] = true; else delete map[pid];
-              saveRandExclMap(map);
-              refreshModal();
-            });
-          });
+          bindReList();
         }
         bindInside();
         if ($('#btnReApplyRand')) {
@@ -13081,7 +13082,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r210" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r211" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, m.birth || '760605') +
@@ -13645,6 +13646,7 @@
     return { id: ph.id, week: weekStartOf(ph.week), pid: ph.pid, dong: String(ph.dong || ''), at: ph.at || '', by: photoByDisplay(ph),
       uploadedAt: ph.uploadedAt || ph.at || '', expiresAt: photoExpireISO(ph), daysLeft: photoDaysLeft(ph),
       archived: photoArchived(ph), bytes: photoBytesOf(ph), quality: Number(ph.quality) || 0,
+      primary: ph.primary === undefined ? null : !!ph.primary,   /* r211 — 같은 게시대·동 2컷 중 대표(true)/제외(false) · 미지정 null */
       name: ph.name || '', w: ph.w || 0, h: ph.h || 0, sample: !!ph.sample,
       url: photoUrlOf(ph), path: ph.path || '', storage: photoIsStorage(ph),
       size: String(photoDataOf(ph) || '').length,
@@ -13671,6 +13673,40 @@
       });
     });
   }
+  /* ── r211 — 같은 (주차 · 게시대 · 동) 칸에 사진이 두 컷 이상이면 회원 화면에는 대표 1장만 보여 준다
+     (2027-01-02 김재봉 님 지시 "마이페이지 사진이 겹치는거 / 잘나온 한장만 출력하자니까 / 육교a, 잠홍b, 석지a, 예천b")
+     · ph.primary === true 로 표시된 사진이 있으면 그 1장(여러 장이면 최신 등록 순 첫 1장)
+     · ph.primary === false 는 true 가 없을 때에도 뒤로 밀고, 그래도 동률이면 기존 정렬(먼저 등록된 순) 첫 1장
+     · photoStore()/photosOfCell()/관리자 게첨사진 화면은 원본 그대로 — 여기서는 회원에게 보여 줄 목록만 고른다
+     · primary 키가 없는 사진(296장)은 그대로 두다가, 같은 칸에 2장 이상일 때만 위 규칙으로 1장을 고른다 */
+  function photoCellKeyOf(ph) {
+    return weekStartOf(ph.week) + '|' + String(ph.pid) + '|' + String(ph.dong || '').trim().toUpperCase();
+  }
+  function dedupePhotosByCell(list) {
+    var src = (list || []).slice();
+    var groups = {}, chosen = {};
+    src.forEach(function (ph) {
+      if (!ph) return;
+      var k = photoCellKeyOf(ph);
+      (groups[k] = groups[k] || []).push(ph);
+    });
+    function whenOf(ph) { return String(ph.uploadedAt || ph.at || ''); }
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k];
+      if (g.length === 1) { chosen[k] = g[0]; return; }
+      var trues = g.filter(function (ph) { return ph.primary === true; });
+      if (trues.length) {   /* 1순위: primary === true — 여러 개면 최신 등록 순 첫 1장 */
+        trues.sort(function (a, b) { return whenOf(b).localeCompare(whenOf(a)) || cmpIdNum(b.id, a.id); });
+        chosen[k] = trues[0];
+        return;
+      }
+      var pref = g.filter(function (ph) { return ph.primary !== false; });   /* 2순위: primary === false 제외 */
+      if (!pref.length) pref = g;
+      pref.sort(function (a, b) { return whenOf(a).localeCompare(whenOf(b)) || cmpIdNum(a.id, b.id); });
+      chosen[k] = pref[0];   /* 3순위: 먼저 등록된 1장 (예전 photoProofList 와 같은 결정적 규칙) */
+    });
+    return src.filter(function (ph) { return ph && chosen[photoCellKeyOf(ph)] === ph; });
+  }
   function photosForApp(a, opts) {
     if (!a) return [];
     var withArchive = !!(opts && opts.includeArchived);
@@ -13683,9 +13719,11 @@
       });
       if (hit) out.push(ph);
     });
-    return out.sort(function (x, y) {
+    out.sort(function (x, y) {
       return String(x.at || '').localeCompare(String(y.at || '')) || cmpIdNum(x.id, y.id);
     });
+    if (opts && opts.raw) return out;   /* r211 — 원본 전부(관리자·검증용) */
+    return dedupePhotosByCell(out);   /* r211 — 회원 화면 기본: 같은 (주차·게시대·동) 대표 1장만 */
   }
   /* ══════════════════════════════════════════════════════════════════════
      r188 — 게첨사진이 올라온 게시대·자리는 '게시완료' 처리
@@ -14329,6 +14367,15 @@
     var cell = (p ? p.name : '게시대') + ' ' + photoDongLabel(ph.pid, ph.dong);
     var apps = photoAppsOfCell(ph.week, ph.pid, ph.dong);
     var arch = photoArchived(ph);
+    /* r211 — 관리자 게첨사진 화면: 같은 (주차·게시대·동)에 2장 이상이면 회원 마이페이지에 뜨는 대표 1장에 '대표' 배지 */
+    var repBadge = '';
+    if (mode === 'admin') {
+      var sibs = photosOfCell(ph.week, ph.pid, ph.dong);
+      if (sibs.length > 1) {
+        var rep = dedupePhotosByCell(sibs)[0];
+        if (rep && rep.id === ph.id) repBadge = ' <span class="badge b-green pc-rep" title="마이페이지에는 같은 게시대·동 사진 2컷 중 이 대표 1장만 보입니다"><i></i>대표</span>';
+      }
+    }
     var btns = (mode === 'archive')
       ? '<button class="btn sm ghost" type="button" data-photoview="' + esc(ph.id) + '">🔍 미리보기</button>' +
         '<button class="btn sm" type="button" data-photodl="' + esc(ph.id) + '" data-photofor="">📥 다운로드</button>' +
@@ -14340,7 +14387,7 @@
         '<button class="btn sm" type="button" data-photoproof="' + esc(a ? a.id : '') + '" data-phid="' + esc(ph.id) + '">🖨️ 인쇄</button>';
     return '<div class="photo-card' + (ph.sample ? ' sample' : '') + (arch ? ' archived' : '') + '">' +
       '<div class="pc-img" data-photoview="' + esc(ph.id) + '" role="button" tabindex="0" title="클릭하면 확대 보기"><img src="' + photoDataOf(ph) + '" alt="' + esc(cell) + ' 게첨사진" loading="lazy"></div>' +
-      '<div class="pc-meta"><b>' + esc(cell) + '</b>' +
+      '<div class="pc-meta"><b>' + esc(cell) + repBadge + '</b>' +
         '<span>' + esc(ph.at || '') + ' · ' + esc(photoByDisplay(ph)) + '</span>' +
         '<span style="font-weight:700;color:var(--navy3)">' + esc(periodTxt(ph.week)) + '</span>' +
         '<span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + photoRetainBadgeHTML(ph) +
@@ -17106,15 +17153,6 @@
     /* 상태 요약 칸 — 칩을 누르면 아래 폴더가 그 상태만으로 걸러진다 (r128) */
     var mine = mpStatusFilter(mineAll);
     if ($('#mpSummary')) $('#mpSummary').innerHTML = mpSummaryHTML(mineAll);
-    var curWk = currentPostingWeek();
-    var liveWk = weekStartOf(CUR.start);
-    var drawWk = mpDrawWeekOf();      /* 이번 주 추첨 → 다음 주 게시 회차 (예: 12.07~12.13) */
-    var liveNow = mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) === liveWk; });
-    var drawn = drawWk ? mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) === drawWk; }) : [];
-    var cur = mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) === curWk; });
-    var upcoming = mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) > curWk; });
-    var past = mine.filter(function (a) { var w = weekStartOf(a.start || ROUND.postStart); return w < curWk && w !== liveWk && w !== drawWk; });
-    upcoming.sort(function (a, b) { return String(a.start) < String(b.start) ? -1 : 1; });
 
     /* 목록 한 건을 누르면 mypage-detail.html?id=... 로 이동한다 (별도 페이지) */
 
@@ -17135,37 +17173,71 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>' +
       '<input type="search" id="mpSearch" class="ko-ime" lang="ko" placeholder="접수번호 · 실제 광고주 · 문구 · 게시대 검색" aria-label="내 접수 검색" value="' + esc(String(ui.mpq || '')) + '">' +
       '</div>';
+    /* r211 — 결과 영역은 따로 감싼다: 글자를 칠 때는 #mpResults 안만 갈아 끼워 검색칸(#mpSearch)·한글 조합이 끊기지 않는다 */
+    html += '<div id="mpResults">' + mpResultsHTML(mine) + '</div>';
+    $('#mpBody').innerHTML = html;
+    try { applyPastSearch(); } catch (e) { }   /* 지난 내역 검색어·건수·빈 결과를 다시 그린 뒤 복원 */
+  }
+  /* r211 — 마이페이지 검색 결과(접힘 폴더 · 입금 안내)만 새로 그린다. 검색칸(#mpSearch)은 그대로 둔다 */
+  function mpResultsHTML(mine) {
+    var curWk = currentPostingWeek();
+    var liveWk = weekStartOf(CUR.start);
+    var drawWk = mpDrawWeekOf();      /* 이번 주 추첨 → 다음 주 게시 회차 (예: 12.07~12.13) */
+    var liveNow = mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) === liveWk; });
+    var drawn = drawWk ? mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) === drawWk; }) : [];
+    var cur = mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) === curWk; });
+    var upcoming = mine.filter(function (a) { return weekStartOf(a.start || ROUND.postStart) > curWk; });
+    var past = mine.filter(function (a) { var w = weekStartOf(a.start || ROUND.postStart); return w < curWk && w !== liveWk && w !== drawWk; });
+    upcoming.sort(function (a, b) { return String(a.start) < String(b.start) ? -1 : 1; });
+    var res = '';
     /* 폴더 제목은 일반 사용자가 한눈에 알아보게 쉽게 (2026-11-30 김재봉 님 지시) */
-    html += '<div class="callout info mp-foldhint" style="margin-bottom:12px"><div>💡 <b>폴더가 기본적으로 접혀 있습니다</b> — 보고 싶은 폴더 제목을 누르면 펼쳐지고, 위에서 검색하면 바로 펼쳐집니다.</div></div>';
+    res += '<div class="callout info mp-foldhint" style="margin-bottom:12px"><div>💡 <b>폴더가 기본적으로 접혀 있습니다</b> — 보고 싶은 폴더 제목을 누르면 펼쳐지고, 위에서 검색하면 바로 펼쳐집니다.</div></div>';
     /* 🔁 반복접수 내역 — 다른 폴더와 같은 접힘/펼침으로 (2026-12-01 김재봉 님 지시 "반복접수도 폴더 만들어서 미리접수 위나 아래로 · 반복접수수정버튼 추가") */
     var repList = mine.filter(function (a) { return a && a.autoRepeat; });
     /* 이번 주 게시 중 → 🎯 추첨 결과(다음 주 게시) → 지금 접수 중 → 🔁 반복접수 내역 → 미리 접수한 내역 → 지난 내역 (모두 기본 접힘 · 접기 우선) */
     /* 칩 필터를 켜면 그 상태의 건이 있는 폴더만 남긴다 (r128) */
     var mpSf = !!ui.mpStatus;
     if (!mpSf || liveNow.length) {
-      html += mpSectionHTML('live', '🔥 이번 주 게시 중 (' + dstr(liveWk) + ' ~ ' + dstr(CUR.end) + ')', liveNow.length + '건', liveNow,
+      res += mpSectionHTML('live', '🔥 이번 주 게시 중 (' + dstr(liveWk) + ' ~ ' + dstr(CUR.end) + ')', liveNow.length + '건', liveNow,
         '<div class="callout warn" style="margin:2px 0 12px">' + IC.alert + '<div>이 주간은 협회 일괄 게첨이 끝났습니다 — <b>광고대행사는 직접 현장에 설치(게첨)</b>, <b>일반인은 규정상 직접 설치가 금지되어 반드시 옥외광고업 등록 광고사에 의뢰</b>해야 합니다.</div></div>', false);
     }
-    if (!mpSf || drawn.length) html += mpDrawSectionHTML(drawWk, drawn);
-    if (!mpSf || cur.length) html += mpSectionHTML('cur', IC.doc + ' 지금 접수 중 (' + esc(weekRangeTxt(curWk)) + ')', cur.length + '건 · 진행 중', cur, '', false);
-    if (!mpSf || repList.length) html += mpRepeatSectionHTML(repList);
-    if (!mpSf || upcoming.length) html += mpSectionHTML('up', IC.cal + ' 미리 접수한 내역 (예약)', upcoming.length + '건', upcoming, '', false);
-    if (!mpSf || past.length) html += mpSectionHTML('past', IC.cal + ' 지난 내역 (종료)', past.length + '건', past, '', false, { search: true });
+    if (!mpSf || drawn.length) res += mpDrawSectionHTML(drawWk, drawn);
+    if (!mpSf || cur.length) res += mpSectionHTML('cur', IC.doc + ' 지금 접수 중 (' + esc(weekRangeTxt(curWk)) + ')', cur.length + '건 · 진행 중', cur, '', false);
+    if (!mpSf || repList.length) res += mpRepeatSectionHTML(repList);
+    if (!mpSf || upcoming.length) res += mpSectionHTML('up', IC.cal + ' 미리 접수한 내역 (예약)', upcoming.length + '건', upcoming, '', false);
+    if (!mpSf || past.length) res += mpSectionHTML('past', IC.cal + ' 지난 내역 (종료)', past.length + '건', past, '', false, { search: true });
     if (mpSf && !mine.length) {
-      html += '<div class="panel"><div class="empty">' + IC.empty + '<div>‘' + esc(mpStatusGroup(ui.mpStatus).label) + '’ 상태의 접수가 없습니다.<br><span class="sm">위 <b>전체</b>를 누르면 모든 접수를 다시 볼 수 있습니다.</span></div></div></div>';
+      res += '<div class="panel"><div class="empty">' + IC.empty + '<div>‘' + esc(mpStatusGroup(ui.mpStatus).label) + '’ 상태의 접수가 없습니다.<br><span class="sm">위 <b>전체</b>를 누르면 모든 접수를 다시 볼 수 있습니다.</span></div></div></div>';
     }
 
     var needPay = mine.filter(function (a) { return (a.status === '입고대기' || a.status === '잔여석확정') && !a.paid; });
     if (needPay.length) {
       var needTotal = 0;
       needPay.forEach(function (a) { needTotal += feeFor(awardedOf(a) || qtyOf(a), a.days).total; });
-      html += '<div class="panel"><div class="panel-head"><h3>' + IC.money + ' 입금 안내 (가상계좌)</h3></div>' +
+      res += '<div class="panel"><div class="panel-head"><h3>' + IC.money + ' 입금 안내 (가상계좌)</h3></div>' +
         '<div class="bank"><h4>' + IC.money + ' 농협 301-0123-4567-89</h4>' +
         '<div class="acct"><small>예금주</small>(사)충청남도옥외광고협회 서산시지부</div>' +
         '<p>입금자명은 반드시 <b style="color:#fff">실제 광고주명</b>으로 입력해 주세요. 대상 ' + needPay.length + '건 · <b style="color:#fff">배정 매수 × 1매 단가(' + won(FEE.total) + ')</b> · 합계 <b style="color:#fff">' + won(needTotal) + '</b><br>입금과 함께 <b style="color:#fff">현수막 실물을 ' + dfmt(ROUND.deliverBy) + ' ' + ROUND.deliverTime + '까지</b> 협회로 입고해 주세요. 미입고 시 자동 취소(반려)됩니다.</p></div></div>';
     }
-    $('#mpBody').innerHTML = html;
-    try { applyPastSearch(); } catch (e) { }   /* 지난 내역 검색어·건수·빈 결과를 다시 그린 뒤 복원 */
+    return res;
+  }
+  /* r211 — #mpSearch 검색 적용: 검색칸(#mpSearch)은 그대로 두고 결과 영역(#mpResults)만 새로 그린다 */
+  function applyMypageSearch() {
+    if (!has('mpBody') || PAGE === 'mypage-detail') return;
+    var box = document.getElementById('mpResults');
+    if (!box || mypageLocked()) { try { renderMypage(); } catch (e) { } return; }
+    var m = currentMember();
+    var gPhone = m ? '' : mypageGuestPhone();
+    var mineAll = db.apps.filter(function (a) { return m ? memberAppFilter(a, m) : guestAppFilter(a, gPhone); });
+    /* 최신 접수 순(내림차순) — 같은 시각이면 접수번호 큰 것 먼저 */
+    mineAll.sort(function (a, b) {
+      var x = String(a.appliedAt || ''), y = String(b.appliedAt || '');
+      if (x !== y) return x < y ? 1 : -1;
+      return String(b.id || '') < String(a.id || '') ? -1 : 1;
+    });
+    var mine = mpStatusFilter(mineAll);
+    box.innerHTML = mpResultsHTML(mine);
+    try { applyPastSearch(); } catch (e2) { }
   }
 
   /* ---------------------------------------------------------------
@@ -17761,7 +17833,7 @@
   }
 
   /* ④ 관리자 회원 비밀번호 관리 패널 (admin-members.html) */
-  function renderAdminPwPanel() {
+  function renderAdminPwPanel(opts) {
     if (!has('pwAdminTable')) return;
     var can = canManageMemberPw();
     var list = memberList().slice();
@@ -17800,9 +17872,7 @@
       if (!!a.mustChangePw !== !!b.mustChangePw) return a.mustChangePw ? -1 : 1;
       return String(a.company || '') < String(b.company || '') ? -1 : 1;
     });
-    tbl.innerHTML =
-      '<input class="input sm preset-search" type="search" id="pwAdminSearch" placeholder="업체명 · 대표자 · 아이디 · 이메일로 찾기" autocomplete="off" value="' + esc(ui.pwq || '') + '">' +
-      '<table><thead><tr><th>업체·단체</th><th>아이디 · 등록 이메일</th><th>비밀번호 상태</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
+    var pwTableHTML = '<table><thead><tr><th>업체·단체</th><th>아이디 · 등록 이메일</th><th>비밀번호 상태</th><th style="text-align:right">처리</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (m) {
         var temp = !!m.mustChangePw;
         var email = String(m.email || '').trim();
@@ -17814,12 +17884,12 @@
           '<td style="text-align:right;white-space:nowrap"><button class="btn sm" type="button" data-pwreset="' + esc(m.id) + '">🔑 임시 비밀번호 초기화</button></td></tr>';
       }).join('') : '<tr><td colspan="4" class="sm" style="text-align:center;padding:18px">검색 결과가 없습니다.</td></tr>') +
       '</tbody></table>';
-    if ($('#pwAdminSearch')) onEl('#pwAdminSearch', 'input', function () {
-      ui.pwq = String(this.value || '');
-      renderAdminPwPanel();
-      var el = $('#pwAdminSearch');
-      if (el) { try { el.focus(); el.setSelectionRange(ui.pwq.length, ui.pwq.length); } catch (e) { } }
-    });
+    /* r211 — 검색 중에는 표(#pwAdminRows)만 갈아 끼워 검색칸(#pwAdminSearch)·한글 조합이 끊기지 않게 한다 */
+    var pwRowsBox = (opts && opts.rowsOnly) ? document.getElementById('pwAdminRows') : null;
+    if (pwRowsBox) { pwRowsBox.innerHTML = pwTableHTML; return; }
+    tbl.innerHTML =
+      '<input class="input sm preset-search" type="search" id="pwAdminSearch" placeholder="업체명 · 대표자 · 아이디 · 이메일로 찾기" autocomplete="off" value="' + esc(ui.pwq || '') + '">' +
+      '<div id="pwAdminRows">' + pwTableHTML + '</div>';
   }
 
   /* ⑤ 마이페이지 계정 관리 — 이메일 등록 · 비밀번호 변경 */
@@ -18266,9 +18336,9 @@
       foot: authFoot(ui.authTab),
       after: function () {
         if ($('#btnAuthLogin')) onEl('#btnAuthLogin', 'click', function () { submitLogin(); });
-        /* 회원사 프리셋 검색 — 가입업체가 수십~백여 곳이어도 목록이 깨지지 않게 (2026-11-30) */
-        if ($('#presetSearch')) onEl('#presetSearch', 'input', function () {
-          var q = String(this.value || '').trim().toLowerCase(), n = 0, list = $('#presetList');
+        /* 회원사 프리셋 검색 — 가입업체가 수십~백여 곳이어도 목록이 깨지지 않게 (2026-11-30) · r211 한글 조합 보호는 koSearchBind('presetSearch') */
+        koSearchBind('presetSearch', function (el) {
+          var q = String(el.value || '').trim().toLowerCase(), n = 0, list = $('#presetList');
           if (!list) return;
           Array.prototype.forEach.call(list.children, function (b) {
             var hay = b.getAttribute('data-preset-search') || '';
@@ -20353,16 +20423,7 @@
         if (x) x.textContent = on ? '▾ 접기' : '📂 펼쳐보기';
       });
     });
-    /* 게시대·동 검색 — 입력이 멈추면 다시 그리고, 결과가 있는 폴더를 저절로 펼친다 */
-    var offQIn = $('#offSearchIn');
-    if (offQIn && !offQIn._offQBound) {
-      offQIn._offQBound = true;
-      var offQTimer = null;
-      offQIn.addEventListener('input', function () {
-        if (offQTimer) clearTimeout(offQTimer);
-        offQTimer = setTimeout(function () { ui.offQ = offQIn.value; renderOffPanel(); }, 140);
-      });
-    }
+    /* r211 — 게시대·동 검색(#offSearchIn)은 koSearchBind('offSearchIn', …, 140)이 처리 (한글 조합 보호 · 결과 폴더만 갱신) */
     if ($('#offSlots')) $('#offSlots').innerHTML = offSlotListHTML();
     renderOffQty();
     renderOffRecBox();
@@ -20952,16 +21013,7 @@
         ((qD || statD || kindD)
           ? '검색·필터에 해당하는 접수 건이 없습니다. (이 주차 전체 ' + drawTotalN + '건)'
           : weekRangeTxt(s) + ' 게첨 주에 접수된 건이 없습니다.') + '</div></div>';
-    /* 검색어 입력이 멈추면 다시 그린다 — 한 번만 연결 */
-    var dqIn = $('#drawSearchIn');
-    if (dqIn && !dqIn._drawQBound) {
-      dqIn._drawQBound = true;
-      var dqTimer = null;
-      dqIn.addEventListener('input', function () {
-        if (dqTimer) clearTimeout(dqTimer);
-        dqTimer = setTimeout(function () { ui.drawQ = dqIn.value; ui.drawAll = false; renderDrawWeek(); }, 140);
-      });
-    }
+    /* r211 — 추첨 주차 검색(#drawSearchIn)은 koSearchBind('drawSearchIn', …, 140)이 처리 (한글 조합 보호) */
   }
 
   function renderAdmin() {
@@ -27156,7 +27208,7 @@
     applySubtabPerms();
     return m;
   }
-  function renderMemberAppointPanel() {
+  function renderMemberAppointPanel(opts) {
     var box = $('#memberAppointBox');
     if (!box) return;
     var all = memberList();
@@ -27225,10 +27277,13 @@
         '</tr>';
     }).join('');
     if (!rows) rows = '<tr><td colspan="3" class="sm" style="text-align:center;padding:18px">조건에 맞는 회원사·직원이 없습니다.</td></tr>';
-    box.innerHTML = bar +
-      '<div class="table-wrap ma-table-wrap"><table><thead><tr>' +
+    var tableHTML = '<div class="table-wrap ma-table-wrap"><table><thead><tr>' +
       '<th>구분</th><th>성명 · 업체 · 아이디</th><th>승인팀 임명 / 해제 (중복 임명 가능)</th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    /* r211 — 검색 중에는 표(#maRows)만 갈아 끼워 검색칸(#maSearch)·한글 조합이 끊기지 않게 한다 */
+    var rowsBox = (opts && opts.rowsOnly) ? document.getElementById('maRows') : null;
+    if (rowsBox) { rowsBox.innerHTML = tableHTML; return; }
+    box.innerHTML = bar + '<div id="maRows">' + tableHTML + '</div>';
   }
   function syncMasterTab() {
     var mt = $('#masterTab');
@@ -28531,10 +28586,76 @@
     }, false);
   }
 
+  /* ── r211 — 한글 IME(자모음 분리) 안전 검색 디스패처 ──────────────────────────────
+     2027-01-02 김재봉 님 지시 "마이페이지 검색창 한글이 자모음푼리 / 다른창 검색도 확인바람"
+     · 조합 중(input 이벤트의 isComposing · keyCode 229, 또는 compositionstart~compositionend 사이)에는
+       검색을 적용하지 않는다 → 입력칸 DOM·포커스·조합 세션을 건드리지 않는다.
+     · compositionend 뒤 딱 한 번, × 지우기(search 이벤트) · Enter · change · Escape 에 즉시 적용한다.
+     · 검색칸은 페이지를 다시 그릴 때마다 새로 생길 수 있으므로 document 위임(capture)으로 id 별로 처리한다. */
+  var KO_SEARCHES = {};        /* id → { fn(el), wait(ms), timer, composing } */
+  function koSearchBind(id, fn, wait) {
+    KO_SEARCHES[id] = { fn: fn, wait: Number(wait) || 0, timer: 0, composing: false };
+  }
+  function koSearchRun(id) {
+    var r = KO_SEARCHES[id]; if (!r) return;
+    if (r.timer) { clearTimeout(r.timer); r.timer = 0; }
+    var el = document.getElementById(id);
+    if (!el) return;
+    try { r.fn(el); } catch (e) { }
+  }
+  function koSearchApply(id) {
+    var r = KO_SEARCHES[id]; if (!r) return;
+    if (r.timer) clearTimeout(r.timer);
+    if (!r.wait) { koSearchRun(id); return; }
+    r.timer = setTimeout(function () { r.timer = 0; koSearchRun(id); }, r.wait);
+  }
+  function koSearchInstall() {
+    document.addEventListener('compositionstart', function (e) {
+      var t = e.target; if (t && t.id && KO_SEARCHES[t.id]) KO_SEARCHES[t.id].composing = true;
+    }, true);
+    document.addEventListener('compositionend', function (e) {
+      var t = e.target; if (!t || !t.id || !KO_SEARCHES[t.id]) return;
+      KO_SEARCHES[t.id].composing = false;
+      koSearchRun(t.id);   /* 한글 조합이 끝나면 딱 한 번 검색 적용 */
+    }, true);
+    document.addEventListener('input', function (e) {
+      var t = e.target; if (!t || !t.id || !KO_SEARCHES[t.id]) return;
+      var r = KO_SEARCHES[t.id];
+      if (r.composing || (e && (e.isComposing || e.keyCode === 229))) return;   /* 한글 조합 중 — 건너뛴다 */
+      koSearchApply(t.id);
+    }, true);
+    document.addEventListener('search', function (e) {   /* type=search × 지우기 · Enter */
+      var t = e.target; if (t && t.id && KO_SEARCHES[t.id]) koSearchRun(t.id);
+    }, true);
+    document.addEventListener('change', function (e) {
+      var t = e.target; if (t && t.id && KO_SEARCHES[t.id]) koSearchRun(t.id);
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      var t = e.target; if (!t || !t.id || !KO_SEARCHES[t.id]) return;
+      if (e.key === 'Enter') { e.preventDefault(); koSearchRun(t.id); return; }
+      if (e.key === 'Escape' && t.value) {   /* Esc — 검색어 지우기 (모달 안 검색칸은 모달을 닫지 않는다) */
+        e.preventDefault(); e.stopPropagation(); t.value = ''; koSearchRun(t.id);
+      }
+    }, true);
+  }
+
   function bindEvents() {
     document.addEventListener('click', onClick);
     bindFileDropDelegation();     /* r154 — 등록증·서류 파일 끌어놓기 (위임) */
-    if ($('#gradeSearch')) onEl('#gradeSearch', 'input', function () { renderMemberGradesPanel(); });
+    /* r211 — 모든 검색창: 한글 조합(IME) 보호 + 조합 종료 후 1회 적용 */
+    koSearchInstall();
+    koSearchBind('gradeSearch', function () { renderMemberGradesPanel(); });
+    koSearchBind('photoFolderQuery', function (el) { ui.photoFolderQuery = el.value || ''; renderPhotoPanel(); });
+    koSearchBind('arcQuery', function (el) { ui.arcQuery = el.value || ''; renderPhotoArchive(); });
+    koSearchBind('thSearch', function (el) { ui.themeSearch = el.value; renderThemeAdmin(); });
+    koSearchBind('offSearchIn', function (el) { ui.offQ = el.value; renderOffPanel(); }, 140);
+    koSearchBind('drawSearchIn', function (el) { ui.drawQ = el.value; ui.drawAll = false; renderDrawWeek(); }, 140);
+    koSearchBind('bsSearchIn', function (el) { ui.bsQ = el.value; renderBoardSchedulePage({ resultsOnly: true }); }, 120);
+    koSearchBind('pickSearch', function (el) { ui.pq = el.value; ui.pickPage = 0; renderPickUI(); });
+    koSearchBind('paySearch', function (el) { ui.payq = el.value; renderPayDeliver(); });
+    koSearchBind('maSearch', function (el) { ui.maSearch = el.value; renderMemberAppointPanel({ rowsOnly: true }); });
+    koSearchBind('pwAdminSearch', function (el) { ui.pwq = String(el.value || ''); renderAdminPwPanel({ rowsOnly: true }); });
+    koSearchBind('mpSearch', function (el) { ui.mpq = el.value; applyMypageSearch(); });
     if ($('#gradeFilter')) onEl('#gradeFilter', 'change', function () { renderMemberGradesPanel(); });
     /* 5인 투표 내역 팝업 — 마우스 호버(PC)와 탭(모바일) 모두 (2026-11-23 김재봉 님 지시) */
     document.addEventListener('mouseover', function (e) {
@@ -28597,10 +28718,7 @@
       renderPhotoPanel();
       toast('게첨 주(' + weekRangeTxt(ui.photoWeek) + ') 폴더 목록을 불러왔습니다.');
     });
-    if ($('#photoFolderQuery')) onEl('#photoFolderQuery', 'input', function () {
-      ui.photoFolderQuery = this.value || '';
-      renderPhotoPanel();
-    });
+    /* r211 — #photoFolderQuery 검색은 koSearchBind('photoFolderQuery')가 처리 (한글 조합 보호) */
     if ($('#photoFolderGrid')) {
       var pfGrid = $('#photoFolderGrid');
       pfGrid.addEventListener('dragover', function (e) {
@@ -28643,7 +28761,7 @@
     if ($('#zipFrom')) onEl('#zipFrom', 'change', renderPhotoZipSummary);
     if ($('#zipTo')) onEl('#zipTo', 'change', renderPhotoZipSummary);
     if ($('#btnZipDownload')) onEl('#btnZipDownload', 'click', function () { runPhotoZipDownload(); });
-    if ($('#arcQuery')) onEl('#arcQuery', 'input', function () { ui.arcQuery = this.value || ''; renderPhotoArchive(); });
+    /* r211 — #arcQuery 검색은 koSearchBind('arcQuery')가 처리 (한글 조합 보호) */
     if ($('#arcFrom')) onEl('#arcFrom', 'change', function () { ui.arcFrom = this.value || ''; renderPhotoArchive(); });
     if ($('#arcTo')) onEl('#arcTo', 'change', function () { ui.arcTo = this.value || ''; renderPhotoArchive(); });
     if ($('#btnArcClear')) onEl('#btnArcClear', 'click', function () {
@@ -29181,7 +29299,7 @@
       renderStatus();
     });
     onEl('#pickDong', 'change', function () { ui.pDong = this.value || ''; ui.pickPage = 0; renderPickUI(); });
-    onEl('#pickSearch', 'input', function () { ui.pq = this.value; ui.pickPage = 0; renderPickUI(); });
+    /* r211 — #pickSearch 는 koSearchBind('pickSearch')가 처리 (한글 조합 보호) */
 
     onEl('#btnDraw', 'click', startDraw);
     /* r196 — 💰 입금 · 입고 확인 한 표 — 전체 선택 · 선택 건 입금/입고 확인 · 인쇄 */
@@ -29203,25 +29321,8 @@
     });
     onEl('#btnPdMissed', 'click', runMissedDelivery);
     onEl('#btnPdPrint', 'click', function () { pdPrint(); });
-    /* 입금 확인 실시간 검색 (2026-11-23 김재봉 님 지시) — r196 부터 입금 · 입고 공용 검색 */
-    onEl('#paySearch', 'input', function () { ui.payq = this.value; renderPayDeliver(); });   /* r197 — 입금·입고 표만 갱신 */
-    /* 마이페이지 실시간 검색 — 위임 처리(목록을 다시 그려도 입력이 이어진다) */
-    document.addEventListener('input', function (e) {
-      var t = e.target;
-      if (!t || t.id !== 'maSearch') return;
-      ui.maSearch = t.value;
-      renderMemberAppointPanel();
-      var el = document.getElementById('maSearch');
-      if (el) { try { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } catch (err) { } }
-    });
-    document.addEventListener('input', function (e) {
-      var t = e.target;
-      if (!t || t.id !== 'mpSearch') return;
-      ui.mpq = t.value;
-      renderMypage();
-      var el = document.getElementById('mpSearch');
-      if (el) { try { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } catch (err) { } }
-    });
+    /* 입금 확인 실시간 검색 (2026-11-23 김재봉 님 지시) — r196 부터 입금 · 입고 공용 검색 · r211 한글 조합 보호는 koSearchBind('paySearch') */
+    /* r211 — #maSearch · #mpSearch 실시간 검색은 koSearchBind('maSearch' / 'mpSearch')가 처리 (한글 조합 보호 · 결과만 갱신) */
     document.addEventListener('input', function (e) {
       var t = e.target;
       if (!t || t.id !== 'mpPastSearch') return;
@@ -29248,7 +29349,6 @@
       t.value = '';
       applyPastSearch();
     });
-    onEl('#paySearch', 'compositionend', function () { ui.payq = this.value; renderPayDeliver(); });
     if ($('#btnOffAdd')) onEl('#btnOffAdd', 'click', function () { registerOfficial(); });
     /* 하단 상시 고정 바 — 주간접수와 같은 위치·동작 (2026-11-30) */
     if ($('#offFootPrev')) onEl('#offFootPrev', 'click', function () {
@@ -29292,7 +29392,7 @@
       toast('테마 코스 "' + t.label + '" (' + t.places.length + '개소)를 저장했습니다 — 현황·3단계·잔여석 테마 필터에 바로 보입니다.');
     });
     if ($('#btnThemeClear')) onEl('#btnThemeClear', 'click', function () { ui.themeSel = {}; renderThemeAdmin(); });
-    if ($('#thSearch')) onEl('#thSearch', 'input', function () { ui.themeSearch = this.value; renderThemeAdmin(); });
+    /* r211 — #thSearch 검색은 koSearchBind('thSearch')가 처리 (한글 조합 보호) */
     onEl('#btnWoPrint', 'click', printWorkOrder);
     onEl('#woAllChk', 'change', function () { ui.woAll = !!this.checked; renderWorkOrder(); });
     if ($('#woLowChk')) onEl('#woLowChk', 'change', function () { ui.woLow = !!this.checked; renderWorkOrder(); });
@@ -30358,7 +30458,10 @@
     photoArchiveList: function () { return photoArchiveList().map(photoMeta); },
     photoArchiveCount: function () { return photoArchiveList().length; },
     photosOfAll: function (week, pid, dong) { return photosOfCell(week, pid, dong, { includeArchived: true }).map(photoMeta); },
-    photosForAll: function (id) { var a = findApp(id); return a ? photosForApp(a, { includeArchived: true }).map(photoMeta) : []; },
+    photosForAll: function (id) { var a = findApp(id); return a ? photosForApp(a, { includeArchived: true, raw: true }).map(photoMeta) : []; },
+    /* r211 — 같은 (주차·게시대·동) 대표 1장 고르기 검증용 */
+    photoDedupe: function (list) { return dedupePhotosByCell(list || []).map(photoMeta); },
+    photoDedupeIds: function (list) { return dedupePhotosByCell(list || []).map(function (ph) { return ph.id; }); },
     photoZipPlan: function (scope, from, to) { return photoZipPlan(scope, from, to).map(photoMeta); },
     photoZipName: function (phId) { var ph = null; photoStore().forEach(function (x) { if (x.id === phId) ph = x; }); return ph ? photoZipEntryName(ph, {}, 'jpg') : ''; },
     photoModeSet: function (m) { ui.photoMode = (m === 'archive') ? 'archive' : 'active'; renderPhotoPanel(); applyRolePanels(); return ui.photoMode; },

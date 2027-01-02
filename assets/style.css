@@ -4174,3 +4174,5 @@ body[data-page="admin-docs"] #woSheet .wo-sum{padding:6px 12px;margin:6px 0 2px}
   body.print-wo .wo-carry-note{color:#b45309 !important;background:#fef3c7 !important;border:1px solid #f59e0b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.print-wo .wo-carry-note b{color:#92400e !important}
 }
+/* r211 — 게첨사진 관리자 카드: 같은 게시대·동 2컷 중 마이페이지에 뜨는 대표 1장 배지 */
+.pc-meta .pc-rep{margin-left:4px;padding:1px 6px;font-size:10px;vertical-align:middle}
