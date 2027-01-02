@@ -6433,7 +6433,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r212';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r213';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12769,9 +12769,9 @@
       '<th style="width:38px">순번</th><th style="width:78px">지역명</th><th>게시장소</th><th style="width:126px">게시기간</th>' +
       '<th style="width:38px">순번</th><th style="width:78px">지역명</th><th>게시장소</th><th style="width:126px">게시기간</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>' +
-      '<div class="desig-note">※ 수수료 — ' + (d.official
-        ? '공문 접수 1매 ' + won(FEE.official) + ' (탈부착·관리비 7,000 + 부가세 700) · <b>시청 인지대 0원 (공문 면제)</b> 또는 공문 별도정산'
-        : '1매 ' + won(FEE.total) + ' (탈부착·관리비 7,000 + 부가세 700 + 시청 인지대 3,000)') + '</div>' +
+      /* r213 (2027-01-02 김재봉 님 지시 — "게시지정서 맨 아랫줄 / 쓰잘데 없는거 쓰지 말고 / 엑셀 원본") —
+         엑셀 원본(2027-현수막게시현황.xlsx [게시지정서] R41C2) 문구를 토씨 하나 안 틀리고 그대로. 일반·공문 모두 같은 한 줄. */
+      '<div class="desig-note">위 내용은 사실과 다름이 없습니다. (사)충남옥외광고협회 서산시지부 041-665-1216</div>' +
       '</div>';
   }
   /* r160 — 일괄 출력 모달 안의 지정서를 눌렀을 때 전역 [data-desig] 클릭 핸들러가
@@ -12991,6 +12991,152 @@
     return k.getUTCFullYear() + '-' + pad2(k.getUTCMonth() + 1) + '-' + pad2(k.getUTCDate());
   }
   function byeoljiReceiptISO() { return BYEOLJI_USE_TODAY_UNTIL_LAUNCH ? kstTodayISO() : todayISO(); }
+  /* ── r213 · 별지 제1호서식 생년월일 비공개 금고 ─────────────────────────────────
+     · 생년월일 6자리는 공용 DB(lottery_state)에 두지 않고, PIN(bcrypt 해시)으로 검증하는
+       Supabase RPC(get_byeolji_births)에서만 받아 온다.
+     · 받아 온 값은 이 탭의 메모리 변수 byeoljiBirthMem 에만 둔다 — localStorage·sessionStorage·db 어디에도 저장하지 않는다.
+     · 탭을 닫거나 새로고침하면 자동으로 잠김(빈칸)으로 돌아간다. PIN 은 코드 어디에도 넣지 않는다. */
+  var byeoljiBirthMem = { unlocked: false, byMember: {}, byCompany: {}, count: 0, busy: false };
+  function byeoljiBirthNorm(s) { return String(s || '').replace(/\s+|\(공문\)/g, ''); }
+  function byeoljiBirthVal(s) { s = String(s || ''); return /^\d{6}$/.test(s) ? s : ''; }
+  function byeoljiBirthClear() {
+    byeoljiBirthMem.unlocked = false;
+    byeoljiBirthMem.byMember = {};
+    byeoljiBirthMem.byCompany = {};
+    byeoljiBirthMem.count = 0;
+    byeoljiBirthMem.busy = false;
+  }
+  function byeoljiBirthOf(m, company) {
+    if (!byeoljiBirthMem.unlocked) return '';
+    var mid = (m && m.id) ? String(m.id) : '';
+    if (mid && byeoljiBirthMem.byMember[mid]) return byeoljiBirthVal(byeoljiBirthMem.byMember[mid]);
+    var ck = byeoljiBirthNorm(company || (m && m.company));
+    if (ck && byeoljiBirthMem.byCompany[ck]) return byeoljiBirthVal(byeoljiBirthMem.byCompany[ck]);
+    return '';
+  }
+  function byeoljiBirthMatchedCount(groups) {
+    if (!byeoljiBirthMem.unlocked) return 0;
+    var n = 0;
+    (groups || []).forEach(function (g) {
+      var m = ((g.memberId && (db.members || []).filter(function (x) { return x.id === g.memberId; })[0]) ||
+        (db.members || []).filter(function (x) { return x.company === g.company; })[0] || {});
+      if (byeoljiBirthOf(m, g.company)) n += 1;
+    });
+    return n;
+  }
+  function renderByeoljiBirthCtrl(groups) {
+    var box = $('#byeoljiBirthCtrl');
+    if (!box) return;
+    if (byeoljiBirthMem.unlocked) {
+      var n = byeoljiBirthMatchedCount(groups);
+      box.innerHTML = '<span class="sm" id="byeoljiBirthState" style="font-weight:700;color:#15803d">✅ 생년월일 해제됨 (' + n + '곳 · 탭 닫으면 자동 잠금)</span>' +
+        '<button class="btn sm" id="btnByeoljiBirthLock" type="button" data-byeoljibirth="lock">🔒 다시 잠그기</button>';
+    } else {
+      box.innerHTML = '<span class="sm" id="byeoljiBirthState" style="font-weight:700;color:#b45309">🔒 생년월일 잠김 (출력 시 빈칸)</span>' +
+        '<button class="btn sm" id="btnByeoljiBirthUnlock" type="button" data-byeoljibirth="unlock">🔓 생년월일 불러오기</button>';
+    }
+  }
+  function byeoljiPinErr(msg) {
+    var e = $('#byeoljiPinErr');
+    if (!e) return;
+    if (msg) { e.textContent = msg; e.style.display = ''; } else { e.textContent = ''; e.style.display = 'none'; }
+  }
+  function submitByeoljiPin() {
+    if (byeoljiBirthMem.busy) return;
+    var inp = $('#byeoljiPinIn');
+    var pin = inp ? String(inp.value || '').trim() : '';
+    if (!pin) { byeoljiPinErr('출력용 비밀번호를 입력해 주세요.'); if (inp) { try { inp.focus(); } catch (e0) { } } return; }
+    byeoljiBirthMem.busy = true;
+    byeoljiPinErr('');
+    var btn = $('#btnByeoljiPinOk');
+    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
+    var doneBtn = function () { if (btn) { btn.disabled = false; btn.textContent = '확인'; } };
+    sbFetch('/rest/v1/rpc/get_byeolji_births', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: { p_pin: pin } }, 15000).then(function (res) {
+      byeoljiBirthMem.busy = false;
+      doneBtn();
+      var d = (res && res.data) || null;
+      if (res && res.ok && d && d.ok === true) {
+        var bmSrc = d.byMember || {}, bcSrc = d.byCompany || {}, bm = {}, bc = {};
+        Object.keys(bmSrc).forEach(function (k) { var v = byeoljiBirthVal(bmSrc[k]); if (v) bm[k] = v; });
+        Object.keys(bcSrc).forEach(function (k) { var v = byeoljiBirthVal(bcSrc[k]); if (v) bc[byeoljiBirthNorm(k)] = v; });
+        byeoljiBirthMem.unlocked = true;
+        byeoljiBirthMem.byMember = bm;
+        byeoljiBirthMem.byCompany = bc;
+        byeoljiBirthMem.count = Number(d.count) || 0;
+        try { if (inp) inp.value = ''; } catch (e1) { }
+        closeModal();
+        renderByeoljiForm();
+        toast('생년월일 잠금을 해제했습니다. 이 탭에서만 표시되며 탭을 닫으면 자동으로 잠깁니다.');
+      } else if (res && res.ok && d && d.ok === false) {
+        byeoljiBirthClear();
+        byeoljiPinErr('비밀번호가 올바르지 않습니다. 다시 입력해 주세요.');
+        if (inp) { inp.value = ''; try { inp.focus(); } catch (e2) { } }
+      } else {
+        byeoljiPinErr('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+      }
+    }, function () {
+      byeoljiBirthMem.busy = false;
+      doneBtn();
+      byeoljiPinErr('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    });
+  }
+  function openByeoljiPinModal() {
+    if (byeoljiBirthMem.busy) return;
+    openModal({
+      title: '🔓 별지 제1호서식 생년월일 불러오기',
+      sub: '출력용 비밀번호를 입력하면 이 탭에서만 생년월일이 표시됩니다.',
+      body: '<div class="field" style="margin-bottom:8px"><label for="byeoljiPinIn">출력용 비밀번호</label>' +
+        '<input class="input" id="byeoljiPinIn" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="출력용 비밀번호"></div>' +
+        '<div class="sm" id="byeoljiPinErr" style="color:#b91c1c;font-weight:700;display:none"></div>' +
+        '<div class="sm" style="color:#475569;margin-top:6px">잠금 해제한 값은 탭을 닫거나 새로고침하면 바로 사라집니다.</div>',
+      foot: '<button class="btn" type="button" data-close>취소</button><button class="btn primary" type="button" id="btnByeoljiPinOk">확인</button>',
+      after: function () {
+        var inp = $('#byeoljiPinIn');
+        if (inp) { setTimeout(function () { try { inp.focus(); } catch (e) { } }, 60); }
+        onEl('#btnByeoljiPinOk', 'click', function () { submitByeoljiPin(); });
+        if (inp) inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); submitByeoljiPin(); } });
+      }
+    });
+  }
+  function byeoljiDoBatchPrint() {
+    var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7));
+    var groups = byeoljiGroupsOfWeek(wk);
+    if (!groups.length) { toast('선택한 주차에 일괄 인쇄할 업체가 없습니다.', true); return; }
+    var off = byeoljiOffsetLoad();
+    var wrap = $('#byeoljiBatchPrintWrap');
+    if (!wrap) return;
+    wrap.innerHTML = groups.map(function (g) { return byeoljiSheetHTML(g, wk, off, ''); }).join('');
+    var rule = $('#printPageRule');
+    /* r212 — 별지 전용 페이지(@page byeolji)에도 A4 세로·여백 0을 못 박아 다른 PC·프린터 드라이버에서도 한 장씩 정확히 나뉘게 */
+    if (rule) rule.textContent = '@page{size:A4 portrait;margin:0}@page byeolji{size:A4 portrait;margin:0}';
+    document.body.classList.add('printing-byeolji-batch');
+    try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
+    setTimeout(function () {
+      document.body.classList.remove('printing-byeolji-batch');
+      if (rule) rule.textContent = '';
+      wrap.innerHTML = '';
+    }, 800);
+  }
+  /* r213 — 일괄 인쇄 전 확인 모달. 잠김 상태면 상단에 「빈칸으로 인쇄됩니다」 안내 + [잠금 해제] 버튼 */
+  function showByeoljiBatch() {
+    var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7));
+    var groups = byeoljiGroupsOfWeek(wk);
+    if (!groups.length) { toast('선택한 주차에 일괄 인쇄할 업체가 없습니다.', true); return; }
+    var note = byeoljiBirthMem.unlocked
+      ? '<div class="callout" style="margin-bottom:10px;background:#f0fdf4;border:1px solid #86efac;color:#166534;padding:8px 12px;border-radius:10px;font-weight:700">✅ 생년월일 해제됨 — 이번 회차 ' + byeoljiBirthMatchedCount(groups) + '곳에 생년월일이 찍힙니다.</div>'
+      : '<div class="callout warn" id="byeoljiBatchLockNote" style="margin-bottom:10px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:8px 12px;border-radius:10px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>🔒 생년월일 잠김 상태 — 빈칸으로 인쇄됩니다</span><button class="btn sm" type="button" id="btnByeoljiBatchUnlock" data-byeoljibirth="unlock">잠금 해제</button></div>';
+    openModal({
+      title: '🖨️ 별지 제1호서식 일괄 인쇄 — ' + groups.length + '업체',
+      sub: weekRangeTxt(wk),
+      closeOnBackdrop: true,
+      body: note + '<div class="sm" style="color:#475569">A4 1장씩 총 ' + groups.length + '장이 인쇄됩니다. 생년월일 칸은 잠금 해제한 경우에만 채워집니다.</div>',
+      foot: '<button class="btn" type="button" data-close>취소</button>' +
+        '<button class="btn primary" type="button" id="btnByeoljiBatchBlankOk">빈칸으로 인쇄 계속</button>',
+      after: function () {
+        onEl('#btnByeoljiBatchBlankOk', 'click', function () { closeModal(); byeoljiDoBatchPrint(); });
+      }
+    });
+  }
   function byeoljiOffsetLoad() {
     var x = 0, y = 0, mode = byeoljiModeLoad();
     try {
@@ -13144,10 +13290,10 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r212" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r213" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
-      f(16.6, 77.5, 12.5, m.birth || '760605') +
+      f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
       f(19.4, 33.5, 22, g.company || '') +
       f(19.4, 77.5, 12.5, bizNo) +
       f(22.2, 33.5, 24, addr) +
@@ -13208,6 +13354,7 @@
     var groups = byeoljiGroupsOfWeek(wk);
     var totalQty = groups.reduce(function (s, g) { return s + g.qty; }, 0);
     var contQty = byeoljiContQtyOfWeek(wk);   /* r210 — 이어 게시로 빠진 매수 안내 */
+    renderByeoljiBirthCtrl(groups);   /* r213 — 생년월일 잠김/해제 상태 표시 */
     if ($('#btnByeoljiBatchPrint')) {
       $('#btnByeoljiBatchPrint').textContent = '🖨️ 이번 회차 전체 일괄 인쇄 (' + groups.length + '업체 · 총 ' + totalQty + '매)';
       $('#btnByeoljiBatchPrint').disabled = !groups.length;
@@ -28946,25 +29093,28 @@
         renderByeoljiForm();
       });
     }
+    /* r213 — 생년월일 잠금 해제/다시 잠그기 (패널 상태줄·일괄 인쇄 모달 안내의 버튼 모두 여기로 모은다) */
+    if (document.addEventListener) {
+      document.addEventListener('click', function (e) {
+        var bt = e.target && e.target.closest ? e.target.closest('[data-byeoljibirth]') : null;
+        if (!bt) return;
+        var act = bt.getAttribute('data-byeoljibirth');
+        if (act === 'unlock') { openByeoljiPinModal(); }
+        else if (act === 'lock') {
+          byeoljiBirthClear();
+          renderByeoljiForm();
+          toast('생년월일을 다시 잠갔습니다. 미리보기·인쇄에서 빈칸으로 표시됩니다.');
+        }
+      });
+    }
     if ($('#btnByeoljiBatchPrint')) {
       onEl('#btnByeoljiBatchPrint', 'click', function () {
         var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7));
         var groups = byeoljiGroupsOfWeek(wk);
         if (!groups.length) { toast('선택한 주차에 일괄 인쇄할 업체가 없습니다.', true); return; }
-        var off = byeoljiOffsetLoad();
-        var wrap = $('#byeoljiBatchPrintWrap');
-        if (!wrap) return;
-        wrap.innerHTML = groups.map(function (g) { return byeoljiSheetHTML(g, wk, off, ''); }).join('');
-        var rule = $('#printPageRule');
-        /* r212 — 별지 전용 페이지(@page byeolji)에도 A4 세로·여백 0을 못 박아 다른 PC·프린터 드라이버에서도 한 장씩 정확히 나뉘게 */
-        if (rule) rule.textContent = '@page{size:A4 portrait;margin:0}@page byeolji{size:A4 portrait;margin:0}';
-        document.body.classList.add('printing-byeolji-batch');
-        try { window.print(); } catch (e) { /* 인쇄 불가 환경 */ }
-        setTimeout(function () {
-          document.body.classList.remove('printing-byeolji-batch');
-          if (rule) rule.textContent = '';
-          wrap.innerHTML = '';
-        }, 800);
+        /* r213 — 잠금 해제 상태면 곧장 바로 인쇄, 잠김 상태면 빈칸 인쇄 안내 모달을 띄운다 */
+        if (byeoljiBirthMem.unlocked) { byeoljiDoBatchPrint(); return; }
+        showByeoljiBatch();
       });
     }
     if ($('#btnByeoljiPrint')) {
@@ -31619,6 +31769,35 @@
     byeoljiMode: function () { return byeoljiModeLoad(); },
     byeoljiTodayKST: function () { return kstTodayISO(); },
     byeoljiBatchHTML: function () { var wk = weekStartOf(ui.byeoljiWeek || addDays(ROUND.postStart, -7)); var off = byeoljiOffsetLoad(); return byeoljiGroupsOfWeek(wk).map(function (g) { return byeoljiSheetHTML(g, wk, off, ''); }).join(''); },
+    /* r213 — 생년월일 금고 상태(메모리) 검증용 — 값 대신 건수/플래그만 반환 */
+    byeoljiBirthMem: function () {
+      return { unlocked: !!byeoljiBirthMem.unlocked, count: Number(byeoljiBirthMem.count) || 0, busy: !!byeoljiBirthMem.busy,
+        byMemberN: Object.keys(byeoljiBirthMem.byMember || {}).length, byCompanyN: Object.keys(byeoljiBirthMem.byCompany || {}).length };
+    },
+    byeoljiBirthCtrl: function () {
+      var box = $('#byeoljiBirthCtrl');
+      return { text: box ? String(box.innerText || '').replace(/\s+/g, ' ').trim() : '', hasBox: !!box,
+        state: String(($('#byeoljiBirthState') || {}).textContent || ''),
+        unlockBtn: !!$('#btnByeoljiBirthUnlock'), lockBtn: !!$('#btnByeoljiBirthLock') };
+    },
+    byeoljiBirthCell: function () {
+      var sheet = $('#byeoljiSheet');
+      if (!sheet) return null;
+      var fs = sheet.querySelectorAll('.byeolji-field');
+      for (var i = 0; i < fs.length; i++) {
+        if (fs[i].style.top === '16.6%' && fs[i].style.left === '77.5%') return fs[i].textContent;
+      }
+      return null;
+    },
+    byeoljiBirthSheetField: function (html) {
+      var d = document.createElement('div');
+      d.innerHTML = html || '';
+      var fs = d.querySelectorAll('.byeolji-field');
+      for (var i = 0; i < fs.length; i++) {
+        if (fs[i].style.top === '16.6%' && fs[i].style.left === '77.5%') return fs[i].textContent;
+      }
+      return null;
+    },
     undoPay: undoPay,
     payDue: function (id) { var a = findApp(id); return a ? payDueState(a) : null; },
     teamNeed: function (k) { return teamNeedOf(k); },

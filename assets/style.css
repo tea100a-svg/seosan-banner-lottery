@@ -2708,6 +2708,18 @@ details.special-fold > .sf-body{padding:16px 20px 20px}
   /* r212 — 다른 PC·프린터 드라이버(Windows 125% 배율 등)에서 297mm 정높이가 0.5~1px만 넘쳐도 생기던 빈 종이 방지:
      높이를 295.5mm 로 1.5mm 줄이고(배경 img 는 inset:0·100% 라 육안 차이 없음) 넘침을 자른다 */
   body.printing-byeolji #byeoljiSheet{page:byeolji;position:fixed;inset:0;width:210mm;height:295.5mm !important;max-width:none;box-sizing:border-box !important;border:none;box-shadow:none;margin:0;overflow:hidden !important;break-inside:avoid !important;page-break-inside:avoid !important}
+  /* r213 — 별지 단건: 패널을 펼친 채 인쇄해도 화면 쪽 내용이 297mm 를 넘어 빈 장(고정 시트가 두 번 찍힘)이 붙지 않도록
+     시트(#byeoljiSheet 는 fixed)만 남기고 main 의 다른 것들은 display:none, 조상은 높이 0으로 (print-sheet 방식) */
+  body.printing-byeolji main.main{height:0 !important;min-height:0 !important;padding:0 !important;margin:0 !important;overflow:visible !important}
+  body.printing-byeolji main.main > *:not(#view-admin){display:none !important}
+  body.printing-byeolji #view-admin{display:block !important;height:0 !important;min-height:0 !important;padding:0 !important;margin:0 !important;overflow:visible !important}
+  body.printing-byeolji #view-admin > *:not(#byeoljiPanel){display:none !important}
+  body.printing-byeolji #byeoljiPanel{display:block !important;height:0 !important;min-height:0 !important;margin:0 !important;padding:0 !important;border:0 !important;box-shadow:none !important;overflow:visible !important}
+  body.printing-byeolji #byeoljiPanel > summary{display:none !important}
+  body.printing-byeolji #byeoljiPanel > .sf-body{height:0 !important;min-height:0 !important;padding:0 !important;margin:0 !important;border:0 !important;overflow:visible !important;background:none !important}
+  body.printing-byeolji #byeoljiPanel > .sf-body > *:not(#byeoljiPreview){display:none !important}
+  body.printing-byeolji #byeoljiPreview{height:0 !important;min-height:0 !important;padding:0 !important;margin:0 !important;overflow:visible !important}
+  body.printing-byeolji #byeoljiBatchPrintWrap{display:none !important}
   body.printing-byeolji-batch *{visibility:hidden}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap,body.printing-byeolji-batch #byeoljiBatchPrintWrap *{visibility:visible}
   body.printing-byeolji-batch #byeoljiBatchPrintWrap{page:byeolji;display:block;position:fixed;inset:0;width:210mm;margin:0 !important;padding:0 !important;overflow:hidden !important}
