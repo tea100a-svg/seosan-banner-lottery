@@ -6434,7 +6434,7 @@
      · 공용 DB(lottery_state)나 브라우저 저장값이 있으면 이 파일은 필요 없다(원격 상태·저장 상태에 엑셀 데이터가 이미 들어 있다).
      · 정말 필요할 때만 — ① 공용 DB main 행이 처음 만들어질 때(mode seed) ② 원격도 저장값도 없을 때(첫 방문 오프라인)
        ③ 저장값이 옛 엑셀 개정이라 다시 적재해야 할 때 ④ 시드 초기화 도구 — 에서 <script data-lazy="excel-seed"> 를 동적으로 넣어 읽는다. */
-  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r219';
+  var EXCEL_SEED_SRC = 'assets/data-excel-seed.js?v=20270102r220';
   var EXCEL_SEED_LOADING = null;
   function loadExcelSeed(cb) {
     if (excelSeedReady()) { if (cb) cb(true); return Promise.resolve(true); }
@@ -12704,6 +12704,13 @@
   }
   /* r219 — 시청 제출용 서식(게시 지정서·별지 제1호서식)의 대표자명: DB 원본은 그대로 두고 「외 N인」만 떼어 낸다 */
   function cityFormRepName(raw) { return String(raw || '').replace(/\s*외\s*\d+\s*인\s*$/, '').trim(); }
+  /* r220 — 접수 건의 대표자 성명(게시 지정서·별지와 같은 값): 회원 owner/rep 에서 「외 N인」만 떼고, 없으면 advOfApp 폴백 */
+  function appCityRepName(a) {
+    if (!a) return '';
+    var m = ((a.memberId && (db.members || []).filter(function (x) { return x.id === a.memberId; })[0]) ||
+      (db.members || []).filter(function (x) { return x.company === a.company; })[0] || {});
+    return cityFormRepName(m.owner || m.rep) || advOfApp(a).name;
+  }
   /* 게시 지정서 데이터 — 광고주·업체·수량·게시대별 7일 게시기간 */
   function desigData(id, opts) {
     var src = desigSource(id);
@@ -12731,9 +12738,7 @@
       /* r219 (2027-01-02 김재봉 님 지시 #70447 · #70480 — "게시지정서에서 광고주가 왜 업체이름으로 뜨지?" → "대표자 이름") —
          광고주(옥외광고사업자) 칸 = 접수대장 D열 대표자 성명(회원 owner · 「외 N인」 제거) · 업소명(업체명)은 a.company 그대로.
          회원 매칭이 없거나 대표자명이 비면 advOfApp(a).name 으로 안전 폴백. */
-      var mDes = ((a.memberId && (db.members || []).filter(function (x) { return x.id === a.memberId; })[0]) ||
-        (db.members || []).filter(function (x) { return x.company === a.company; })[0] || {});
-      out.advertiser = cityFormRepName(mDes.owner || mDes.rep) || advOfApp(a).name;
+      out.advertiser = appCityRepName(a);   /* r220 — 헬퍼로 분리(게시 지정서 목록 표와 같은 값) */
       out.company = a.company; out.phone = a.phone;
       out.text = a.text; out.appliedAt = a.appliedAt || ''; out.official = isOfficialApp(a);   /* r171 — 엑셀·미니앱 공문도 공문(면제) 형식 */
       var aw = awardedPlacesOf(a);
@@ -13321,7 +13326,7 @@
     }
     var sheetMode = off.withBg ? 'form' : 'blank';   /* r198 — 서식 포함(기본) ↔ 빈칸 전용 */
     return '<div class="byeolji-sheet' + (off.withBg ? ' with-bg' : '') + '" data-mode="' + sheetMode + '"' + (idAttr ? (' id="' + idAttr + '"') : '') + '>' +
-      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r219" alt="별지 제1호서식">' +
+      '<img class="byeolji-bg" src="assets/form-byeolji1.jpg?v=20270102r220" alt="별지 제1호서식">' +
       '<div class="byeolji-fields-layer"' + (idAttr ? ' id="byeoljiFieldsLayer"' : '') + ' style="transform:translate(' + off.x + 'mm,' + off.y + 'mm)">' +
       f(16.6, 33.5, 22, repName) +
       f(16.6, 77.5, 12.5, byeoljiBirthOf(m, g.company)) +   /* r213 — 비공개 금고(메모리)에서만 채움 · 잠김/미매칭은 빈칸 */
@@ -13601,7 +13606,7 @@
     }
     $('#desigBatchList').innerHTML = batchBtns + '<div class="table-wrap"><table><thead><tr>' +
       '<th style="width:34px"><input type="checkbox" id="desigBatchAll" aria-label="전체 선택"></th>' +
-      '<th>접수번호</th><th>업체 · 실제 광고주</th><th style="text-align:right">배정</th><th>게시대</th><th>상태</th></tr></thead><tbody>' +
+      '<th>접수번호</th><th>업체 · 대표자</th><th style="text-align:right">배정</th><th>게시대</th><th>상태</th></tr></thead><tbody>' +
       list.map(function (a) {
         /* r210 — 혼합 건(일부 자리만 이어 게시)은 신규 설치 자리만 매수·게시대로 보여 준다 */
         var np = docNewPlacesOf(a, wkS, prevPost);
@@ -13612,7 +13617,7 @@
           '<td><span class="co">' + esc(a.company) + '</span>' +
             /* r212 — 게시위치와 같은 순서로 맨 뒤에 모인 공문 건을 한눈에 찾도록 「공문」 배지 */
             (isOfficialApp(a) ? '<span class="badge b-amber" style="margin-left:5px;font-size:11px;padding:1px 6px">공문</span>' : '') +
-            '<span class="sm">' + esc(advOfApp(a).name) + '</span></td>' +
+            '<span class="sm">' + esc(appCityRepName(a)) + '</span></td>' +   /* r220 — 게시 지정서와 같은 대표자 성명(「외 N인」 제거) */
           '<td class="mono" style="text-align:right"' + (contN > 0 ? ' title="배정 ' + awardedOf(a) + '매 중 이어 게시 ' + contN + '매 제외"' : '') + '><b>' + rowQty + '매</b></td>' +
           '<td class="sm">' + esc(np.length ? awardsTxtFromPlaces(np, 2) : awardsTxt(a, 2)) + '</td>' +
           '<td>' + statusBadge(a.status) + '</td></tr>';
